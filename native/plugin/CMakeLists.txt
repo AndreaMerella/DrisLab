@@ -17,14 +17,17 @@ juce_add_plugin(DrisLab
   EDITOR_WANTS_KEYBOARD_FOCUS TRUE
   COPY_PLUGIN_AFTER_BUILD FALSE
   VST3_CATEGORIES Instrument Synth
-  AU_MAIN_TYPE kAudioUnitType_MusicDevice)
+  AU_MAIN_TYPE kAudioUnitType_MusicDevice
+  ICON_BIG ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png)
+
+juce_add_binary_data(DrisAssets SOURCES assets/JetBrainsMono-Regular.ttf assets/JetBrainsMono-Bold.ttf assets/icon.png)
 
 target_sources(DrisLab PRIVATE PluginProcessor.cpp PluginEditor.cpp)
 target_compile_definitions(DrisLab PUBLIC
   JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
   JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries(DrisLab
-  PRIVATE dris_core juce::juce_audio_utils juce::juce_gui_extra
+  PRIVATE dris_core DrisAssets juce::juce_audio_utils juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # a tiny host that loads the built VST3 and plays it against a fake DAW playhead (used by CI)

@@ -22,9 +22,14 @@ DrisProcessor::DrisProcessor()
   for (int m = 0; m < M_COUNT; m++) apvts.addParameterListener(kMacroNames[m], this);
   apvts.addParameterListener("BREAK", this);
   engine.prepare(48000, 512);  // loads the first preset now, so the editor has a patch even before audio starts
+  recThread_.startThread();
+  startTimerHz(10);
 }
 
 DrisProcessor::~DrisProcessor() {
+  stopTimer();
+  stopRecording();
+  recThread_.stopThread(2000);
   renderPool_.removeAllJobs(true, 4000);
   for (int m = 0; m < M_COUNT; m++) apvts.removeParameterListener(kMacroNames[m], this);
   apvts.removeParameterListener("BREAK", this);
@@ -66,6 +71,65 @@ void DrisProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
   float* L = buf.getWritePointer(0);
   float* R = buf.getNumChannels() > 1 ? buf.getWritePointer(1) : L;
   engine.process(L, R, n, haveHost ? &ht : nullptr);
+  if (recording_) {
+    const juce::ScopedTryLock sl(recLock_);
+    if (sl.isLocked() && recWriter_) { const float* ch[2] = {L, R}; recWriter_->write(ch, n); recSamples_ += n; }
+  }
+}
+
+// a patch or scene put the knobs back in the middle: show that on the host's parameters too
+void DrisProcessor::timerCallback() {
+  const uint32_t ep = engine.macroEpoch.load();
+  if (ep == epochSeen_) return;
+  epochSeen_ = ep;
+  for (int m = 0; m < M_COUNT; m++)
+    if (auto* p = apvts.getParameter(kMacroNames[m]); p && std::abs(p->getValue() - 0.5f) > 1e-4f) p->setValueNotifyingHost(0.5f);
+  if (auto* b = apvts.getParameter("BREAK")) if ((b->getValue() >= 0.5f) != engine.breakOn.load()) b->setValueNotifyingHost(engine.breakOn ? 1.f : 0.f);
+}
+
+juce::File DrisProcessor::userFolder() {
+  auto d = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("DRIS LAB");
+  d.createDirectory();
+  return d;
+}
+
+bool DrisProcessor::startRecording(const juce::File& f) {
+  stopRecording();
+  f.deleteFile();
+  auto stream = f.createOutputStream();
+  if (!stream) return false;
+  juce::WavAudioFormat wav;
+  std::unique_ptr<juce::AudioFormatWriter> w(wav.createWriterFor(stream.get(), getSampleRate() > 0 ? getSampleRate() : 48000, 2, 24, {}, 0));
+  if (!w) return false;
+  stream.release();  // the writer owns it now
+  const juce::ScopedLock sl(recLock_);
+  recWriter_ = std::make_unique<juce::AudioFormatWriter::ThreadedWriter>(w.release(), recThread_, 1 << 16);
+  recSamples_ = 0; recFile_ = f; recording_ = true;
+  return true;
+}
+
+juce::File DrisProcessor::stopRecording() {
+  recording_ = false;
+  const juce::ScopedLock sl(recLock_);
+  recWriter_.reset();  // flushes and closes the file
+  return recFile_;
+}
+
+bool DrisProcessor::openPatchFile(const juce::File& f, juce::String& err) {
+  std::string e;
+  Json j = Json::parse(f.loadFileAsString().toStdString(), &e);
+  if (j.type != Json::OBJ || j.str("format") != "dris") { err = e.empty() ? "not a .dris patch" : juce::String(e); return false; }
+  if (j.str("instrument", "archaeology") != "archaeology") { err = "that patch uses the " + juce::String(j.str("instrument")) + " instrument, which the app doesn't have yet"; return false; }
+  applyWholeState(j);
+  return true;
+}
+
+bool DrisProcessor::savePatchFile(const juce::File& f) { return f.replaceWithText(juce::String::fromUTF8(engine.snapshot().dump().c_str())); }
+
+void DrisProcessor::applyWholeState(const Json& j) {
+  engine.loadPatch(j);
+  if (auto* sc = j.get("scenes"); sc && sc->type == Json::ARR) engine.loadScenes(*sc);
+  engine.setChain(int(j.num("chain", 0)));
 }
 
 int DrisProcessor::getNumPrograms() { return std::max(1, int(engine.presets().size())); }
@@ -98,7 +162,7 @@ void DrisProcessor::setStateInformation(const void* data, int size) {
   std::string err;
   Json j = Json::parse(std::string(static_cast<const char*>(data), size_t(size)), &err);
   if (j.type != Json::OBJ) return;
-  engine.loadPatch(j);
+  applyWholeState(j);
   if (auto* m = j.get("macros"))
     for (int k = 0; k < M_COUNT; k++)
       if (auto* p = apvts.getParameter(kMacroNames[k])) p->setValueNotifyingHost(float(m->num(kMacroNames[k], 0.5)));

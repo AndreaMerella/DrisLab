@@ -85,8 +85,24 @@ class Engine {
   // play a voice now (MIDI): target HIT SUB BAND GRAIN PAD STUT, offset in samples from the next block start
   void triggerNow(const std::string& target, int offset, float vel, float pitch = 0);
 
+  // ── scenes A–D: a whole patch, launched on the next bar line ──
+  void saveScene(int i) { post([i](Engine& e) { e.storeScene(i); }); }
+  void launchScene(int i) { post([i](Engine& e) { e.queueScene(i); }); }
+  void clearScene(int i) { post([i](Engine& e) { e.scenes_[i] = Json(); e.sceneSmp_[i] = nullptr; e.sceneFilled[i] = false; if (e.sceneCur == i) e.sceneCur = -1; }); }
+  void setChain(int bars) { post([bars](Engine& e) { e.chain_ = bars; e.chainBars = bars; e.inScene_ = 0; }); }
+  void loadScenes(const Json& arr);  // message thread: builds the sources, then hands over
+  std::atomic<bool> sceneFilled[4] = {false, false, false, false};
+  std::atomic<int> sceneCur{-1}, sceneQueued{-1}, chainBars{0};
+  std::atomic<bool> breakOn{false};
+  std::atomic<uint32_t> macroEpoch{0};  // bumps when a patch/scene resets the macros to the middle
+
+  // ── scope: the last 2048 output samples (mono), for drawing ──
+  static constexpr int kScope = 2048;
+  float scope[kScope] = {};
+  std::atomic<int> scopeW{0};
+
   // ── state (snapshots are written on the audio thread, read anywhere) ──
-  Json snapshot();                  // .dris-compatible
+  Json snapshot(bool withScenes = true);  // .dris-compatible
   std::string stateJson();          // last snapshot taken by the audio thread
   void requestSnapshot() { snapReq_ = true; }
 
@@ -115,6 +131,11 @@ class Engine {
   struct Rule { std::string kind, target, voice; int every = 4, fnId = -1; double prob = 1, by = 0; bool hasBy = false, hasRange = false; float lo = 0, hi = 1; };
   struct Cycle { std::vector<Event> events; int steps = 16; int64_t start = 0; size_t i = 0; };
 
+  void storeScene(int i);
+  void queueScene(int i);
+  void applyScene(int i);
+  Json scenes_[4]; SampleRef sceneSmp_[4];
+  int chain_ = 0, inScene_ = 0; bool breathing_ = false;
   void onStep(int64_t step, int64_t at, double dur);
   void newCycle(int barN, int64_t step);
   void dispatch(const Event& ev, int64_t at, double dur);

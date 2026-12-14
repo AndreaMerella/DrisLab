@@ -181,6 +181,9 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
     std::memcpy(L + done, busL_[N_OUT].data(), m * 4);
     std::memcpy(R + done, busR_[N_OUT].data(), m * 4);
     master_.process(L + done, R + done, m);
+    { int w = scopeW.load(std::memory_order_relaxed);
+      for (int i = 0; i < m; i++) { scope[w] = 0.5f * (L[done + i] + R[done + i]); w = (w + 1) & (kScope - 1); }
+      scopeW.store(w, std::memory_order_relaxed); }
     meterL = std::max(meterL.load() * 0.9f, master_.peakL); meterR = std::max(meterR.load() * 0.9f, master_.peakR);
     now_ += m; done += m;
   }
@@ -194,10 +197,24 @@ void Engine::onStep(int64_t step, int64_t at, double dur) {
   if (s16 == 0) {
     const int b = int(step / 16);
     bar = b;
+    // scenes + CHAIN: switch on the bar line
+    if (chain_ > 0 && sceneCur >= 0) {
+      inScene_++;
+      int filled = 0; for (auto& f : sceneFilled) filled += f;
+      if (filled > 1) {
+        if (inScene_ == chain_ - 4 && rnd()() < 0.45) { breathing_ = true; brk_ = true; }  // take a breath before the change
+        if (inScene_ >= chain_) {
+          for (int k = 1; k <= 4; k++) { const int n = (sceneCur + k) % 4; if (sceneFilled[n]) { sceneQueued = n; break; } }
+          if (breathing_) { breathing_ = false; brk_ = false; }
+        }
+      }
+    }
+    if (sceneQueued >= 0) { const int q = sceneQueued.exchange(-1); applyScene(q); }
     if (brk_ != brkOn_) {  // BREAK: drums sit out, the room opens a little
       brkOn_ = brk_;
       master_.space = clampv(master_.space + (brkOn_ ? 0.15f : -0.15f), 0.f, 1.f);
       log(brkOn_ ? "▸ BREAK — drums out" : "▸ BREAK over", 1);
+      breakOn = brkOn_;
     }
     if (pending_ || !cycle_ || step - cycle_->start >= cycle_->steps) newCycle(b, step);
     if (autoMutate) onBar(b);
@@ -404,6 +421,7 @@ void Engine::captureMacros() {
   baseSpace_ = master_.space; baseDrift_ = master_.drift;
   for (auto& m : macro) m = 0.5f;
   density_ = 0.5; chaos_ = 1;
+  macroEpoch++;
 }
 void Engine::applyMacro(int name, float v) {
   if (name < 0 || name >= M_COUNT) return;
@@ -419,6 +437,41 @@ void Engine::applyMacro(int name, float v) {
   if (name == M_SPACE) master_.space = clampv(float(baseSpace_ + m * 0.25), 0.f, 0.6f);
   if (name == M_CHAOS) master_.drift = clampv(float(baseDrift_ + m * 0.3), 0.f, 0.8f);
   density_ = macro[M_DENSITY]; chaos_ = macro[M_CHAOS] * 2;
+}
+
+// ───────── scenes ─────────
+void Engine::storeScene(int i) {
+  if (i < 0 || i > 3) return;
+  scenes_[i] = snapshot(false); sceneSmp_[i] = arch_.smp; sceneFilled[i] = true; sceneCur = i; inScene_ = 0;
+  log("▣ scene " + std::string(1, char('A' + i)) + " saved", 1);
+}
+void Engine::queueScene(int i) {
+  if (i < 0 || i > 3 || !sceneFilled[i]) return;
+  if (running_) { sceneQueued = i; log("▣ scene " + std::string(1, char('A' + i)) + " on the next bar"); }
+  else applyScene(i);
+}
+void Engine::applyScene(int i) {
+  if (i < 0 || i > 3 || scenes_[i].type != Json::OBJ) return;
+  applyPatchNow(scenes_[i], sceneSmp_[i]);
+  sceneCur = i; inScene_ = 0;  // the scene's sound is the new middle of the knobs
+}
+void Engine::loadScenes(const Json& arr) {  // also restores CHAIN when given a whole patch's "scenes" array
+  std::vector<std::pair<Json, SampleRef>> list;
+  for (size_t k = 0; k < 4; k++) {
+    Json sc = k < arr.a.size() ? arr.a[k] : Json();
+    SampleRef s;
+    if (sc.type == Json::OBJ) {
+      std::string kind; int seed; std::vector<std::string> fx;
+      const Json* inst = sc.get("inst"); const Json* so = inst ? inst->get("source") : nullptr;
+      kind = so ? lower(so->str("kind", "hum")) : "hum"; seed = so ? int(so->num("seed", 1)) : 1;
+      if (so) if (auto* f = so->get("fx")) for (auto& x : f->a) fx.push_back(lower(x.s));
+      s = makeSource(isSource(kind) ? kind : "hum", seed, fx);
+    }
+    list.push_back({sc, s});
+  }
+  post([list](Engine& e) {
+    for (int k = 0; k < 4; k++) { e.scenes_[k] = list[k].first; e.sceneSmp_[k] = list[k].second; e.sceneFilled[k] = list[k].first.type == Json::OBJ; }
+  });
 }
 
 // ───────── presets / patches ─────────
@@ -490,7 +543,7 @@ std::string Engine::evaluate(const std::string& code) {
   return "";
 }
 
-Json Engine::snapshot() {
+Json Engine::snapshot(bool withScenes) {
   auto num = [](double v) { Json j; j.type = Json::NUM; j.n = v; return j; };
   auto str = [](const std::string& v) { Json j; j.type = Json::STR; j.s = v; return j; };
   Json o; o.type = Json::OBJ;
@@ -511,6 +564,10 @@ Json Engine::snapshot() {
   Json rot; rot.type = Json::OBJ; for (auto& kv : rot_) rot.o.emplace_back(kv.first, num(kv.second)); o.o.emplace_back("rot", rot);
   o.o.emplace_back("code", str(code()));
   Json mc; mc.type = Json::OBJ; for (int m = 0; m < M_COUNT; m++) mc.o.emplace_back(kMacroNames[m], num(macro[m])); o.o.emplace_back("macros", mc);
+  if (withScenes) {
+    Json sc; sc.type = Json::ARR; for (auto& x : scenes_) sc.a.push_back(x); o.o.emplace_back("scenes", sc);
+    o.o.emplace_back("chain", num(chain_));
+  }
   return o;
 }
 std::string Engine::stateJson() { std::lock_guard<std::mutex> l(infoMu_); return state_; }

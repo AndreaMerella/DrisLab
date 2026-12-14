@@ -61,10 +61,12 @@ A `.dris` file saved from the web app loads in `dris-render` and the plugin, and
 
 Done: every web preset (SPECTRAL ARCHAEOLOGY), RANDOM in all five styles, code + live swap on
 the next bar, chords, all effects, mutation rules, macros, BREAK, renders, own samples,
-host sync, MIDI, state. Measured against the browser: same loudness range, no clipping,
+host sync, MIDI, state. The standalone app: scenes A–D + CHAIN, ● REC to WAV, BPM drag + TAP,
+SIMPLE/FULL views, OPEN/SAVE `.dris`, audio settings, scope, welcome/help card, keyboard
+shortcuts, session restored on launch. Measured against the browser: same loudness range, no clipping,
 no hiss above 8 kHz.
 
-Not yet: the BYTES and NOISE instruments (2 of the 16 web presets), scenes/CHAIN,
+Not yet: the BYTES and NOISE instruments (2 of the 16 web presets),
 VNGRD clock sync (`BroadcastChannel` is browser-only — a local OSC/Link bridge is the native
 equivalent), notarised/signed installers, a WebView UI that reuses the web interface.
 

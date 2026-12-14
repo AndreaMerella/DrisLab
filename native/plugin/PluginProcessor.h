@@ -1,4 +1,5 @@
 #pragma once
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "engine.h"
@@ -7,7 +8,7 @@
 //  · in a DAW it follows the host's tempo, position and play/stop
 //  · MOOD DENSITY SPACE CHAOS + BREAK are automatable host parameters
 //  · MIDI notes play the voices: C1 SUB · D1 HIT · E1 BAND · F#1 GRAIN · A#1 STUT · C3 and up: the current chord, transposed
-class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorValueTreeState::Listener {
+class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorValueTreeState::Listener, private juce::Timer {
  public:
   DrisProcessor();
   ~DrisProcessor() override;
@@ -37,6 +38,15 @@ class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorV
   bool isStandalone() const { return wrapperType == wrapperType_Standalone; }
   // render N bars of the current patch offline to a WAV file (background thread)
   void renderToFile(int bars, const juce::File& out, std::function<void(bool, juce::String)> done);
+  // ● REC: everything you hear, to a 24-bit WAV (written on a background thread)
+  bool startRecording(const juce::File& f);
+  juce::File stopRecording();
+  bool isRecording() const { return recording_.load(); }
+  double recordedSeconds() const { return recSamples_.load() / std::max(1.0, getSampleRate()); }
+  // .dris files (same format as the web app)
+  bool openPatchFile(const juce::File& f, juce::String& err);
+  bool savePatchFile(const juce::File& f);
+  static juce::File userFolder();   // Music/DRIS LAB
 
   dris::Engine engine;
   juce::AudioProcessorValueTreeState apvts;
@@ -44,6 +54,15 @@ class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorV
 
  private:
   void parameterChanged(const juce::String& id, float v) override;
+  void timerCallback() override;
+  void applyWholeState(const dris::Json& j);
+  uint32_t epochSeen_ = 0;
+  juce::TimeSliceThread recThread_{"DRIS rec"};
+  std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> recWriter_;
+  juce::CriticalSection recLock_;
+  std::atomic<bool> recording_{false};
+  std::atomic<juce::int64> recSamples_{0};
+  juce::File recFile_;
   static juce::AudioProcessorValueTreeState::ParameterLayout layout();
   int program_ = 0;
   juce::ThreadPool renderPool_{1};
