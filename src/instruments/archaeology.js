@@ -7,6 +7,7 @@
 //   GRAIN windowed micro-grains sprayed around a dig point
 import { rng, normalize, fft, HANN, clamp, driveCurve } from '../dsp.js';
 import { dragValue, h } from '../ui/drag.js';
+import { chains } from '../chains.js';
 
 const SR = 44100, LEN_S = 4;
 const VOICES = ['HIT', 'SUB', 'BAND', 'GRAIN'];
@@ -60,6 +61,44 @@ const SOURCES = {
       s += 0.02 * Math.sin(TAU * 3170 * t + 3 * Math.sin(TAU * 0.4 * t));
       if (Math.sin(rot * 3) > 0.985) s += (r() * 2 - 1) * 0.25;
       d[i] = s;
+    }
+  },
+  break(r, d) { // 2-bar synthesized breakbeat at 120 bpm (16th = 0.125 s)
+    const st = 0.125 * SR, hit = (at, fn, len) => { for (let j = 0; j < len && at + j < d.length; j++) d[at + j] += fn(j / SR, j); };
+    const kick = (a) => hit(a, (t) => Math.sin(TAU * (45 * t + (105 / 22) * (1 - Math.exp(-t * 22)))) * Math.exp(-t * 7) * 0.95, SR * 0.4);
+    const snare = (a, g = 1) => hit(a, (t) => ((r() * 2 - 1) * 0.7 + Math.sin(TAU * 190 * t) * 0.5) * Math.exp(-t * 18) * g, SR * 0.25);
+    let hp = 0;
+    const hat = (a, g, open) => hit(a, (t) => { const n = r() * 2 - 1, y = n - hp; hp = n; return y * Math.exp(-t * (open ? 14 : 60)) * 0.35 * g; }, SR * (open ? 0.25 : 0.06));
+    const kicks = [0, 10, 16, 26].concat(r() < 0.5 ? [7] : [23]);
+    for (let i = 0; i < 32; i++) {
+      const at = Math.floor(i * st + (i % 2 ? st * 0.08 : 0)); // a little swing
+      if (kicks.includes(i)) kick(at);
+      if (i % 8 === 4) snare(at);
+      else if (r() < 0.12) snare(at, 0.25);           // ghost notes
+      if (i % 2 === 0) hat(at, i % 4 ? 0.6 : 1, r() < 0.08); else if (r() < 0.35) hat(at, 0.3);
+    }
+  },
+  chord(r, d) { // detuned minor-9 saw pad with slow swell and dust
+    const root = 41.2 * Math.pow(2, Math.floor(r() * 7) / 12), iv = [0, 12, 15, 19, 22, 26];
+    const voices = iv.flatMap((s) => [-7, 0, 6].map((c) => ({ f: root * Math.pow(2, (s + c / 100) / 12), ph: r() })));
+    let lp = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / SR; let s = 0;
+      for (const v of voices) { v.ph = (v.ph + v.f / SR) % 1; s += v.ph * 2 - 1; }
+      const cut = 0.04 + 0.03 * Math.sin(TAU * 0.25 * t);
+      lp += cut * (s / voices.length - lp);
+      d[i] = lp * Math.min(1, t / 0.6) * (0.85 + 0.15 * Math.sin(TAU * 0.5 * t)) + (r() < 0.0006 ? (r() * 2 - 1) * 0.3 : 0);
+    }
+  },
+  metal(r, d) { // FM bells and clangs
+    const n = 6 + Math.floor(r() * 5);
+    for (let k = 0; k < n; k++) {
+      const at = Math.floor(r() * (d.length - SR)), f = 180 * Math.pow(2, Math.floor(r() * 24) / 12);
+      const ratio = [1.4, 2.76, 3.5, 1.99][Math.floor(r() * 4)], idx = 2 + r() * 6, dec = 1.5 + r() * 4, g = 0.3 + r() * 0.5;
+      for (let j = 0; j < SR * 1.2 && at + j < d.length; j++) {
+        const t = j / SR, e = Math.exp(-t * dec);
+        d[at + j] += Math.sin(TAU * f * t + idx * e * Math.sin(TAU * f * ratio * t)) * e * g;
+      }
     }
   },
 };
@@ -122,24 +161,19 @@ function fromB64(b64) {
   return f;
 }
 
-const DEFAULT_CODE = `// SPECTRAL ARCHAEOLOGY — Ctrl/Cmd+Enter re-evaluates on the next bar. Playback never stops.
-// x hit · X accent · . rest · x*4 ratchet · x?0.75 chance · 7 / -12 pitch offset
+const DEFAULT_CODE = `// SPECTRAL ARCHAEOLOGY — pick a PRESET or hit RANDOM (top right), or edit + Ctrl/Cmd+Enter
+// x hit · X accent · . rest · x*3 triplet roll · x?0.6 chance · 7 / -5 pitch · 12 steps = triplets
 bpm(138)
 
-seq('HIT',   'x . . x*2 | . . x?0.6 . | x . x*4? . | . x . .')
-seq('SUB',   'X . . . | . . . . | . . X . | . . . .')
-seq('BAND',  '. . x . | . x?0.5 . . | . . x . | 7 . . x*2')
-seq('GRAIN', '. x*4?0.3 . . | . . . x*2 | . . . . | x*8?0.2 . . .')
-seq('STUT',  '. . . . | . . . . | . . . . | . . x? .')
+seq('SUB',   'X . . . | . . . . | X . . x? | . . . .')
+seq('HIT',   '. . . . | X . . . | . . . . | X . x*3 .')
+seq('GRAIN', 'x x x | x x? x | x x x | x x*3 x')
+seq('BAND',  '. . 7 . | . . . 3 | . 5 . . | 10 . . .')
+seq('STUT',  '. . . . | . . . . | . . . . | . . x .')
 
-every(4, () => set('BAND.peak', choose([0, 1, 2, 3])))
-set('CRUSH.bits', bar % 8 < 4 ? 12 : 5)
-
-// mutation rules fire on bar lines while AUTO-MUTATE is on
-rule('rewire', { every: 4, prob: 0.5 })
-rule('nudge',  { every: 2, target: 'FOLD.amt', range: [0, 0.8] })
-rule('dig',    { every: 8, voice: 'GRAIN' })
-rule('shift',  { every: 8, voice: 'HIT' })
+every(4, () => set('BAND.peak', choose([0, 1, 2])))
+rule('nudge', { every: 2, target: 'FILT.cut', range: [800, 9000] })
+rule('dig',   { every: 8, voice: 'GRAIN' })
 `;
 
 export default {
@@ -155,17 +189,16 @@ class Archaeology {
     this.c = c; this.e = engine; this.params = params;
     this.voices = VOICES;
     this.code = DEFAULT_CODE;
-    this.cables = [['HIT', 'CRUSH'], ['SUB', 'OUT'], ['BAND', 'FOLD'], ['FOLD', 'DLY'], ['GRAIN', 'STUT'], ['STUT', 'OUT'], ['CRUSH', 'OUT'], ['DLY', 'OUT'], ['KIT', 'OUT']];
+    this.cables = chains({ SUB: [], HIT: ['CRUSH', 'VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['STUT', 'CHOP', 'FILT', 'VERB'] });
     this.outputs = {};
     for (const v of VOICES) { this.outputs[v] = c.createGain(); }
-    this.outputs.SUB.gain.value = 1.1;
     this.flash = {}; this.sel = 'HIT';
     this.source = { kind: 'hum', seed: 7, name: 'HUM #7' };
     this.v = {
       HIT: { pos: 0.1, len: 0.09, tone: 900, pitch: 0 },
       SUB: { pos: 0.3, len: 0.8, cut: 140, pitch: -12 },
       BAND: { pos: 0.5, len: 0.35, peak: 0, q: 18, pitch: 0 },
-      GRAIN: { pos: 0.7, spray: 0.3, dens: 6, size: 0.045, pitch: 0 },
+      GRAIN: { pos: 0.7, spray: 0.3, dens: 5, size: 0.06, pitch: 0 },
     };
     const def = (k, spec) => params.define(k, spec);
     const P = (voice, key, min, max, extra = {}) => def(`${voice}.${key}`, {
@@ -206,6 +239,8 @@ class Archaeology {
   setBuffer(buf) {
     this.buf = buf;
     this.an = analyze(buf);
+    const low = this.an.peaks.map((p) => p.f).filter((f) => f >= 38 && f <= 110).sort((a, b) => a - b)[0];
+    this.subF = low || 55;
     this.wave = null; this.dirty = true;
     if (this.an.onsets.length) this.params.set('HIT.pos', this.an.onsets[0]);
     if (this.srcLabel) this.srcLabel.textContent = this.source.name;
@@ -222,26 +257,35 @@ class Archaeology {
     const g = c.createGain();
     if (voice === 'HIT') {
       const s = src(), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = v.tone;
-      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * 1.4, time + 0.002);
+      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * 0.95, time + 0.002);
       g.gain.exponentialRampToValueAtTime(0.001, time + v.len);
       s.connect(hp).connect(g).connect(out); s.start(time, v.pos * D * 0.999); s.stop(time + v.len + 0.03);
     } else if (voice === 'SUB') {
+      // clean sine body tuned to the source's own low fundamental, with a short pitch drop for punch
+      const semis = v.pitch + 12 + (o.pitch || 0);
+      const f = this.subF * Math.pow(2, semis / 12) * Math.pow(2, this.e.driftCents() / 1200);
+      const osc = c.createOscillator(), og = c.createGain();
+      osc.frequency.setValueAtTime(f * 2.4, time); osc.frequency.exponentialRampToValueAtTime(f, time + 0.04);
+      og.gain.setValueAtTime(0.0001, time); og.gain.exponentialRampToValueAtTime(vel * 0.95, time + 0.004);
+      og.gain.setTargetAtTime(0.0001, time + v.len * 0.4, v.len * 0.22);
+      osc.connect(og).connect(out); osc.start(time); osc.stop(time + v.len * 1.6 + 0.05);
+      // the dug-up slice, low-passed, gives it the source's texture
       const s = src(); s.loop = true; s.loopStart = v.pos * D * 0.98; s.loopEnd = Math.min(D, s.loopStart + 0.25);
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = v.cut; lp.Q.value = 0.9;
-      const ws = c.createWaveShaper(); ws.curve = driveCurve(0.3);
-      g.gain.setValueAtTime(0.0001, time); g.gain.exponentialRampToValueAtTime(vel * 1.6, time + 0.006);
-      g.gain.setTargetAtTime(0.0001, time + v.len * 0.35, v.len * 0.25);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = v.cut; lp.Q.value = 0.7;
+      const ws = c.createWaveShaper(); ws.curve = driveCurve(0.12);
+      g.gain.setValueAtTime(0.0001, time); g.gain.exponentialRampToValueAtTime(vel * 0.5, time + 0.006);
+      g.gain.setTargetAtTime(0.0001, time + v.len * 0.3, v.len * 0.2);
       s.connect(lp).connect(ws).connect(g).connect(out); s.start(time, s.loopStart); s.stop(time + v.len * 1.6 + 0.05);
     } else if (voice === 'BAND') {
       const f = clamp(this.an.peaks[Math.round(v.peak) % 8].f * rate, 30, 16000);
       const s = src(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter();
       b1.type = b2.type = 'bandpass'; b1.frequency.value = b2.frequency.value = f; b1.Q.value = v.q; b2.Q.value = v.q * 0.5;
-      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * (0.8 + Math.sqrt(v.q) * 0.45), time + 0.004);
+      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * (0.5 + Math.sqrt(v.q) * 0.24), time + 0.004);
       g.gain.exponentialRampToValueAtTime(0.001, time + v.len);
       s.connect(b1).connect(b2).connect(g).connect(out); s.start(time, v.pos * D * 0.99); s.stop(time + v.len + 0.03);
     } else if (voice === 'GRAIN') {
       const n = Math.round(v.dens), win = Math.max(0.04, o.dur || 0.12), size = v.size;
-      const curve = new Float32Array(HANN.length); for (let i = 0; i < curve.length; i++) curve[i] = HANN[i] * vel * 0.9;
+      const curve = new Float32Array(HANN.length); for (let i = 0; i < curve.length; i++) curve[i] = HANN[i] * vel * 0.6;
       for (let k = 0; k < n; k++) {
         const tt = time + (k * win) / n + Math.random() * 0.004;
         const off = clamp(v.pos + (Math.random() * 2 - 1) * v.spray * 0.5, 0, 1) * Math.max(0, D - size);
@@ -254,6 +298,15 @@ class Archaeology {
     }
     this.host.flash(voice, time);
     this.e.at(time, () => (this.flash[voice] = performance.now()));
+  }
+
+  // source('break', 12) from code: swap the sample (no-op if unchanged)
+  setSource(kind, seed = 1) {
+    kind = String(kind).toLowerCase();
+    if (!SOURCES[kind]) throw new Error(`no source "${kind}" — try ${Object.keys(SOURCES).join(' ')}`);
+    if (this.source.kind === kind && this.source.seed === seed) return null;
+    this.synth(kind, seed);
+    return `source ${kind} #${seed}`;
   }
 
   // mutation hook: dig somewhere new in the source
@@ -288,7 +341,7 @@ class Archaeology {
     this.srcLabel = h('span', { class: 'src-name' }, this.source.name);
     const bar = h('div', { class: 'srcbar' },
       h('span', { class: 'lbl' }, 'SOURCE'),
-      srcBtn('hum'), srcBtn('glitch'), srcBtn('fan'),
+      ...Object.keys(SOURCES).map(srcBtn),
       h('button', { class: 'btn', title: 'reseed synthesized source', onclick: () => this.source.kind !== 'file' && this.synth(this.source.kind, 1 + Math.floor(Math.random() * 9999)) }, '↻ SEED'),
       h('button', { class: 'btn', onclick: () => fileIn.click() }, 'LOAD FILE'),
       fileIn, this.srcLabel,

@@ -4,7 +4,8 @@ import { Engine } from './engine.js';
 import { Params } from './params.js';
 import { Clock } from './clock.js';
 import { PatchGraph } from './graph.js';
-import { createFX } from './fx.js';
+import { createFX, FX_ORDER } from './fx.js';
+import { PRESETS, randomPatch } from './presets.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -23,7 +24,7 @@ const fx = createFX(engine, params);
 const kit = createKit(engine);
 const rot = {};
 const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set() };
-let inst = null, instDef = null;
+let inst = null, instDef = null, panners = [];
 
 // ───────── console ─────────
 const consoleEl = $('#console');
@@ -48,7 +49,7 @@ const host = {
 const mutator = new Mutator({ graph, params, instrument: () => inst, rot, log });
 
 // ───────── patch graph base ─────────
-for (const id of ['FOLD', 'STUT', 'CRUSH', 'DLY']) graph.addNode({ ...fx[id], label: id });
+for (const id of FX_ORDER) graph.addNode({ ...fx[id], label: id });
 graph.addNode(fx.OUT);
 
 // ───────── editor ─────────
@@ -66,12 +67,18 @@ INSTRUMENTS.forEach((d, i) => {
 
 async function loadInstrument(id, { code } = {}) {
   const prevDefault = inst && inst.code;
-  if (inst) { inst.voices.forEach((v) => graph.removeNode(v)); inst.dispose(); }
+  if (inst) { inst.voices.forEach((v) => graph.removeNode(v)); inst.dispose(); panners.forEach((p) => p.disconnect()); panners = []; }
   graph.removeNode('KIT');
   for (const k in rot) delete rot[k];
   instDef = byId(id);
   inst = instDef.create(host);
-  inst.voices.forEach((v) => graph.addNode({ id: v, kind: 'src', output: inst.outputs[v], label: v }));
+  // spread voices across the stereo field (low voices stay centred)
+  inst.voices.forEach((v, i) => {
+    const pan = engine.ctx.createStereoPanner();
+    pan.pan.value = /SUB|BROWN|READ/.test(v) ? 0 : [-0.35, 0.3, -0.2, 0.45][i % 4];
+    inst.outputs[v].connect(pan); panners.push(pan);
+    graph.addNode({ id: v, kind: 'src', output: pan, label: v });
+  });
   graph.addNode({ id: 'KIT', kind: 'src', output: kit.output, label: 'KIT · classic' });
   graph.load(inst.cables);
   const body = $('#inst-body'); body.innerHTML = '';
@@ -90,7 +97,7 @@ async function loadInstrument(id, { code } = {}) {
 // bpm() inside code applies once, when a program is (re)evaluated — after that
 // the BPM field / presets / sync own the tempo.
 const env = (bar, dry, fresh) => ({
-  bar, rot,
+  bar, rot, fresh: !dry && fresh,
   bpm: () => clock.bpm,
   setBpm: dry || !fresh ? () => {} : (n) => { if (clock.mode !== 'FOLLOWER' && Math.abs(n - clock.bpm) > 0.01) clock.setBpm(n); },
   log: dry ? () => {} : (m) => log('» ' + m),
@@ -136,6 +143,10 @@ function newCycle(bar, step) {
 function dispatch(ev, t, dur) {
   if (ev.kind === 'set') return engine.at(t, () => { try { params.set(ev.key, ev.val); } catch (e) { warnOnce(e.message); } });
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
+  if (ev.kind === 'source') return engine.at(t, () => {
+    if (!inst.setSource) return warnOnce(`${instDef.name} has no generated sources`);
+    try { const m = inst.setSource(ev.src, ev.seed); if (m) log('◇ ' + m); } catch (e) { warnOnce(e.message); }
+  });
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
@@ -151,6 +162,7 @@ clock.onStep = (step, time, dur) => {
     if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules));
     engine.at(time, () => ($('#bar').textContent = String(bar + 1).padStart(3, '0')));
   }
+  if (step % 4 === 0) fx.CHOP.beat(time, dur * 4);
   const c = S.cycle;
   if (c) {
     const rel = step - c.start;
@@ -178,6 +190,7 @@ function stopTransport() {
   clock.stop(); S.cycle = null;
   stepCells.forEach((c) => c.classList.remove('on'));
   fx.STUT.gate(engine.now, 0);
+  fx.CHOP.reset();
 }
 $('#play').onclick = startTransport;
 $('#stop').onclick = stopTransport;
@@ -190,7 +203,7 @@ clock.onState = () => {
 const bpmIn = $('#bpm');
 clock.onBpm = (b) => {
   if (document.activeElement !== bpmIn) bpmIn.value = Math.round(b * 10) / 10;
-  fx.DLY.sync(b);
+  fx.syncBpm(b);
   $$('[data-bpm]').forEach((x) => x.classList.toggle('on', +x.dataset.bpm === Math.round(b)));
 };
 bpmIn.addEventListener('change', () => clock.setBpm(+bpmIn.value));
@@ -245,6 +258,7 @@ function snapshot() {
 async function restore(p) {
   if (!p || p.format !== 'dris') throw new Error('not a .dris patch');
   await loadInstrument(p.instrument, { code: p.code || '' });
+  params.reset();
   await inst.setState(p.inst);
   params.restore(p.params);
   graph.load(p.graph);
@@ -272,6 +286,29 @@ addEventListener('beforeunload', () => {
   try { const s = snapshot(); if (s.inst && s.inst.sample) s.inst = {}; localStorage.setItem('dris:last', JSON.stringify(s)); } catch (_) {}
 });
 
+// ───────── presets + randomizer ─────────
+const presetBar = $('#presets');
+async function applyPreset(p, btn) {
+  engine.resume();
+  try {
+    await restore(p);
+    if (p.random) inst.voices.forEach((v) => Math.random() < 0.6 && inst.dig(v)); // dig somewhere new in the source
+    $$('#presets .btn').forEach((b) => b.classList.toggle('on', b === btn));
+    log(`▸ ${p.name}`, 'ok');
+    if (!clock.playing) startTransport();
+  } catch (e) { log('✗ ' + e.message, 'err'); }
+}
+PRESETS.forEach((p) => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.textContent = p.name;
+  b.onclick = () => applyPreset(p, b);
+  presetBar.append(b);
+});
+const randomBtn = document.createElement('button');
+randomBtn.className = 'btn random'; randomBtn.textContent = '⚄ RANDOM'; randomBtn.title = 'R';
+randomBtn.onclick = () => applyPreset(randomPatch(), randomBtn);
+presetBar.insertBefore(randomBtn, presetBar.querySelector('.btn'));
+
 // ───────── keys ─────────
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
@@ -283,6 +320,7 @@ document.addEventListener('keydown', (e) => {
     const v = inst.voices[+e.key - 1];
     if (v) { engine.resume(); inst.select && inst.select(v); inst.trigger(v, engine.now + 0.005, { vel: 0.95 }); }
   } else if (e.key === 'm' || e.key === 'M') $('#mutate-now').click();
+  else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey) randomBtn.click();
   else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }
 });
 document.addEventListener('pointerdown', () => engine.resume(), { capture: true });
@@ -316,6 +354,6 @@ function frame() {
   try { if (last) await restore(last); else await loadInstrument('archaeology'); }
   catch (e) { console.warn(e); await loadInstrument('archaeology'); }
   clock.onBpm(clock.bpm); clock.onState(); setAuto(S.auto);
-  log('DRIS LAB ready — SPACE play · Ctrl/Cmd+Enter eval · 1–4 voices · M mutate');
+  log('DRIS LAB ready — pick a PRESET or press R for RANDOM · SPACE play · 1–4 voices · M mutate');
   frame();
 })();

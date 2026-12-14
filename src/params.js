@@ -44,6 +44,7 @@ export class Params {
     else v = p.get() + (Math.random() * 2 - 1) * (hi - lo) * 0.3;
     return this.set(key, clamp(v, lo, hi));
   }
+  reset() { for (const p of this.map.values()) if (p.def != null) this.set(p.key, p.def); }
   snapshot() { const o = {}; for (const [k, p] of this.map) o[k] = p.get(); return o; }
   restore(o) { for (const k in o || {}) if (this.has(k)) this.set(k, o[k]); }
 }

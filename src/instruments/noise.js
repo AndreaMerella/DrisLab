@@ -3,23 +3,20 @@
 // (resonant filter + motion sweep + drive + envelope) and the XY performance pad.
 import { noiseBuffers, driveCurve, clamp } from '../dsp.js';
 import { dragValue, h } from '../ui/drag.js';
+import { chains } from '../chains.js';
 
 const VOICES = ['WHITE', 'PINK', 'BROWN', 'CRACK'];
 const BUF = { WHITE: 'white', PINK: 'pink', BROWN: 'brown', CRACK: 'crackle' };
 
-const CODE = `// NOISE — the original noise instrument, now pattern-driven
+const CODE = `// NOISE — the original noise instrument, pattern-driven
 bpm(110)
-seq('PINK',  'x . x? . | x . . x | x . x? . | x*2 . . .')
-seq('BROWN', 'X . . . | . . . . | X . . . | . . . .')
-seq('CRACK', euclidean(16, 7))
+seq('BROWN', 'X . . . | . . . . | X . x? . | . . . .')
 seq('WHITE', '. . . . | X . . . | . . . . | X . . x?0.3')
-set('NOISE.cutoff', rand(400, 4000))
+seq('CRACK', 'x x x | x? x x | x x x | x*3 x x')
+seq('PINK',  '. x . . | . . x . | . x . . | . . . x*3')
+set('NOISE.cutoff', rand(900, 4000))
 
-// the classic verbs still work on the KIT voice
-loop(4, () => { prob(0.3, () => noise('crackle', { cutoff: 8000, release: 0.05 })); beat(1) })
-
-rule('rewire', { every: 4, prob: 0.4 })
-rule('nudge',  { every: 2, target: 'NOISE.res', range: [1, 20] })
+rule('nudge', { every: 2, target: 'NOISE.res', range: [1, 14] })
 `;
 
 export default { id: 'noise', name: 'NOISE', create: (host) => new Noise(host) };
@@ -28,9 +25,9 @@ class Noise {
   constructor(host) {
     this.host = host; this.e = host.engine; this.c = host.engine.ctx; this.params = host.params;
     this.voices = VOICES; this.code = CODE;
-    this.cables = [['WHITE', 'STUT'], ['PINK', 'DLY'], ['BROWN', 'FOLD'], ['CRACK', 'CRUSH'], ['STUT', 'OUT'], ['DLY', 'OUT'], ['FOLD', 'OUT'], ['CRUSH', 'OUT'], ['KIT', 'OUT']];
+    this.cables = chains({ BROWN: ['FILT'], WHITE: ['CRUSH', 'VERB'], CRACK: ['CHOP', 'DLY', 'VERB'], PINK: ['STUT', 'VERB'] });
     this.outputs = Object.fromEntries(VOICES.map((v) => [v, this.c.createGain()]));
-    this.s = { cutoff: 1200, res: 6, drive: 0.15, motion: 0.25, release: 0.3, level: 0.7 };
+    this.s = { cutoff: 1800, res: 4, drive: 0.1, motion: 0.2, release: 0.25, level: 0.6 };
     const d = (k, min, max, x = {}) => this.params.define(`NOISE.${k}`, { get: () => this.s[k], set: (v) => (this.s[k] = v), min, max, def: this.s[k], ...x });
     d('cutoff', 40, 18000, { log: true }); d('res', 0.5, 28); d('drive', 0, 1); d('motion', 0, 1); d('release', 0.02, 2, { log: true }); d('level', 0, 1);
   }

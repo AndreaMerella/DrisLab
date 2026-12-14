@@ -125,3 +125,25 @@ export function download(blob, name) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+// Smooth stereo reverb impulse: pre-delay, a few early reflections, then a
+// decorrelated noise tail that gets darker as it decays (damp 0..1).
+export function makeIR(ctx, sec = 3, damp = 0.5, pre = 0.018) {
+  const sr = ctx.sampleRate, p = Math.floor(pre * sr), len = Math.floor(sr * sec) + p;
+  const b = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    for (let k = 0; k < 6; k++) { // early reflections
+      const i = p + Math.floor(sr * (0.006 + Math.random() * 0.07));
+      if (i < len) d[i] += (Math.random() < 0.5 ? -1 : 1) * (0.5 - k * 0.06);
+    }
+    let lp = 0;
+    for (let i = p; i < len; i++) {
+      const t = (i - p) / sr, a = Math.min(0.97, 0.15 + damp * 0.8 * (t / sec) + damp * 0.1);
+      lp += (1 - a) * ((Math.random() * 2 - 1) - lp);
+      const fadeIn = Math.min(1, t / 0.012);
+      d[i] += lp * Math.pow(10, (-3 * t) / sec) * fadeIn * (1 + damp);
+    }
+  }
+  return b;
+}

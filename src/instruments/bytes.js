@@ -5,6 +5,7 @@
 //   BIT   the byte under the head becomes a pitch (square blip)
 import { clamp } from '../dsp.js';
 import { dragValue, h } from '../ui/drag.js';
+import { chains } from '../chains.js';
 
 const VOICES = ['READ', 'SCAN', 'BIT'];
 const RATE = 8000;
@@ -25,7 +26,7 @@ class Bytes {
   constructor(host) {
     this.host = host; this.e = host.engine; this.c = host.engine.ctx; this.params = host.params;
     this.voices = VOICES; this.code = CODE;
-    this.cables = [['READ', 'CRUSH'], ['SCAN', 'DLY'], ['BIT', 'FOLD'], ['CRUSH', 'OUT'], ['DLY', 'OUT'], ['FOLD', 'OUT'], ['STUT', 'OUT'], ['KIT', 'OUT']];
+    this.cables = chains({ READ: ['CRUSH', 'VERB'], SCAN: ['CHOP', 'FILT', 'DLY'], BIT: ['DLY', 'VERB'] });
     this.outputs = Object.fromEntries(VOICES.map((v) => [v, this.c.createGain()]));
     this.v = { READ: { pos: 0.2, len: 0.08 }, SCAN: { pos: 0, len: 0.03 }, BIT: { pos: 0.5, len: 0.06 } };
     for (const v of VOICES) {
@@ -44,7 +45,7 @@ class Bytes {
   }
   trigger(voice, time, o = {}) {
     const v = this.v[voice]; if (!v) return;
-    const c = this.c, g = c.createGain(), vel = (o.vel ?? 0.8) * 0.7;
+    const c = this.c, g = c.createGain(), vel = (o.vel ?? 0.8) * 0.5;
     const rate = Math.pow(2, ((o.pitch || 0) * 100 + this.e.driftCents()) / 1200);
     if (voice === 'BIT') {
       const b = this.bytes[Math.floor(v.pos * (this.bytes.length - 1))] || 0;

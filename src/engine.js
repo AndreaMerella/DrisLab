@@ -1,24 +1,30 @@
 // Audio engine: context, master bus (DRIFT / SPACE), worklet loading, bounce recorder.
 import { WORKLET_SRC } from './worklet.js';
-import { encodeWav } from './dsp.js';
+import { encodeWav, makeIR } from './dsp.js';
 
 export class Engine {
   constructor() {
     const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
-    this.bus = c.createGain();                       // patch graph OUT lands here
+    // clean master: DC/rumble high-pass -> DRIFT tone -> glue comp -> brickwall
+    this.bus = c.createGain(); this.bus.gain.value = 0.72;   // patch graph OUT lands here
+    this.hp = c.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 28; this.hp.Q.value = 0.6;
     this.tone = c.createBiquadFilter();              // DRIFT wobbles this
     this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.4;
     this.spaceSend = c.createGain();
-    this.reverb = c.createConvolver(); this.reverb.buffer = this._impulse(3.2);
+    this.reverb = c.createConvolver(); this.reverb.buffer = makeIR(c, 3.6, 0.6, 0.025);
+    this.revHP = c.createBiquadFilter(); this.revHP.type = 'highpass'; this.revHP.frequency.value = 240; // keep the low end dry
+    this.glue = c.createDynamicsCompressor();
+    this.glue.threshold.value = -16; this.glue.knee.value = 10; this.glue.ratio.value = 2.5;
+    this.glue.attack.value = 0.012; this.glue.release.value = 0.2;
     this.limiter = c.createDynamicsCompressor();
-    this.limiter.threshold.value = -6; this.limiter.knee.value = 6; this.limiter.ratio.value = 12;
-    this.limiter.attack.value = 0.003; this.limiter.release.value = 0.2;
+    this.limiter.threshold.value = -2.5; this.limiter.knee.value = 0; this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.001; this.limiter.release.value = 0.12;
     this.out = c.createGain(); this.out.gain.value = 0.9;
     this.analyser = c.createAnalyser(); this.analyser.fftSize = 1024;
 
-    this.bus.connect(this.tone).connect(this.limiter);
-    this.bus.connect(this.spaceSend).connect(this.reverb).connect(this.limiter);
-    this.limiter.connect(this.out).connect(c.destination);
+    this.bus.connect(this.hp).connect(this.tone).connect(this.glue);
+    this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.glue);
+    this.glue.connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);
 
     this.drift = 0.2; this.space = 0.25; this.wow = 0;   // wow: cents, random walk
@@ -26,16 +32,6 @@ export class Engine {
     this.hasWorklet = false;
     this.ready = this._loadWorklet();
     setInterval(() => this._driftTick(), 90);
-  }
-
-  _impulse(sec) {
-    const c = this.ctx, len = Math.floor(c.sampleRate * sec);
-    const b = c.createBuffer(2, len, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
-    }
-    return b;
   }
 
   async _loadWorklet() {
@@ -64,7 +60,7 @@ export class Engine {
     if (ms <= 4) fn(); else setTimeout(fn, ms);
   }
 
-  setSpace(v) { this.space = v; this.spaceSend.gain.setTargetAtTime(v * 0.85, this.ctx.currentTime, 0.05); }
+  setSpace(v) { this.space = v; this.spaceSend.gain.setTargetAtTime(v * 0.7, this.ctx.currentTime, 0.05); }
   setDrift(v) { this.drift = v; }
   _driftTick() {
     // tape-wow random walk (cents) + slowly wandering top end

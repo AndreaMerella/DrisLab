@@ -14,7 +14,7 @@
 //   combine: X*2?0.3   7*3   |  is a visual separator
 
 export const VERBS = [
-  'seq', 'p', 'hit', 'set', 'rule', 'mutate', 'every', 'bar',
+  'seq', 'p', 'hit', 'set', 'source', 'rule', 'mutate', 'every', 'bar',
   'noise', 'play', 'synth', 'tone',
   'bpm', 'tempo', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
@@ -65,6 +65,8 @@ export function runCycle(fn, env) {
     seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), opts }); },
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
     set(key, val) { events.push({ pos: cur, kind: 'set', key: String(key), val: +val }); },
+    // applies when the program is (re)evaluated, so the SOURCE buttons still work afterwards
+    source(kind, seed = 1) { if (env.fresh) events.push({ pos: cur, kind: 'source', src: kind, seed }); },
     rule(kind, opts = {}) { rules.push(typeof kind === 'function' ? { kind: 'fn', fn: kind, ...opts } : { kind, ...opts }); },
     mutate(kind = 'rewire', opts = {}) { events.push({ pos: cur, kind: 'mutate', rule: { kind, ...opts } }); },
     every(n, f) { if (env.bar % n === 0) f(); },

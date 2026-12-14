@@ -34,10 +34,19 @@ Then open http://localhost:8000. Hosting on GitHub Pages works as-is.
 | `Shift + A/B/C` | switch instrument |
 | `Esc` | cancel a half-made cable |
 
+## Presets + RANDOM
+
+The bar beside the instrument tabs loads complete patches in one click: DUST PLATE, TRIPLET MACHINE,
+GLITCH CHOIR, SUB PRESSURE, RITUAL, BREAK SURGERY, CHORD DIGGER, RAIN ENGINE, STATIC GARDEN and DATA RAIN.
+Each one sets the instrument, sample, tempo, effects, cables and code.
+**⚄ RANDOM** (key `R`) generates a new musical patch: drum roles, a scale-based melody, triplet
+grids, tasteful effect ranges. It writes the result as readable code, so you can keep what you like and edit it.
+
 ## Instruments
 
 **SPECTRAL ARCHAEOLOGY** (default). One source, either an uploaded file (drop it on the strip)
-or an offline-synthesized `HUM` / `GLITCH` / `FAN` (seeded, `↻ SEED` re-rolls), is analysed
+or a generated `HUM` / `GLITCH` / `FAN` / `BREAK` (breakbeat) / `CHORD` (minor-9 pad) / `METAL` (FM bells) sample
+(seeded, `↻ SEED` re-rolls; from code: `source('break', 12)`), is analysed
 for onsets and spectral peaks, then carved into four voices:
 
 | voice | what it digs out |
@@ -64,7 +73,10 @@ or remove a cable; you can also drag. Click a cable to cut it. Cycles are refuse
 | `FOLD` | sine wavefolder |
 | `STUT` | 500 ms micro-stutter / freeze buffer (`hold` latches; `seq('STUT', …)` gates it) |
 | `CRUSH` | bit depth + sample-rate degrader |
-| `DLY` | tempo-synced feedback delay |
+| `CHOP` | tempo-synced slicer: 1/8 · 1/8T · 1/16 · 1/16T · 1/32, random drops, duty |
+| `FILT` | LP / HP / BP with a bar-synced sweep |
+| `DLY` | ping-pong delay, straight / triplet / dotted times, filtered feedback |
+| `VERB` | smooth stereo reverb (mix, size, damping) |
 | `KIT` | the classic live-coding voices (`play`, `synth`, `tone`, `noise`) |
 
 `FOLD`/`STUT`/`CRUSH` all run one AudioWorklet processor (`src/worklet.js`), loaded inline from a Blob URL.
@@ -88,6 +100,8 @@ rule('dig',    { every: 8, voice: 'GRAIN' })                  // instrument-spec
 rule('shift',  { every: 8, voice: 'HIT' })                    // rotate a pattern
 rule(({ bar, set, connect }) => connect('SUB', 'FOLD'), { every: 16 })
 ```
+
+**Triplets:** a 12-token pattern is an 8th-note triplet grid (6 = quarter triplets, 24 = 16th triplets); `x*3` is a triplet roll inside one step.
 
 **Pattern tokens:** `x` hit · `X` accent · `.` `-` `~` `_` rest · `x*4` ratchet · `x?0.75` chance
 (`?` alone = 0.5) · `7` / `-12` pitch · `|` visual separator. A pattern spans one bar, or `{ bars: n }` bars.
