@@ -28,12 +28,13 @@ const STEPS = [
   ['#soundbar', '2 · PICK A STYLE', 'Each style has hand-made presets. <b>⚄ RANDOM</b> writes a brand-new piece in that style — press it (or the <kbd>R</kbd> key) until you hear something you love.'],
   ['.srcbar.main', '3 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, forest, waves…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
   ['.macros', '4 · FOUR KNOBS + RENDER', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ RENDER LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for Sound Lab or any DAW.'],
-  ['.srcbar.tools', '5 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
-  ['.pads', '6 · FOUR VOICES', 'HIT, SUB, BAND and GRAIN play the same sample four ways. Click a pad (or keys <kbd>1</kbd>–<kbd>4</kbd>) to hear it. <b>Drag any number up/down</b>, double-click to reset. <b>◀ REV</b> plays that voice backwards. Drag on the waveform to choose <i>where</i> a voice digs.'],
-  ['#graph', '7 · THE PATCH', 'Sound flows left → right through effects into OUT. Click a cable to cut it. Click a filled ● then an empty ○ to connect. Drag the numbers. A <span class="mut">red flash</span> is the patch mutating itself — AUTO-MUTATE in the top bar turns that off.'],
-  ['#editor', '8 · THE CODE IS THE SCORE', 'Each line says <b>who plays, and when</b>. Change a number or a pattern and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> — it switches on the next bar without stopping. The strip below explains whatever line your cursor is on.'],
-  ['#how', '9 · HOW TO CODE', 'A plain-language guide, the pattern alphabet, and <b>recipes you can drop in with one click</b>. No programming experience needed.'],
-  ['.top', '10 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE .DRIS</b> keeps everything (sound, patch, code) to load later.'],
+  ['.liverow', '5 · LIVE + TAPES', '<b>+ A … + D</b> save moments as scenes; click one and it takes over <b>on the next bar</b>. <b>BREAK</b> drops the drums for a pause, <b>CHAIN</b> walks through your scenes by itself. Every render and recording lands in <b>TAPES</b>: play it, save it, or <b>⟲ SOURCE</b> to recycle it into a new sound.'],
+  ['.srcbar.tools', '6 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
+  ['.pads', '7 · FOUR VOICES', 'HIT, SUB, BAND and GRAIN play the same sample four ways. Click a pad (or keys <kbd>1</kbd>–<kbd>4</kbd>) to hear it. <b>Drag any number up/down</b>, double-click to reset. <b>◀ REV</b> plays that voice backwards. Drag on the waveform to choose <i>where</i> a voice digs.'],
+  ['#graph', '8 · THE PATCH', 'Sound flows left → right through effects into OUT. Click a cable to cut it. Click a filled ● then an empty ○ to connect. Drag the numbers. A <span class="mut">red flash</span> is the patch mutating itself — AUTO-MUTATE in the top bar turns that off.'],
+  ['#editor', '9 · THE CODE IS THE SCORE', 'Each line says <b>who plays, and when</b>. Change a number or a pattern and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> — it switches on the next bar without stopping. The strip below explains whatever line your cursor is on.'],
+  ['#how', '10 · HOW TO CODE', 'A plain-language guide, the pattern alphabet, and <b>recipes you can drop in with one click</b>. No programming experience needed.'],
+  ['.top', '11 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>? HELP</b> shows the four workflows (loop, live, recycle, visuals). <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE .DRIS</b> keeps everything (sound, patch, code) to load later.'],
 ];
 
 export function tour(start = 0) {
@@ -230,4 +231,46 @@ export function explain(line) {
   if (/^(beat|wait)\(/.test(l)) return 'moves the time cursor forward — the next play()/synth()/hit() happens later in the bar';
   if (/^(loop)\(/.test(l)) return 'repeats what is inside a number of times';
   return 'JavaScript — anything goes, as long as it ends up calling seq(), chords(), set()…';
+}
+
+// ───────────── HELP card: workflows + entry points ─────────────
+const FLOWS = [
+  ['MAKE A LOOP FOR A TRACK', 'for Sound Lab, Ableton, any DAW', [
+    'Pick a <b>STYLE</b>, then a preset or <b>⚄ RANDOM</b> until something grabs you.',
+    'Shape it with the four knobs: <b>MOOD · DENSITY · SPACE · CHAOS</b>. Try other <b>SOURCE</b> sounds.',
+    'Choose a length (8 or 16 bars) and press <b>⤓ RENDER LOOP</b>. It records the next bars exactly, so the WAV loops without a click.',
+    'The loop appears in <b>TAPES</b>: ▶ listen, ⤓ save, then drop the WAV into Sound Lab (Break Core / arranger) or your DAW.']],
+  ['PLAY IT LIVE', 'an endless set with pauses and moments', [
+    'Find a sound you like and click <b>+ A</b> to save that moment as a scene. Change things (knobs, preset, source) and save <b>+ B</b>, <b>+ C</b>, <b>+ D</b>: e.g. intro, groove, peak, outro.',
+    'Press <b>PLAY</b>. Click a scene: it switches <b>on the next bar</b>, never mid-beat.',
+    '<b>BREAK</b> (key <kbd>B</kbd>) drops the drums on the next bar; the chords and textures keep breathing and the room opens. Press again: the beat comes back.',
+    '<b>CHAIN 8 / 16</b> walks through your scenes by itself, with a breath before some changes, so it keeps going while you tweak, or while you are away.',
+    '<b>BOUNCE WAV</b> records the whole performance; it lands in TAPES.']],
+  ['RECYCLE (RESAMPLE)', 'feed the machine its own output', [
+    'Render or bounce anything. It appears in <b>TAPES</b>.',
+    'Press <b>⟲ SOURCE</b> on it: your recording becomes the new raw sound, and the four voices carve it again.',
+    'Edit it (REV, SLOW, VAPOR, SHUF…), render again, recycle again. Each pass gets stranger.']],
+  ['ADD VISUALS IN VNGRD', 'the track drives the picture', [
+    '<b>After:</b> bounce your set (or a render) and open it in VNGRD VJ with <b>♪ MUSIC</b>. The visuals follow its beat.',
+    '<b>Live, one computer:</b> send the browser\'s sound to a virtual cable (BlackHole on Mac, VB-Cable on Windows) and pick that cable as VNGRD\'s <b>SOUND IN</b>.',
+    '<b>Live, two machines:</b> DRIS LAB\'s computer audio out → the VJ machine\'s audio interface in.']],
+];
+
+export function helpCard({ onTour, onCode }) {
+  const close = () => { box.remove(); removeEventListener('keydown', esc, true); };
+  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const flows = FLOWS.map(([t, sub, steps]) => h('section', { class: 'flow' },
+    h('div', { class: 'flow-top' }, h('b', {}, t), h('span', { class: 'dim' }, sub)),
+    (() => { const ol = h('ol'); steps.forEach((s) => { const li = h('li'); li.innerHTML = s; ol.append(li); }); return ol; })()));
+  const box = h('div', { class: 'overlay help', role: 'dialog', 'aria-label': 'Help' },
+    h('div', { class: 'card wide' },
+      h('div', { class: 'row' }, h('div', { class: 'brand' }, 'HOW TO USE DRIS', h('span', {}, 'LAB')), h('span', { class: 'spacer' }),
+        h('button', { class: 'btn sig', onclick: () => { close(); onTour(); } }, 'TAKE THE TOUR'),
+        h('button', { class: 'btn', onclick: () => { close(); onCode(); } }, 'HOW TO CODE'),
+        h('button', { class: 'btn ghost', onclick: close }, '✕')),
+      h('p', { class: 'lead' }, 'A live instrument: it never stops, and every change lands on the next bar. Four ways to use it:'),
+      h('div', { class: 'flows' }, ...flows)));
+  box.addEventListener('pointerdown', (e) => { if (e.target === box) close(); });
+  addEventListener('keydown', esc, true);
+  document.body.append(box);
 }

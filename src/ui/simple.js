@@ -74,8 +74,8 @@ export function createSimple({ params, master, onMacro, onRender }) {
   let bars = +(localStorage.getItem('dris:renderBars') || 16);
   const barBtns = [4, 8, 16, 32].map((n) => h('button', { class: 'btn', 'data-bars': n, onclick: () => { bars = n; localStorage.setItem('dris:renderBars', n); mark(); } }, String(n)));
   const mark = () => barBtns.forEach((b) => b.classList.toggle('on', +b.dataset.bars === bars));
-  const fill = h('i'), status = h('span', { class: 'r-status' }, 'a seamless loop, starting on the next bar');
-  const go = h('button', { class: 'btn big sig', onclick: () => onRender(bars) }, '⤓ RENDER LOOP');
+  const fill = h('i'), status = h('span', { class: 'r-status' }, 'records the next bars of what is playing into a WAV that loops perfectly → it lands in TAPES');
+  const go = h('button', { class: 'btn big sig', title: 'waits for the next bar line, records exactly the chosen number of bars, saves a WAV and adds it to TAPES', onclick: () => onRender(bars) }, '⤓ RENDER LOOP');
   const el = h('div', { class: 'macros' },
     h('div', { class: 'knobs' }, ...KNOBS.map(knob)),
     h('div', { class: 'render' },

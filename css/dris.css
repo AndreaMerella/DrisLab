@@ -341,3 +341,34 @@ body.simple .inst-body { padding-bottom: 4px; }
 .r-status { color: var(--dim); font-size: 10px; }
 .macros.rendering .r-status { color: var(--sig); }
 @media (max-width: 960px) { .knobs { flex-wrap: wrap; } .render { padding-left: 0; border-left: 0; } }
+
+/* ── LIVE row: scenes · break · chain · tapes ── */
+.liverow { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-top: 1px solid var(--line); min-width: 0; }
+.scenes { display: flex; gap: 4px; flex: none; }
+.btn.scene { min-width: 58px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--dim); border-style: dashed; }
+.btn.scene.full { color: var(--fg); border-style: solid; }
+.btn.scene b { color: var(--sig); margin-right: 3px; }
+.btn.scene.on { background: var(--fg); color: #000; }
+.btn.scene.on b { color: #000; }
+.btn.scene.queued, .btn.brk.queued { border-color: var(--sig); animation: blink 0.5s steps(2) infinite; }
+.btn.brk.on { background: var(--mut); border-color: var(--mut); color: #000; }
+.btn.chain.on { background: transparent; border-color: var(--sig); color: var(--sig); }
+.tapes-lbl { margin-left: 10px; padding-left: 12px; border-left: 1px solid var(--line); }
+.tapes { display: flex; align-items: center; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: thin; }
+.tape-list { display: flex; gap: 6px; }
+.tape { flex: none; display: grid; gap: 3px; border: 1px solid var(--line-2); padding: 4px 5px; width: 132px; }
+.tape canvas { width: 120px; height: 26px; display: block; }
+.tape-name { font-size: 9.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tape .row { gap: 3px; flex-wrap: nowrap; }
+.tape .btn.mini { margin: 0; padding: 0 4px; }
+.tape-empty[hidden] { display: none; }
+/* help card */
+.overlay .card.wide { max-width: 1040px; width: 100%; max-height: 92vh; overflow-y: auto; }
+.flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.flow { border: 1px solid var(--line-2); padding: 12px 14px; display: grid; gap: 8px; align-content: start; }
+.flow-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.flow-top b { color: var(--sig); letter-spacing: 0.12em; }
+.flow ol { padding-left: 18px; display: grid; gap: 6px; color: #c8c8cc; line-height: 1.55; }
+.flow ol b { color: var(--fg); }
+.card .spacer { flex: 1; }
+@media (max-width: 960px) { .flows { grid-template-columns: 1fr; } .liverow { flex-wrap: wrap; } }

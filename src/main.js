@@ -7,8 +7,9 @@ import { PatchGraph } from './graph.js';
 import { createFX, FX_ORDER } from './fx.js';
 import { PRESETS, GENRES, randomPatch } from './presets.js';
 import { createPad, STYLES } from './pad.js';
-import { welcome, tour, codeGuide, explain } from './ui/help.js';
+import { welcome, tour, codeGuide, explain, helpCard } from './ui/help.js';
 import { createSimple } from './ui/simple.js';
+import { createLive } from './ui/live.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -170,9 +171,11 @@ function dispatch(ev, t, dur) {
     try { const m = inst.setSource(ev.src, ev.seed, ev.fx); if (m) log('◇ ' + m); } catch (e) { warnOnce(e.message); }
   });
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
+  if (S.brk && BREAK_MUTE.test(tg)) return;
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
   if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
+  if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out
   if (inst.voices.includes(tg)) return inst.trigger(tg, t, opts);
   warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT`);
 }
@@ -181,6 +184,7 @@ clock.onStep = (step, time, dur) => {
   const s16 = step % 16;
   if (s16 === 0) {
     const bar = step / 16;
+    liveBar(bar, time);
     if (S.pending || !S.cycle || step - S.cycle.start >= S.cycle.steps) newCycle(bar, step);
     if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules, S.chaos));
     if (rendering && rendering.from == null) {
@@ -269,7 +273,9 @@ bounceBtn.onclick = async () => {
     const secs = ((performance.now() - rec) / 1000).toFixed(1); rec = null;
     bounceBtn.classList.remove('rec'); bounceBtn.textContent = 'BOUNCE WAV';
     const blob = await engine.stopRecording();
-    download(blob, `dris-${instDef.id}-${Math.round(clock.bpm)}bpm-${stamp()}.wav`);
+    const bname = `${($('#now-playing').textContent || 'dris').replace(/[^\w.#-]+/g, '-').toLowerCase()}-take-${stamp().slice(8)}.wav`;
+    download(blob, bname);
+    live.add(blob, bname, +secs);
     log(`▾ bounced ${secs}s → WAV`, 'ok');
   }
 };
@@ -366,7 +372,8 @@ const guide = codeGuide({
 });
 $('.pane.code').append(guide.el);
 $('#how').onclick = () => guide.toggle();
-$('#help').onclick = () => tour();
+const openHelp = () => helpCard({ onTour: () => tour(), onCode: () => { setView('FULL'); guide.open(); } });
+$('#help').onclick = openHelp;
 const explainEl = $('#explain b');
 const ta = $('#editor textarea');
 const explainNow = () => {
@@ -416,13 +423,83 @@ function startRenderAt(time) {
   engine.recordWindow(time, secs).then((blob) => {
     clearInterval(tick);
     download(blob, file);
-    simple.progress(1, `saved ${file} — loops seamlessly`);
+    live.add(blob, file, secs);
+    simple.progress(1, `${file} — in TAPES below (loops seamlessly)`);
     log(`▾ rendered ${file}`, 'ok');
     rendering = null; $('#render-top').classList.remove('rec');
   });
 }
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 $('#render-top').onclick = () => render(simple.bars);
+
+// ───────── LIVE: scenes · break · chain · tapes ─────────
+const BREAK_MUTE = /^(SUB|HIT|KIT|STUT|BROWN|WHITE|READ)$/;
+Object.assign(S, { sceneQ: null, scene: -1, brk: false, brkNext: false, chain: 0, chainBars: 0 });
+const live = createLive({
+  ctx: engine.ctx, log,
+  onSceneSave: () => { const s = snapshot(); s.name = $('#now-playing').textContent || 'moment'; return s; },
+  onSceneLaunch(sc, i) {
+    engine.resume();
+    if (!clock.playing) { applyScene(sc, i); startTransport(); return; }
+    S.sceneQ = { sc, i }; live.setQueued(i);
+  },
+  onBreak() { engine.resume(); S.brkNext = !S.brkNext; live.setBreak(S.brk, S.brkNext); if (!clock.playing) liveBar(0); },
+  onChain(n) { S.chain = n; S.chainBars = 0; log(n ? `▸ CHAIN: next scene every ${n} bars` + (live.filled().length < 2 ? ' — save at least 2 scenes (+ A, + B…)' : '') : '▸ CHAIN off'); },
+  async onUseTape(t) {
+    engine.resume();
+    try {
+      if (instDef.id !== 'archaeology') await loadInstrument('archaeology');
+      await inst.loadFile({ arrayBuffer: () => t.blob.arrayBuffer(), name: t.name.replace(/\.wav$/, '') });
+      S.srcKey = null;
+      log('⟲ recycled: your recording is now the SOURCE — the voices are carving it', 'ok');
+    } catch (e) { log('✗ ' + e.message, 'err'); }
+  },
+});
+simple.el.after(live.el);
+
+// runs on every bar line (and once when idle), before the bar's code cycle
+function liveBar(bar, time) {
+  if (S.chain && clock.playing) {
+    S.chainBars++;
+    const f = live.filled(), left = S.chain - (S.chainBars % S.chain);
+    if (f.length >= 2) {
+      if (left === 4 && !S.brk && !S.brkNext && Math.random() < 0.45) { S.brkNext = true; } // a breath before the change
+      if (S.chainBars % S.chain === 0) { const nx = f[(f.indexOf(S.scene) + 1) % f.length]; S.sceneQ = { sc: live.scenes[nx], i: nx }; if (S.brk) S.brkNext = true; }
+    }
+  }
+  if (S.sceneQ) { const q = S.sceneQ; S.sceneQ = null; applyScene(q.sc, q.i); }
+  if (S.brkNext) {
+    S.brkNext = false; S.brk = !S.brk;
+    if (S.brk) { S.brkSpace = engine.space; space.value = Math.min(100, Math.round((engine.space + 0.15) * 100)); space.oninput(); log('▸ BREAK — drums out', 'mut'); }
+    else { if (S.brkSpace != null) { space.value = Math.round(S.brkSpace * 100); space.oninput(); } log('▸ BACK IN', 'mut'); }
+    live.setBreak(S.brk, false);
+  }
+}
+// switch to a scene in place: no instrument rebuild when it's the same instrument
+function applyScene(sc, i) {
+  if (sc.instrument !== instDef.id) {
+    restore(sc).then(() => { $('#now-playing').textContent = sc.name; S.cycle = null; });
+  } else {
+    const so = sc.inst && sc.inst.source;
+    if (so && so.kind !== 'file') { try { inst.setSource(so.kind, so.seed || 1, so.fx || []); } catch (_) {} }
+    else if (so && so.kind === 'file' && sc.inst.sample && so.name !== inst.source.name) inst.setState(sc.inst);
+    params.restore(sc.params);
+    graph.load(sc.graph);
+    if (![...graph.cables.values()].some((c) => c.from === 'PAD')) graph.connect('PAD', 'VERB', { quiet: true }), graph.render();
+    for (const k in rot) delete rot[k]; Object.assign(rot, sc.rot || {});
+    editor.value = sc.code || '';
+    try { S.fn = compile(editor.value); } catch (e) { log('✗ ' + e.message, 'err'); }
+    S.pending = null; S.fresh = false; S.cycle = null;
+    S.srcKey = so ? `${so.kind}|${so.seed || 1}|${(so.fx || []).join()}`.toLowerCase() : null;
+    if (clock.mode !== 'FOLLOWER' && sc.bpm && Math.abs(sc.bpm - clock.bpm) > 0.01) clock.setBpm(sc.bpm);
+    if (!S.brk) { space.value = Math.round((sc.space ?? 0.25) * 100); space.oninput(); }
+    drift.value = Math.round((sc.drift ?? 0.2) * 100); drift.oninput();
+    $('#now-playing').textContent = sc.name;
+    simple.capture();
+  }
+  S.scene = i; live.setCurrent(i);
+  log(`◆ scene ${'ABCD'[i]} — ${sc.name}`, 'ok');
+}
 
 function setView(v) {
   const simpleOn = v === 'SIMPLE';
@@ -447,7 +524,8 @@ document.addEventListener('keydown', (e) => {
     if (v) { engine.resume(); inst.select && inst.select(v); inst.trigger(v, engine.now + 0.005, { vel: 0.95 }); }
   } else if (e.key === 'm' || e.key === 'M') $('#mutate-now').click();
   else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey) randomBtn.click();
-  else if (e.key === '?') tour();
+  else if (e.key === '?') openHelp();
+  else if (e.key === 'b' || e.key === 'B') live.el.querySelector('.brk').click();
   else if (e.key === 'v' || e.key === 'V') setView(document.body.classList.contains('simple') ? 'FULL' : 'SIMPLE');
   else if (e.key === 'Escape') guide.el.hidden = true;
   else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }

@@ -41,6 +41,17 @@ How the knobs behave:
 
 **FULL** adds the instrument tabs, the sample tools, the four voice pads and the code editor. Press `V` to switch views.
 
+## Four workflows (also under ? HELP)
+
+1. **Make a loop for a track.** Pick a style and a preset or RANDOM, shape it with the knobs, then **⤓ RENDER LOOP** (8 or 16 bars). The WAV lands in **TAPES**; save it and drop it into Sound Lab or any DAW.
+2. **Play it live.**
+   - **Scenes:** save moments as scenes **A–D** (`+ A`…). Clicking a scene switches to it **on the next bar**.
+   - **BREAK** (key `B`) drops the drums for a pause and opens up the room; press again to bring them back.
+   - **CHAIN 8 / 16** walks through the scenes by itself, sometimes with a break before a change, so the set keeps going.
+   - **BOUNCE WAV** records the whole performance.
+3. **Recycle.** Every render and bounce is kept in **TAPES** (the last 12, stored in IndexedDB). **⟲ SOURCE** loads a tape as the new source so the voices carve your own output again.
+4. **Visuals in VNGRD.** Load the bounced WAV in VNGRD VJ with **♪ MUSIC**. To play live, route the browser audio through a virtual cable (BlackHole / VB-Cable) into VJ's **SOUND IN**.
+
 ## What happens when you open the page
 
 - **First visit:** a welcome card explains the idea in three lines and offers three ways in:
@@ -74,6 +85,7 @@ Then open http://localhost:8000. Hosting on GitHub Pages works as-is.
 | `R` | ⚄ RANDOM in the current style |
 | `?` | tour |
 | `V` | SIMPLE / FULL view |
+| `B` | BREAK on / off (on the next bar) |
 | `Esc` | cancel a half-made cable · close the code guide |
 
 ## Styles, presets, RANDOM
@@ -258,6 +270,7 @@ src/presets.js        styles, presets, style-aware randomizer
 src/chains.js         per-voice effect chains → cable list
 src/ui/help.js        welcome, tour, HOW TO CODE drawer, line explainer
 src/ui/simple.js      SIMPLE view: macro knobs + loop render
+src/ui/live.js        LIVE row: scenes, BREAK, CHAIN, TAPES shelf
 src/instruments/      archaeology.js noise.js bytes.js + index.js (plugin contract)
 ```
 
