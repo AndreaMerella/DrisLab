@@ -1,0 +1,117 @@
+// DRIS code-to-music runtime.
+//
+// Evolved from the original live coder: same verbs (noise, play, synth, tone,
+// beat, wait, loop, bpm, rand, choose, prob, euclidean) compiled with new Function,
+// but instead of firing setTimeouts once, the whole program is a *cycle* that the
+// clock re-runs on every bar line. Ctrl/Cmd+Enter compiles + dry-runs the new
+// code and hot-swaps it on the next bar — playback never stops.
+//
+// Mini-notation for seq(target, 'pattern'):
+//   x  hit       X  accent      .  -  ~  _  rest
+//   x*4         ratchet (4 hits inside the step)
+//   x?0.75      probability   (bare ? = 0.5)
+//   7  -12      pitched hit, semitone offset
+//   combine: X*2?0.3   7*3   |  is a visual separator
+
+export const VERBS = [
+  'seq', 'p', 'hit', 'set', 'rule', 'mutate', 'every', 'bar',
+  'noise', 'play', 'synth', 'tone',
+  'bpm', 'tempo', 'beat', 'wait', 'loop',
+  'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
+];
+
+export function compile(code) {
+  // SyntaxError surfaces here, before anything is swapped in
+  return new Function(...VERBS, '"use strict";\n' + code);
+}
+
+const TOKEN = /^([+-]?\d+|[xXo]|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?$/;
+const patCache = new Map();
+export function parsePattern(src) {
+  if (Array.isArray(src)) src = src.map((v) => (v ? 'x' : '.')).join(' ');   // euclidean() arrays
+  src = String(src);
+  if (patCache.has(src)) return patCache.get(src);
+  const steps = src.replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean).map((t) => {
+    const m = TOKEN.exec(t);
+    if (!m) throw new Error(`bad pattern token "${t}" in '${src}'`);
+    const head = m[1];
+    if ('.-~_'.includes(head)) return null;
+    const pitched = /\d/.test(head);
+    return {
+      vel: head === 'X' ? 1 : 0.75,
+      pitch: pitched ? parseInt(head, 10) : 0,
+      ratchet: m[2] ? Math.max(1, Math.min(16, +m[2])) : 1,
+      prob: t.includes('?') ? (m[3] != null ? +m[3] : 0.5) : 1,
+    };
+  });
+  patCache.set(src, steps);
+  return steps;
+}
+
+function euclidean(steps, pulses) {
+  const out = []; let bucket = 0;
+  for (let i = 0; i < steps; i++) { bucket += pulses; if (bucket >= steps) { bucket -= steps; out.push(1); } else out.push(0); }
+  return out;
+}
+
+// Run one cycle of a compiled program.
+// env: { bar, bpm(), setBpm(n), log(msg), rot: {TARGET: n} }
+// returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
+export function runCycle(fn, env) {
+  const events = [], seqs = [], rules = [];
+  let cur = 0;
+  const up = (s) => String(s).toUpperCase();
+  const api = {
+    seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), opts }); },
+    hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
+    set(key, val) { events.push({ pos: cur, kind: 'set', key: String(key), val: +val }); },
+    rule(kind, opts = {}) { rules.push(typeof kind === 'function' ? { kind: 'fn', fn: kind, ...opts } : { kind, ...opts }); },
+    mutate(kind = 'rewire', opts = {}) { events.push({ pos: cur, kind: 'mutate', rule: { kind, ...opts } }); },
+    every(n, f) { if (env.bar % n === 0) f(); },
+    // --- original verbs (KIT voices + cursor timing) ---
+    noise(type, opts) {
+      const o = typeof type === 'object' ? { ...type } : { type: type || 'pink' };
+      Object.assign(o, opts || {});
+      events.push({ pos: cur, target: 'KIT', opts: { kind: 'noise', ...o } });
+    },
+    play(name) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'drum', name } }); },
+    synth(type, note, vel = 1) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'synth', type, note, vel } }); },
+    tone(freq, dur = 0.3) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'tone', freq, dur } }); },
+    bpm(n) { env.setBpm(n); },
+    beat(b) { cur += b * 4; },
+    wait(s) { cur += s * (env.bpm() / 60) * 4; },
+    loop(n, f) { for (let i = 0; i < n; i++) f(i); },
+    rand(a, b) { if (b === undefined) { b = a == null ? 1 : a; a = 0; } return a + Math.random() * (b - a); },
+    choose(arr) { return arr[Math.floor(Math.random() * arr.length)]; },
+    prob(p, f) { if (Math.random() < p) f(); },
+    euclidean,
+    sine(period = 8, lo = 0, hi = 1) { return lo + (hi - lo) * (0.5 + 0.5 * Math.sin((env.bar / period) * Math.PI * 2)); },
+    log(...a) { env.log(a.join(' ')); },
+  };
+  api.p = api.seq; api.tempo = api.bpm;
+  fn(...VERBS.map((v) => (v === 'bar' ? env.bar : api[v])));
+
+  // cycle length: whole bars covering the cursor and the longest seq
+  let bars = Math.max(1, Math.ceil(cur / 16 - 1e-9));
+  for (const s of seqs) bars = Math.max(bars, s.opts.bars || 1);
+  for (const s of seqs) {
+    const n = s.steps.length; if (!n) continue;
+    const span = (s.opts.bars || 1) * 16, len = span / n;
+    const rot = ((env.rot[s.target] || 0) % n + n) % n;
+    for (let b = 0; b < bars; b += s.opts.bars || 1) {
+      for (let i = 0; i < n; i++) {
+        const tok = s.steps[(i + rot) % n];
+        if (!tok || Math.random() >= tok.prob) continue;
+        for (let r = 0; r < tok.ratchet; r++) {
+          events.push({
+            pos: b * 16 + i * len + (r * len) / tok.ratchet,
+            target: s.target,
+            opts: { ...s.opts, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: len / tok.ratchet },
+          });
+        }
+      }
+    }
+  }
+  events.sort((a, b) => a.pos - b.pos);
+  return { events, steps: bars * 16, rules };
+}
