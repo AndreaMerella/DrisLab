@@ -29,6 +29,7 @@ export function compile(code) {
   return new Function(...VERBS, '"use strict";\n' + code);
 }
 
+const GHOST = new Set(['GRAIN', 'HIT', 'CRACK', 'PINK', 'SCAN']);
 const TOKEN = /^([+-]?\d+|[xXo]|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?$/;
 const patCache = new Map();
 export function parsePattern(src) {
@@ -127,10 +128,17 @@ export function runCycle(fn, env) {
     const n = s.steps.length; if (!n) continue;
     const span = (s.opts.bars || 1) * 16, len = span / n;
     const rot = ((env.rot[s.target] || 0) % n + n) % n;
+    const dens = env.density ?? 0.5, ghost = GHOST.has(s.target);
     for (let b = 0; b < bars; b += s.opts.bars || 1) {
       for (let i = 0; i < n; i++) {
         const tok = s.steps[(i + rot) % n];
-        if (!tok || Math.random() >= tok.prob) continue;
+        // DENSITY macro: above the middle adds soft ghost hits to texture voices, below it thins unaccented hits
+        if (!tok) {
+          if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
+          continue;
+        }
+        if (Math.random() >= tok.prob) continue;
+        if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) continue;
         for (let r = 0; r < tok.ratchet; r++) {
           events.push({
             pos: b * 16 + i * len + (r * len) / tok.ratchet,

@@ -8,6 +8,7 @@ import { createFX, FX_ORDER } from './fx.js';
 import { PRESETS, GENRES, randomPatch } from './presets.js';
 import { createPad, STYLES } from './pad.js';
 import { welcome, tour, codeGuide, explain } from './ui/help.js';
+import { createSimple } from './ui/simple.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -26,7 +27,7 @@ const fx = createFX(engine, params);
 const kit = createKit(engine);
 const pad = createPad(engine, params);
 const rot = {};
-const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set() };
+const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1 };
 let inst = null, instDef = null, panners = [];
 
 // ───────── console ─────────
@@ -113,6 +114,7 @@ async function loadInstrument(id, { code } = {}) {
 // the BPM field / presets / sync own the tempo.
 const env = (bar, dry, fresh) => ({
   bar, rot, fresh: !dry && fresh,
+  density: S.density,
   bpm: () => clock.bpm,
   checkChord: (n) => pad.check(n),
   setBpm: dry || !fresh ? () => {} : (n) => { if (clock.mode !== 'FOLLOWER' && Math.abs(n - clock.bpm) > 0.01) clock.setBpm(n); },
@@ -180,7 +182,11 @@ clock.onStep = (step, time, dur) => {
   if (s16 === 0) {
     const bar = step / 16;
     if (S.pending || !S.cycle || step - S.cycle.start >= S.cycle.steps) newCycle(bar, step);
-    if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules));
+    if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules, S.chaos));
+    if (rendering && rendering.from == null) {
+      if (rendering.skip > 0) rendering.skip--;
+      else startRenderAt(time);
+    }
     engine.at(time, () => ($('#bar').textContent = String(bar + 1).padStart(3, '0')));
   }
   if (step % 4 === 0) fx.CHOP.beat(time, dur * 4);
@@ -253,6 +259,7 @@ let rec = null;
 const bounceBtn = $('#bounce');
 bounceBtn.onclick = async () => {
   await engine.ready;
+  if (rendering) return log('! a render is running — wait for it to finish', 'warn');
   if (!engine.canRecord) return log('✗ bounce needs AudioWorklet support', 'err');
   if (!rec) {
     if (!clock.playing) startTransport();
@@ -292,6 +299,7 @@ async function restore(p) {
   drift.value = Math.round((p.drift ?? 0.2) * 100); drift.oninput();
   space.value = Math.round((p.space ?? 0.25) * 100); space.oninput();
   setAuto(p.autoMutate !== false);
+  simple.capture(); // macro knobs start from this patch
 }
 $('#save').onclick = () => {
   download(new Blob([JSON.stringify(snapshot(), null, 1)], { type: 'application/json' }), `patch-${instDef.id}-${stamp()}.dris`);
@@ -367,6 +375,66 @@ const explainNow = () => {
 };
 ['keyup', 'click', 'input', 'focus'].forEach((ev) => ta.addEventListener(ev, explainNow));
 
+// ───────── SIMPLE view: macros + loop render ─────────
+const simple = createSimple({
+  params,
+  master: {
+    get: () => ({ space: engine.space, drift: engine.drift }),
+    set(o) {
+      if (o.space != null) { space.value = Math.round(o.space * 100); space.oninput(); }
+      if (o.drift != null) { drift.value = Math.round(o.drift * 100); drift.oninput(); }
+    },
+  },
+  onMacro(v) { S.density = v.DENSITY; S.chaos = v.CHAOS * 2; },
+  onRender: (bars) => render(bars),
+});
+$('#inst-body').after(simple.el);
+
+let rendering = null;
+async function render(bars) {
+  if (rendering) return;
+  await engine.ready;
+  if (!engine.canRecord) return log('✗ render needs AudioWorklet support', 'err');
+  if (rec) return log('! stop the BOUNCE recording first', 'warn');
+  engine.resume();
+  // not playing: start now and let one bar play first, so reverb/echo tails are already in the loop
+  rendering = { bars, skip: clock.playing ? 0 : 1, from: null };
+  if (!clock.playing) startTransport();
+  simple.progress(0.001, rendering.skip ? 'warming up one bar…' : 'waiting for the next bar…');
+  $('#render-top').classList.add('rec');
+}
+function startRenderAt(time) {
+  const r = rendering, secs = r.bars * 16 * clock.stepDur;
+  r.from = time;
+  const name = ($('#now-playing').textContent || instDef.id).replace(/[^\w.#-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'dris';
+  const file = `${name}-${Math.round(clock.bpm)}bpm-${r.bars}bars.wav`;
+  log(`● rendering ${r.bars} bars (${secs.toFixed(1)} s) → ${file}`);
+  const tick = setInterval(() => {
+    const p = clamp01((engine.now - time) / secs);
+    simple.progress(Math.max(0.002, p), `recording bar ${Math.min(r.bars, Math.floor(p * r.bars) + 1)} / ${r.bars}`);
+  }, 100);
+  engine.recordWindow(time, secs).then((blob) => {
+    clearInterval(tick);
+    download(blob, file);
+    simple.progress(1, `saved ${file} — loops seamlessly`);
+    log(`▾ rendered ${file}`, 'ok');
+    rendering = null; $('#render-top').classList.remove('rec');
+  });
+}
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+$('#render-top').onclick = () => render(simple.bars);
+
+function setView(v) {
+  const simpleOn = v === 'SIMPLE';
+  document.body.classList.toggle('simple', simpleOn);
+  $$('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  localStorage.setItem('dris:view', v);
+  if (simpleOn) simple.capture();
+  graph.render();
+}
+$$('[data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+setView(localStorage.getItem('dris:view') || 'SIMPLE');
+
 // ───────── keys ─────────
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
@@ -380,6 +448,7 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'm' || e.key === 'M') $('#mutate-now').click();
   else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey) randomBtn.click();
   else if (e.key === '?') tour();
+  else if (e.key === 'v' || e.key === 'V') setView(document.body.classList.contains('simple') ? 'FULL' : 'SIMPLE');
   else if (e.key === 'Escape') guide.el.hidden = true;
   else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }
 });

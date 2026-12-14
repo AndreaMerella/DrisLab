@@ -53,9 +53,10 @@ export class Mutator {
     if (msg) this.log('⟁ ' + msg, 'mut');
     return msg;
   }
-  onBar(bar, rules) {
+  // scale: CHAOS macro (0 = never, 1 = as written, 2 = twice as likely)
+  onBar(bar, rules, scale = 1) {
     for (const r of rules.length ? rules : DEFAULT_RULES) {
-      if (bar > 0 && bar % (r.every || 4) === 0 && Math.random() < (r.prob ?? 1)) this.apply(r, bar);
+      if (bar > 0 && bar % (r.every || 4) === 0 && Math.random() < (r.prob ?? 1) * scale) this.apply(r, bar);
     }
   }
   _flashParam(k) {

@@ -24,14 +24,16 @@ export function welcome({ onPlay, onTour, onEnter }) {
 
 // ───────────── tour ─────────────
 const STEPS = [
-  ['#soundbar', '1 · PICK A STYLE', 'Each style has hand-made presets. <b>⚄ RANDOM</b> writes a brand-new piece in that style — press it (or the <kbd>R</kbd> key) until you hear something you love.'],
-  ['.srcbar.main', '2 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, forest, waves…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
-  ['.srcbar.tools', '3 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
-  ['.pads', '4 · FOUR VOICES', 'HIT, SUB, BAND and GRAIN play the same sample four ways. Click a pad (or keys <kbd>1</kbd>–<kbd>4</kbd>) to hear it. <b>Drag any number up/down</b>, double-click to reset. <b>◀ REV</b> plays that voice backwards. Drag on the waveform to choose <i>where</i> a voice digs.'],
-  ['#graph', '5 · THE PATCH', 'Sound flows left → right through effects into OUT. Click a cable to cut it. Click a filled ● then an empty ○ to connect. Drag the numbers. A <span class="mut">red flash</span> is the patch mutating itself — AUTO-MUTATE in the top bar turns that off.'],
-  ['#editor', '6 · THE CODE IS THE SCORE', 'Each line says <b>who plays, and when</b>. Change a number or a pattern and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> — it switches on the next bar without stopping. The strip below explains whatever line your cursor is on.'],
-  ['#how', '7 · HOW TO CODE', 'A plain-language guide, the pattern alphabet, and <b>recipes you can drop in with one click</b>. No programming experience needed.'],
-  ['.top', '8 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE .DRIS</b> keeps everything (sound, patch, code) to load later.'],
+  ['.grp.view', '1 · TWO VIEWS', '<b>SIMPLE</b> = style, sound, four knobs, the patch and RENDER — everything you need to make a loop. <b>FULL</b> adds the four voices, sample tools and the code. Switch any time (key <kbd>V</kbd>).'],
+  ['#soundbar', '2 · PICK A STYLE', 'Each style has hand-made presets. <b>⚄ RANDOM</b> writes a brand-new piece in that style — press it (or the <kbd>R</kbd> key) until you hear something you love.'],
+  ['.srcbar.main', '3 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, forest, waves…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
+  ['.macros', '4 · FOUR KNOBS + RENDER', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ RENDER LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for Sound Lab or any DAW.'],
+  ['.srcbar.tools', '5 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
+  ['.pads', '6 · FOUR VOICES', 'HIT, SUB, BAND and GRAIN play the same sample four ways. Click a pad (or keys <kbd>1</kbd>–<kbd>4</kbd>) to hear it. <b>Drag any number up/down</b>, double-click to reset. <b>◀ REV</b> plays that voice backwards. Drag on the waveform to choose <i>where</i> a voice digs.'],
+  ['#graph', '7 · THE PATCH', 'Sound flows left → right through effects into OUT. Click a cable to cut it. Click a filled ● then an empty ○ to connect. Drag the numbers. A <span class="mut">red flash</span> is the patch mutating itself — AUTO-MUTATE in the top bar turns that off.'],
+  ['#editor', '8 · THE CODE IS THE SCORE', 'Each line says <b>who plays, and when</b>. Change a number or a pattern and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> — it switches on the next bar without stopping. The strip below explains whatever line your cursor is on.'],
+  ['#how', '9 · HOW TO CODE', 'A plain-language guide, the pattern alphabet, and <b>recipes you can drop in with one click</b>. No programming experience needed.'],
+  ['.top', '10 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE .DRIS</b> keeps everything (sound, patch, code) to load later.'],
 ];
 
 export function tour(start = 0) {
@@ -59,7 +61,10 @@ export function tour(start = 0) {
     const [, t, b] = STEPS[i];
     title.textContent = t; body.innerHTML = b; count.textContent = `${i + 1}/${STEPS.length}`;
     back.disabled = i === 0; next.textContent = i === STEPS.length - 1 ? 'DONE ✓' : 'NEXT →';
-    const el = document.querySelector(STEPS[i][0]);
+    const sel = STEPS[i][0], fullOnly = /tools|pads|editor|#how/.test(sel), simpleOnly = sel === '.macros';
+    if (fullOnly && document.body.classList.contains('simple')) document.querySelector('[data-view="FULL"]').click();
+    if (simpleOnly && !document.body.classList.contains('simple')) document.querySelector('[data-view="SIMPLE"]').click();
+    const el = document.querySelector(sel);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
     requestAnimationFrame(place);
   }

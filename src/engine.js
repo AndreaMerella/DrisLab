@@ -87,6 +87,23 @@ export class Engine {
   // --- BOUNCE WAV (realtime capture of the master) ---
   get canRecord() { return !!this.rec; }
   startRecording() { this._chunks = [[], []]; this.rec.port.postMessage('start'); }
+  // exact-length capture starting at an audio-clock time (loopable renders)
+  recordWindow(from, seconds) {
+    this._chunks = [[], []];
+    const done = this._finish();
+    this.rec.port.postMessage({ from, frames: Math.round(seconds * this.ctx.sampleRate) });
+    return done;
+  }
+  _finish() {
+    return new Promise((res) => {
+      this._recDone = () => {
+        const join = (arr) => { const len = arr.reduce((a, b) => a + b.length, 0), out = new Float32Array(len); let o = 0; for (const a of arr) { out.set(a, o); o += a.length; } return out; };
+        const blob = encodeWav([join(this._chunks[0]), join(this._chunks[1])], this.ctx.sampleRate);
+        this._chunks = null; this._recDone = null;
+        res(blob);
+      };
+    });
+  }
   stopRecording() {
     return new Promise((res) => {
       this._recDone = () => {

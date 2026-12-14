@@ -16,6 +16,31 @@ effects shapes it, and a few lines of live code are the score.
 └ STATUS ── bar · 16-step lamp · last mutation · sync state ──────────────────────────────────────┘
 ```
 
+## Two views
+
+**SIMPLE** is the default. It shows the style bar, the sound picker, four macro knobs, the patch and **⤓ RENDER LOOP**.
+
+| knob | turns | what it moves |
+|---|---|---|
+| **MOOD** | dark ↔ bright | chord tone, filter, hit tone, reverb damping |
+| **DENSITY** | sparse ↔ busy | thins unaccented hits, or adds soft ghost notes to texture voices; grain density |
+| **SPACE** | dry ↔ huge | reverb mix and size, echo amount and feedback, chord release, master room |
+| **CHAOS** | calm ↔ broken | chop depth and drops, fold, crush (capped), stutter length, tape drift, how often mutations fire |
+
+How the knobs behave:
+
+- They bend the current preset. 50 means "as designed", and double-clicking a knob returns it to 50.
+- They reset to 50 whenever you load a preset or switch back to SIMPLE.
+- Every value they touch stays capped below harsh levels.
+
+**⤓ RENDER LOOP** records 4 / 8 / 16 / 32 bars as a sample-accurate WAV that loops seamlessly:
+
+- If playback is stopped, it plays one bar first, so reverb and echo tails are already inside the loop.
+- The file is named after the preset, tempo and length, for example `lullaby-core-174bpm-16bars.wav`. It's ready for Sound Lab or any DAW.
+- **⤓ RENDER** in the top bar does the same from either view.
+
+**FULL** adds the instrument tabs, the sample tools, the four voice pads and the code editor. Press `V` to switch views.
+
 ## What happens when you open the page
 
 - **First visit:** a welcome card explains the idea in three lines and offers three ways in:
@@ -48,6 +73,7 @@ Then open http://localhost:8000. Hosting on GitHub Pages works as-is.
 | `Shift + A/B/C` | switch instrument |
 | `R` | ⚄ RANDOM in the current style |
 | `?` | tour |
+| `V` | SIMPLE / FULL view |
 | `Esc` | cancel a half-made cable · close the code guide |
 
 ## Styles, presets, RANDOM
@@ -231,6 +257,7 @@ src/pad.js            chord engine (parsing, voice-leading, 5 styles) → PAD no
 src/presets.js        styles, presets, style-aware randomizer
 src/chains.js         per-voice effect chains → cable list
 src/ui/help.js        welcome, tour, HOW TO CODE drawer, line explainer
+src/ui/simple.js      SIMPLE view: macro knobs + loop render
 src/instruments/      archaeology.js noise.js bytes.js + index.js (plugin contract)
 ```
 

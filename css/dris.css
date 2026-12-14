@@ -307,3 +307,37 @@ input[type=range]::-moz-range-thumb { width: 7px; height: 14px; background: var(
 .tour-top b { color: var(--sig); }
 .tour .spacer { flex: 1; }
 .btn:disabled { opacity: 0.3; cursor: default; }
+
+/* ── SIMPLE view ── */
+.macros { display: none; }
+body.simple .macros { display: flex; }
+body.simple .tabrow, body.simple .srcbar.tools, body.simple .views, body.simple .pads, body.simple .pane.code { display: none; }
+body.simple .work { grid-template-columns: minmax(0, 1fr); }
+body.simple .pane { border-right: 0; }
+body.simple .inst-body { padding-bottom: 4px; }
+.view .btn + .btn { margin-left: -5px; }
+.view .btn.on { background: var(--sig); border-color: var(--sig); color: #000; }
+#render-top.rec { background: var(--mut); border-color: var(--mut); color: #000; animation: blink 1s steps(2) infinite; }
+.macros { gap: 28px; align-items: center; padding: 8px 14px 14px; flex-wrap: wrap; }
+.knobs { display: flex; gap: 18px; }
+.knob { display: grid; justify-items: center; gap: 1px; width: 104px; cursor: ns-resize; user-select: none; touch-action: none; padding: 6px 0; border: 1px solid transparent; }
+.knob:hover { border-color: var(--line); }
+.knob svg { width: 66px; height: 66px; }
+.knob .k-track { fill: none; stroke: var(--line-2); stroke-width: 3; }
+.knob .k-val { fill: none; stroke: var(--fg); stroke-width: 3; }
+.knob.moved .k-val, .knob.drag .k-val { stroke: var(--sig); }
+.knob .k-ptr { stroke: var(--fg); stroke-width: 2; }
+.knob .k-mid { fill: var(--dim); }
+.knob .k-name { font-weight: 700; letter-spacing: 0.16em; font-size: 11px; }
+.knob b { font-weight: 400; color: var(--dim); }
+.knob.moved b { color: var(--sig); }
+.knob .k-range { color: var(--dim); font-size: 9.5px; }
+.render { display: grid; gap: 8px; min-width: 300px; padding-left: 26px; border-left: 1px solid var(--line); }
+.render .row .btn { padding: 3px 8px; }
+.render .row .btn.on { background: var(--fg); color: #000; border-color: var(--fg); }
+.render .btn.big { width: 100%; padding: 8px 12px; font-size: 12px; }
+.r-bar { height: 3px; background: var(--line); position: relative; }
+.r-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--sig); transition: width 0.1s linear; }
+.r-status { color: var(--dim); font-size: 10px; }
+.macros.rendering .r-status { color: var(--sig); }
+@media (max-width: 960px) { .knobs { flex-wrap: wrap; } .render { padding-left: 0; border-left: 0; } }

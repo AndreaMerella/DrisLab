@@ -67,14 +67,27 @@ class DrisRec extends AudioWorkletProcessor {
   constructor() {
     super();
     this.on = false;
+    this.win = null;
     this.port.onmessage = (e) => {
       if (e.data === 'start') this.on = true;
       if (e.data === 'stop') { this.on = false; this.port.postMessage({ done: true }); }
+      // sample-accurate window: { from: seconds, frames: n } → exactly n frames, then done
+      if (e.data && e.data.frames) this.win = { from: Math.round(e.data.from * sampleRate), left: e.data.frames };
     };
   }
   process(inputs) {
     const i = inputs[0];
-    if (this.on && i && i.length) this.port.postMessage([i[0].slice(0), (i[1] || i[0]).slice(0)]);
+    if (!i || !i.length) return true;
+    const L = i[0], R = i[1] || i[0];
+    if (this.win) {
+      const now = Math.round(currentTime * sampleRate), a = Math.max(0, this.win.from - now);
+      if (a < L.length) {
+        const b = Math.min(L.length, a + this.win.left);
+        this.port.postMessage([L.slice(a, b), R.slice(a, b)]);
+        this.win.left -= b - a;
+        if (this.win.left <= 0) { this.win = null; this.port.postMessage({ done: true }); }
+      }
+    } else if (this.on) this.port.postMessage([L.slice(0), R.slice(0)]);
     return true;
   }
 }
