@@ -161,6 +161,10 @@ function dispatch(ev, t, dur) {
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
   if (ev.kind === 'source') return engine.at(t, () => {
     if (!inst.setSource) return warnOnce(`${instDef.name} has no generated sources`);
+    // a source() line only acts when it changed — so a sound picked with the buttons survives re-evaluating
+    const key = `${ev.src}|${ev.seed}|${[].concat(ev.fx || []).join()}`.toLowerCase();
+    if (key === S.srcKey) return;
+    S.srcKey = key;
     try { const m = inst.setSource(ev.src, ev.seed, ev.fx); if (m) log('◇ ' + m); } catch (e) { warnOnce(e.message); }
   });
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
@@ -278,6 +282,7 @@ async function restore(p) {
   await loadInstrument(p.instrument, { code: p.code || '' });
   params.reset();
   await inst.setState(p.inst);
+  { const so = (p.inst && p.inst.source) || {}; S.srcKey = `${so.kind}|${so.seed || 1}|${(so.fx || []).join()}`.toLowerCase(); }
   params.restore(p.params);
   graph.load(p.graph);
   if (![...graph.cables.values()].some((c) => c.from === 'PAD')) graph.connect('PAD', 'VERB', { quiet: true }), graph.render(); // older patches: give the chords a way out

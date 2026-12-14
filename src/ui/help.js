@@ -97,7 +97,7 @@ Lines starting with <code>//</code> are notes for humans; the computer ignores t
 
 <section><h3>Reading a pattern</h3>
 <pre class="ex">seq('SUB', 'X . . . | . . . . | X . . . | . . . .')
-           1 . . .   2 . . .   3 . . .   4 . . .</pre>
+            1 . . .   2 . . .   3 . . .   4 . . .</pre>
 <p><code>seq('WHO', 'PATTERN')</code> — the pattern is a bar cut into steps. 16 steps = 16th notes; the <code>|</code> are only there so you can see the 4 beats.
 That line plays SUB on beat 1 and beat 3.</p>
 <table class="alpha">
