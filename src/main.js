@@ -1,11 +1,13 @@
 // DRIS LAB — boot + wiring. Everything audible goes:
-//   code cycle ─▶ events ─▶ instrument voice ─▶ patch graph (FOLD/STUT/CRUSH/DLY) ─▶ OUT ─▶ master (DRIFT/SPACE)
+//   code cycle ─▶ events ─▶ instrument voices + PAD chords ─▶ patch graph (FOLD … VERB) ─▶ OUT ─▶ master (DRIFT/SPACE)
 import { Engine } from './engine.js';
 import { Params } from './params.js';
 import { Clock } from './clock.js';
 import { PatchGraph } from './graph.js';
 import { createFX, FX_ORDER } from './fx.js';
-import { PRESETS, randomPatch } from './presets.js';
+import { PRESETS, GENRES, randomPatch } from './presets.js';
+import { createPad, STYLES } from './pad.js';
+import { welcome, tour, codeGuide, explain } from './ui/help.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -22,6 +24,7 @@ const clock = new Clock(engine);
 const graph = new PatchGraph($('#graph'), params);
 const fx = createFX(engine, params);
 const kit = createKit(engine);
+const pad = createPad(engine, params);
 const rot = {};
 const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set() };
 let inst = null, instDef = null, panners = [];
@@ -49,8 +52,19 @@ const host = {
 const mutator = new Mutator({ graph, params, instrument: () => inst, rot, log });
 
 // ───────── patch graph base ─────────
-for (const id of FX_ORDER) graph.addNode({ ...fx[id], label: id });
-graph.addNode(fx.OUT);
+const FX_TIPS = {
+  FOLD: 'FOLD — wavefolder: adds warm-to-wild harmonics', CRUSH: 'CRUSH — bit and sample-rate reduction: lo-fi grit',
+  STUT: 'STUT — stutter/freeze buffer: seq(\'STUT\', …) repeats what passes through', CHOP: 'CHOP — tempo-synced gate: chops the sound in 8ths, triplets, 16ths…',
+  FILT: 'FILT — filter (LP/HP/BP) with a bar-synced sweep', DLY: 'DLY — ping-pong echo synced to the tempo', VERB: 'VERB — reverb: its own room for whatever is patched in',
+};
+const VOICE_TIPS = { HIT: 'HIT — the transient slice (drums)', SUB: 'SUB — the sub / kick', BAND: 'BAND — the resonant melody', GRAIN: 'GRAIN — the grain cloud (texture, hats)' };
+for (const id of FX_ORDER) graph.addNode({ ...fx[id], label: id, tip: FX_TIPS[id] });
+graph.addNode({ ...fx.OUT, tip: 'OUT — to the master (DRIFT · SPACE · glue · limiter)' });
+const PAD_NODE = {
+  id: 'PAD', kind: 'src', output: pad.output, label: 'PAD · chords', tip: 'PAD — the chord engine, played by chords(…) in the code',
+  params: [{ key: 'PAD.style', label: 'style', fmt: (v) => STYLES[Math.round(v)] }, { key: 'PAD.cut', label: 'tone', fmt: (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)) },
+    { key: 'PAD.attack', label: 'fade', fmt: (v) => v.toFixed(2) + 's' }, { key: 'PAD.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
+};
 
 // ───────── editor ─────────
 const editor = new Editor($('#editor'), { onEval: evaluate });
@@ -68,7 +82,7 @@ INSTRUMENTS.forEach((d, i) => {
 async function loadInstrument(id, { code } = {}) {
   const prevDefault = inst && inst.code;
   if (inst) { inst.voices.forEach((v) => graph.removeNode(v)); inst.dispose(); panners.forEach((p) => p.disconnect()); panners = []; }
-  graph.removeNode('KIT');
+  graph.removeNode('KIT'); graph.removeNode('PAD');
   for (const k in rot) delete rot[k];
   instDef = byId(id);
   inst = instDef.create(host);
@@ -77,9 +91,10 @@ async function loadInstrument(id, { code } = {}) {
     const pan = engine.ctx.createStereoPanner();
     pan.pan.value = /SUB|BROWN|READ/.test(v) ? 0 : [-0.35, 0.3, -0.2, 0.45][i % 4];
     inst.outputs[v].connect(pan); panners.push(pan);
-    graph.addNode({ id: v, kind: 'src', output: pan, label: v });
+    graph.addNode({ id: v, kind: 'src', output: pan, label: v, tip: VOICE_TIPS[v] || v });
   });
-  graph.addNode({ id: 'KIT', kind: 'src', output: kit.output, label: 'KIT · classic' });
+  graph.addNode(PAD_NODE);
+  graph.addNode({ id: 'KIT', kind: 'src', output: kit.output, label: 'KIT · classic', tip: 'KIT — the classic DrisLab drums: play(\'kick\'), synth(…), noise(…)' });
   graph.load(inst.cables);
   const body = $('#inst-body'); body.innerHTML = '';
   inst.mount(body);
@@ -99,6 +114,7 @@ async function loadInstrument(id, { code } = {}) {
 const env = (bar, dry, fresh) => ({
   bar, rot, fresh: !dry && fresh,
   bpm: () => clock.bpm,
+  checkChord: (n) => pad.check(n),
   setBpm: dry || !fresh ? () => {} : (n) => { if (clock.mode !== 'FOLLOWER' && Math.abs(n - clock.bpm) > 0.01) clock.setBpm(n); },
   log: dry ? () => {} : (m) => log('» ' + m),
 });
@@ -145,10 +161,11 @@ function dispatch(ev, t, dur) {
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
   if (ev.kind === 'source') return engine.at(t, () => {
     if (!inst.setSource) return warnOnce(`${instDef.name} has no generated sources`);
-    try { const m = inst.setSource(ev.src, ev.seed); if (m) log('◇ ' + m); } catch (e) { warnOnce(e.message); }
+    try { const m = inst.setSource(ev.src, ev.seed, ev.fx); if (m) log('◇ ' + m); } catch (e) { warnOnce(e.message); }
   });
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
+  if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
   if (inst.voices.includes(tg)) return inst.trigger(tg, t, opts);
   warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT`);
@@ -191,6 +208,7 @@ function stopTransport() {
   stepCells.forEach((c) => c.classList.remove('on'));
   fx.STUT.gate(engine.now, 0);
   fx.CHOP.reset();
+  pad.hush();
 }
 $('#play').onclick = startTransport;
 $('#stop').onclick = stopTransport;
@@ -262,6 +280,7 @@ async function restore(p) {
   await inst.setState(p.inst);
   params.restore(p.params);
   graph.load(p.graph);
+  if (![...graph.cables.values()].some((c) => c.from === 'PAD')) graph.connect('PAD', 'VERB', { quiet: true }), graph.render(); // older patches: give the chords a way out
   Object.assign(rot, p.rot || {});
   if (clock.mode !== 'FOLLOWER') clock.setBpm(p.bpm || 138);
   S.fresh = false; // the patch's saved tempo wins over bpm() in its code
@@ -286,28 +305,62 @@ addEventListener('beforeunload', () => {
   try { const s = snapshot(); if (s.inst && s.inst.sample) s.inst = {}; localStorage.setItem('dris:last', JSON.stringify(s)); } catch (_) {}
 });
 
-// ───────── presets + randomizer ─────────
-const presetBar = $('#presets');
+// ───────── styles · presets · randomizer ─────────
+const presetBar = $('#presets'), genreBar = $('#genres');
+let genre = localStorage.getItem('dris:genre') || 'AMBIENT';
 async function applyPreset(p, btn) {
   engine.resume();
   try {
     await restore(p);
-    if (p.random) inst.voices.forEach((v) => Math.random() < 0.6 && inst.dig(v)); // dig somewhere new in the source
+    if (p.random) inst.voices.forEach((v) => Math.random() < 0.5 && inst.dig(v)); // dig somewhere new in the source
     $$('#presets .btn').forEach((b) => b.classList.toggle('on', b === btn));
-    log(`▸ ${p.name}`, 'ok');
+    $('#now-playing').textContent = p.name;
+    log(`▸ ${p.name}${p.genre ? ' · ' + p.genre : ''}`, 'ok');
     if (!clock.playing) startTransport();
   } catch (e) { log('✗ ' + e.message, 'err'); }
 }
-PRESETS.forEach((p) => {
-  const b = document.createElement('button');
-  b.className = 'btn'; b.textContent = p.name;
-  b.onclick = () => applyPreset(p, b);
-  presetBar.append(b);
-});
 const randomBtn = document.createElement('button');
-randomBtn.className = 'btn random'; randomBtn.textContent = '⚄ RANDOM'; randomBtn.title = 'R';
-randomBtn.onclick = () => applyPreset(randomPatch(), randomBtn);
-presetBar.insertBefore(randomBtn, presetBar.querySelector('.btn'));
+randomBtn.className = 'btn random';
+randomBtn.onclick = () => applyPreset(randomPatch(genre), randomBtn);
+function showGenre(g) {
+  genre = g; localStorage.setItem('dris:genre', g);
+  $$('#genres .btn').forEach((b) => b.classList.toggle('on', b.dataset.genre === g));
+  presetBar.querySelectorAll('.btn').forEach((b) => b !== randomBtn && b.remove());
+  randomBtn.textContent = `⚄ RANDOM ${g}`; randomBtn.title = `write a brand-new ${g.toLowerCase()} piece (key R)`;
+  presetBar.append(randomBtn);
+  PRESETS.filter((p) => p.genre === g).forEach((p) => {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.textContent = p.name; b.title = (p.code.split('\n')[0] || '').replace(/^\/\/\s*/, '');
+    b.onclick = () => applyPreset(p, b);
+    presetBar.append(b);
+  });
+}
+GENRES.forEach((g) => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.id; b.title = g.tip;
+  b.onclick = () => showGenre(g.id);
+  genreBar.append(b);
+});
+showGenre(GENRES.some((g) => g.id === genre) ? genre : 'AMBIENT');
+
+// ───────── help: tour · code guide · line explainer ─────────
+const guide = codeGuide({
+  insert(code, title) {
+    editor.value = editor.value.replace(/\s*$/, '') + `\n\n// + ${title}\n${code}\n`;
+    const ta = $('#editor textarea'); ta.scrollTop = ta.scrollHeight;
+    evaluate(editor.value);
+  },
+});
+$('.pane.code').append(guide.el);
+$('#how').onclick = () => guide.toggle();
+$('#help').onclick = () => tour();
+const explainEl = $('#explain b');
+const ta = $('#editor textarea');
+const explainNow = () => {
+  const v = ta.value, i = ta.selectionStart, s = v.lastIndexOf('\n', i - 1) + 1, e = v.indexOf('\n', i);
+  explainEl.textContent = explain(v.slice(s, e < 0 ? v.length : e));
+};
+['keyup', 'click', 'input', 'focus'].forEach((ev) => ta.addEventListener(ev, explainNow));
 
 // ───────── keys ─────────
 document.addEventListener('keydown', (e) => {
@@ -321,6 +374,8 @@ document.addEventListener('keydown', (e) => {
     if (v) { engine.resume(); inst.select && inst.select(v); inst.trigger(v, engine.now + 0.005, { vel: 0.95 }); }
   } else if (e.key === 'm' || e.key === 'M') $('#mutate-now').click();
   else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey) randomBtn.click();
+  else if (e.key === '?') tour();
+  else if (e.key === 'Escape') guide.el.hidden = true;
   else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }
 });
 document.addEventListener('pointerdown', () => engine.resume(), { capture: true });
@@ -354,6 +409,17 @@ function frame() {
   try { if (last) await restore(last); else await loadInstrument('archaeology'); }
   catch (e) { console.warn(e); await loadInstrument('archaeology'); }
   clock.onBpm(clock.bpm); clock.onState(); setAuto(S.auto);
-  log('DRIS LAB ready — pick a PRESET or press R for RANDOM · SPACE play · 1–4 voices · M mutate');
+  explainNow();
   frame();
+  if (!localStorage.getItem('dris:seen')) {
+    localStorage.setItem('dris:seen', '1');
+    log('DRIS LAB — pick a STYLE above, then a preset or ⚄ RANDOM · ? = tour');
+    welcome({
+      onPlay: () => { showGenre('AMBIENT'); applyPreset(PRESETS[0], presetBar.querySelectorAll('.btn')[1]); },
+      onTour: () => { engine.resume(); tour(); },
+      onEnter: () => engine.resume(),
+    });
+  } else {
+    log(last ? 'welcome back — your last session is restored · SPACE to play · ? for the tour' : 'DRIS LAB ready — pick a STYLE, then a preset or ⚄ RANDOM · ? = tour');
+  }
 })();

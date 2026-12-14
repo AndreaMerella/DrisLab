@@ -140,10 +140,13 @@ export class PatchGraph {
       el('rect', { class: 'body', width: W, height: n.h }, g);
       el('line', { x1: 0, x2: W, y1: HEAD, y2: HEAD, class: 'sep', opacity: n.params.length ? 1 : 0 }, g);
       const t = el('text', { x: 10, y: 15, class: 'label' }, g); t.textContent = n.label || n.id;
+      if (n.tip) el('title', {}, g).textContent = n.tip;
       n.params.forEach((p, i) => {
         const tx = el('text', { x: 10, y: HEAD + 14 + i * ROW, class: 'pv' }, g);
-        const draw = () => { tx.textContent = `${p.label.padEnd(5)} ${p.fmt(this.params.get(p.key))}`; };
+        const ts = el('tspan', {}, tx);
+        const draw = () => { ts.textContent = `${p.label.padEnd(5)} ${p.fmt(this.params.get(p.key))}`; };
         draw();
+        el('title', {}, tx).textContent = `${p.key} — drag up/down · double-click resets · in code: set('${p.key}', …)`;
         this._unsubs.push(this.params.on(p.key, draw));
         this._dragParam(tx, p);
       });

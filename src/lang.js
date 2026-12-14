@@ -12,9 +12,13 @@
 //   x?0.75      probability   (bare ? = 0.5)
 //   7  -12      pitched hit, semitone offset
 //   combine: X*2?0.3   7*3   |  is a visual separator
+//
+// chords('Am9 Fmaj7 - G', { style: 'pad', bars: 1, rhythm: 'x . . x | ...' })
+//   one chord per bar (or per `bars`), '-' holds the previous chord one more slot.
+//   Without rhythm each chord is held; with rhythm it is re-struck on each hit.
 
 export const VERBS = [
-  'seq', 'p', 'hit', 'set', 'source', 'rule', 'mutate', 'every', 'bar',
+  'seq', 'p', 'hit', 'chords', 'set', 'source', 'rule', 'mutate', 'every', 'bar',
   'noise', 'play', 'synth', 'tone',
   'bpm', 'tempo', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
@@ -59,14 +63,37 @@ function euclidean(steps, pulses) {
 // returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
 export function runCycle(fn, env) {
   const events = [], seqs = [], rules = [];
-  let cur = 0;
+  let cur = 0, chordEnd = 0;
   const up = (s) => String(s).toUpperCase();
   const api = {
     seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), opts }); },
+    chords(prog, opts = {}) {
+      const list = [];
+      for (const t of String(prog).replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean)) {
+        if ('-_~'.includes(t)) { if (list.length) list[list.length - 1].n++; }
+        else { if (env.checkChord) env.checkChord(t); list.push({ name: t, n: 1 }); }
+      }
+      const per = Math.max(0.25, opts.bars || 1), rhythm = opts.rhythm ? parsePattern(opts.rhythm) : null;
+      const { rhythm: _r, bars: _b, gate = rhythm ? 0.8 : 1, ...rest } = opts;
+      let pos = cur;
+      for (const c of list) {
+        const span = c.n * per * 16;
+        if (rhythm && rhythm.length) {
+          const len = 16 / rhythm.length;
+          for (let b = 0; b < span; b += 16) rhythm.forEach((tok, i) => {
+            if (!tok || b + i * len >= span || Math.random() >= tok.prob) return;
+            events.push({ pos: pos + b + i * len, target: 'PAD', opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1) } });
+          });
+        } else events.push({ pos, target: 'PAD', opts: { vel: 0.8, ...rest, chord: c.name, steps: span * gate } });
+        pos += span;
+      }
+      chordEnd = Math.max(chordEnd, pos);
+    },
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
     set(key, val) { events.push({ pos: cur, kind: 'set', key: String(key), val: +val }); },
     // applies when the program is (re)evaluated, so the SOURCE buttons still work afterwards
-    source(kind, seed = 1) { if (env.fresh) events.push({ pos: cur, kind: 'source', src: kind, seed }); },
+    // source('rain', 3) · source('rhodes', 2, ['vapor']) — sample tools as a list
+    source(kind, seed = 1, fx = []) { if (env.fresh) events.push({ pos: cur, kind: 'source', src: kind, seed, fx }); },
     rule(kind, opts = {}) { rules.push(typeof kind === 'function' ? { kind: 'fn', fn: kind, ...opts } : { kind, ...opts }); },
     mutate(kind = 'rewire', opts = {}) { events.push({ pos: cur, kind: 'mutate', rule: { kind, ...opts } }); },
     every(n, f) { if (env.bar % n === 0) f(); },
@@ -94,7 +121,7 @@ export function runCycle(fn, env) {
   fn(...VERBS.map((v) => (v === 'bar' ? env.bar : api[v])));
 
   // cycle length: whole bars covering the cursor and the longest seq
-  let bars = Math.max(1, Math.ceil(cur / 16 - 1e-9));
+  let bars = Math.max(1, Math.ceil(Math.max(cur, chordEnd) / 16 - 1e-9));
   for (const s of seqs) bars = Math.max(bars, s.opts.bars || 1);
   for (const s of seqs) {
     const n = s.steps.length; if (!n) continue;

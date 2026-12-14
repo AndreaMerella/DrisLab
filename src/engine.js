@@ -5,14 +5,19 @@ import { encodeWav, makeIR } from './dsp.js';
 export class Engine {
   constructor() {
     const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
-    // clean master: DC/rumble high-pass -> DRIFT tone -> glue comp -> brickwall
+    // clean master: DC/rumble high-pass -> DRIFT tone -> de-harsh shelf + air LP -> glue comp -> brickwall
     this.bus = c.createGain(); this.bus.gain.value = 0.72;   // patch graph OUT lands here
     this.hp = c.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 28; this.hp.Q.value = 0.6;
     this.tone = c.createBiquadFilter();              // DRIFT wobbles this
     this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.4;
+    // de-harsh: a gentle shelf off the top and nothing above ~16 kHz, so nothing in the
+    // patch (crusher aliasing, folded noise, bright grains) can turn into hiss
+    this.shelf = c.createBiquadFilter(); this.shelf.type = 'highshelf'; this.shelf.frequency.value = 8500; this.shelf.gain.value = -4.5;
+    this.air = c.createBiquadFilter(); this.air.type = 'lowpass'; this.air.frequency.value = 16000; this.air.Q.value = 0.5;
     this.spaceSend = c.createGain();
     this.reverb = c.createConvolver(); this.reverb.buffer = makeIR(c, 3.6, 0.6, 0.025);
     this.revHP = c.createBiquadFilter(); this.revHP.type = 'highpass'; this.revHP.frequency.value = 240; // keep the low end dry
+    this.revLP = c.createBiquadFilter(); this.revLP.type = 'lowpass'; this.revLP.frequency.value = 6500;  // dark, soft tail
     this.glue = c.createDynamicsCompressor();
     this.glue.threshold.value = -16; this.glue.knee.value = 10; this.glue.ratio.value = 2.5;
     this.glue.attack.value = 0.012; this.glue.release.value = 0.2;
@@ -22,8 +27,8 @@ export class Engine {
     this.out = c.createGain(); this.out.gain.value = 0.9;
     this.analyser = c.createAnalyser(); this.analyser.fftSize = 1024;
 
-    this.bus.connect(this.hp).connect(this.tone).connect(this.glue);
-    this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.glue);
+    this.bus.connect(this.hp).connect(this.tone).connect(this.shelf).connect(this.air).connect(this.glue);
+    this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.revLP).connect(this.glue);
     this.glue.connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);
 

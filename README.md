@@ -1,15 +1,29 @@
 # DRIS LAB
 
-An experimental audio platform: unconventional playable instruments, a self-mutating
-patch graph, and live code-to-music. No landing page — it opens straight into the instrument.
+An instrument for **ambient, IDM, breakcore, glitch and vaporwave**, built from environmental sound.
+One sound (rain, surf, a forest, an electric piano, a choir, a breakbeat, your own file or 4 s of your
+microphone) is carved into four playable voices. A chord engine plays on top, a self-mutating patch of
+effects shapes it, and a few lines of live code are the score.
 
 ```
-┌ TOP BAR ── PLAY/STOP · BPM 84/138/172 · DRIFT · SPACE · AUTO-MUTATE · SYNC · BOUNCE WAV · .DRIS ┐
-├ INSTRUMENT STRIP ── switcher + source + voices (tactile pads, drag values)                       ┤
-├ PATCH GRAPH (left) ───────────────────────┬ CODE (right) ─────────────────────────────────────────┤
-│ OUT ● → ○ IN jacks, real Web Audio cables │ Ctrl/Cmd+Enter → hot-swap on next bar                 │
+┌ TOP BAR ── PLAY/STOP · BPM · DRIFT · SPACE · AUTO-MUTATE · SYNC · BOUNCE WAV · .DRIS · ? HELP ┐
+├ STYLE ── AMBIENT · IDM · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM <style> · presets · NOW    ┤
+├ INSTRUMENT ── SPECTRAL ARCHAEOLOGY · NOISE · BYTES                                             ┤
+├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● MIC                              ┤
+├ EDIT SAMPLE ── REV · SLOW · VAPOR · WARM · SHUF · OCT · RESET                                  ┤
+├ waveform + spectrum │ HIT · SUB · BAND · GRAIN pads (every number draggable, ◀ REV, vol)       ┤
+├ PATCH (left) ─────────────────────────────┬ CODE (right) · HOW TO CODE · THIS LINE explainer ──┤
 └ STATUS ── bar · 16-step lamp · last mutation · sync state ──────────────────────────────────────┘
 ```
+
+## What happens when you open the page
+
+- **First visit:** a welcome card explains the idea in three lines and offers three ways in:
+  - **▶ PLAY SOMETHING** starts the ambient preset RAIN ON GLASS. The click also unlocks audio.
+  - **TAKE THE 1-MINUTE TOUR** is an 8-step spotlight walk through every area.
+  - **LET ME IN** closes the card.
+- **Later visits:** your last session (sound, patch, code, tempo) is restored from `localStorage`. Press **Space** to play.
+- **Help:** **? HELP** (or the `?` key) runs the tour again. **HOW TO CODE** opens the coding guide.
 
 ## Run
 
@@ -32,32 +46,92 @@ Then open http://localhost:8000. Hosting on GitHub Pages works as-is.
 | `1`–`4` | play voices |
 | `M` | fire one mutation now |
 | `Shift + A/B/C` | switch instrument |
-| `Esc` | cancel a half-made cable |
+| `R` | ⚄ RANDOM in the current style |
+| `?` | tour |
+| `Esc` | cancel a half-made cable · close the code guide |
 
-## Presets + RANDOM
+## Styles, presets, RANDOM
 
-The bar beside the instrument tabs loads complete patches in one click: DUST PLATE, TRIPLET MACHINE,
-GLITCH CHOIR, SUB PRESSURE, RITUAL, BREAK SURGERY, CHORD DIGGER, RAIN ENGINE, STATIC GARDEN and DATA RAIN.
-Each one sets the instrument, sample, tempo, effects, cables and code.
-**⚄ RANDOM** (key `R`) generates a new musical patch: drum roles, a scale-based melody, triplet
-grids, tasteful effect ranges. It writes the result as readable code, so you can keep what you like and edit it.
+Pick a **STYLE**, then one of its presets or **⚄ RANDOM** (key `R`).
+
+| style | presets |
+|---|---|
+| AMBIENT | RAIN ON GLASS · TIDE CHOIR · DUST PLATE |
+| IDM | BIRD MACHINE · TRIPLET MACHINE · CLOCKWORK GARDEN |
+| BREAKCORE | LULLABY CORE · BREAK SURGERY · SUB PRESSURE |
+| GLITCH | GLITCH CHOIR · BROKEN TAPE · DATA RAIN · STATIC GARDEN |
+| VAPORWAVE | MALL AT 3AM · SUNSET.EXE · POOL LOBBY |
+
+RANDOM writes a new piece in the current style, as commented code you can keep editing. It chooses:
+
+- a matching source and sample tools;
+- a chord progression and chord style;
+- tempo, drums and a melody;
+- effect ranges and mutation rules.
+
+Each style's settings are limited so the result is never harsh:
+
+- the bitcrusher stays at 8 bits or more, mixed at 45% or less;
+- filter resonance stays low;
+- the noise-based NOISE and BYTES instruments are never chosen.
+
+The master bus also helps: a −4.5 dB shelf above 8.5 kHz, a 16 kHz low-pass and a darkened reverb return keep anything from turning into hiss.
 
 ## Instruments
 
-**SPECTRAL ARCHAEOLOGY** (default). One source, either an uploaded file (drop it on the strip)
-or a generated `HUM` / `GLITCH` / `FAN` / `BREAK` (breakbeat) / `CHORD` (minor-9 pad) / `METAL` (FM bells) sample
-(seeded, `↻ SEED` re-rolls; from code: `source('break', 12)`), is analysed
-for onsets and spectral peaks, then carved into four voices:
+**SPECTRAL ARCHAEOLOGY** (default) works from a single source:
 
-| voice | what it digs out |
+| group | sources |
 |---|---|
-| `HIT` | transient slice, high-passed, snaps to detected onsets |
-| `SUB` | looped low segment, pitched down, low-passed + driven |
-| `BAND` | slice through a resonant band at spectral peak `#0–7` (click the spectrum) |
-| `GRAIN` | windowed micro-grains sprayed around the dig point |
+| PLACES | `rain` · `forest` (wind + birdsong) · `waves` · `fan` · `hum` |
+| MUSIC | `chord` (minor-9 pad) · `rhodes` (electric piano) · `choir` (formant voices) · `glass` (music box) |
+| RHYTHM | `break` (swung breakbeat) · `glitch` · `metal` |
+| yours | **⇪ FILE** (or drop audio on the strip) · **● MIC** (records 4 s; the room becomes the instrument) |
+
+All sources are generated offline from a seed: **↻ VARIATION** re-rolls it, and code uses `source('rain', 3)`.
+
+**EDIT SAMPLE** tools stack in the order you click them, and are always re-applied to the untouched original:
+
+| tool | effect |
+|---|---|
+| `REV` | reverse |
+| `SLOW` | half speed |
+| `VAPOR` | 80% speed, warm, tape wow |
+| `WARM` | low-pass + soft saturation |
+| `SHUF` | re-cut into 8 shuffled slices |
+| `OCT` | an octave up |
+
+`RESET` returns to the original. From code: `source('rhodes', 2, ['vapor', 'rev'])`. The tools are saved in `.dris` files.
+
+The source is analysed for onsets and spectral peaks, then carved into four voices.
+Every voice also has `pitch`, `vol` and `◀ REV` (it plays its slice backwards from the same spot):
+
+| voice | role | what it digs out |
+|---|---|---|
+| `HIT` | drum hit | transient slice, high-passed, snaps to detected onsets |
+| `SUB` | kick / bass | clean sine tuned to the source's low fundamental, plus its low-passed texture |
+| `BAND` | melody | slice through a resonant band at spectral peak `#0–7` (click the spectrum) |
+| `GRAIN` | texture / hats | windowed grains sprayed around the dig point |
 
 Drag on the waveform to move the selected voice's dig point. Drag any underlined value
-(shift = fine, double-click = reset).
+(shift = fine, double-click = reset). Hover a value to see its name for `set()`.
+
+### Chords (the PAD node)
+
+```js
+chords('Am9 Fmaj7 - G', { style: 'keys', bars: 1, rhythm: 'x . . x | . . x . | . . . . | . . . .', bass: true })
+```
+
+| part | meaning |
+|---|---|
+| chord names | `C` `Am` `Fmaj7` `Dm7` `G7` `Cmaj9` `Am9` `G9` `C6` `Dsus2` `Gsus4` `7sus4` `Cadd9` `m11` `dim` `m7b5` `aug` `/bass` |
+| `-` | holds the previous chord for another slot |
+| `style` | `pad` · `keys` (FM electric piano) · `stab` · `glass` · `choir` |
+| `rhythm` | strikes each chord on a pattern instead of holding it |
+| `bass: true` | adds the root note underneath |
+
+Voicing is automatic: each chord picks the inversion closest to the last one.
+`PAD.*` params (`style`, `cut`, `attack`, `release`, `width`, `oct`, `vol`) are on the PAD node in the patch.
 
 **NOISE** is the original DrisLab noise instrument (white/pink/brown/crackle, cutoff/res/drive/motion
 macros, XY pad), ported to the plugin contract.
@@ -82,6 +156,10 @@ or remove a cable; you can also drag. Click a cable to cut it. Cycles are refuse
 `FOLD`/`STUT`/`CRUSH` all run one AudioWorklet processor (`src/worklet.js`), loaded inline from a Blob URL.
 
 ## Code-to-music
+
+**HOW TO CODE** (in the code pane) explains this in plain language, with the pattern alphabet and
+14 recipes you can add with one click. The **THIS LINE** strip under the editor explains whichever
+line the cursor is on.
 
 The program is a **cycle**: it re-runs on every bar line, so `rand()`/`prob()` re-roll each bar.
 
@@ -149,6 +227,10 @@ src/graph.js          patch graph model + SVG view
 src/mutate.js         mutation rules
 src/fx.js  kit.js     graph modules, classic voices
 src/params.js         flat param registry shared by UI, code, rules, .dris
+src/pad.js            chord engine (parsing, voice-leading, 5 styles) → PAD node
+src/presets.js        styles, presets, style-aware randomizer
+src/chains.js         per-voice effect chains → cable list
+src/ui/help.js        welcome, tour, HOW TO CODE drawer, line explainer
 src/instruments/      archaeology.js noise.js bytes.js + index.js (plugin contract)
 ```
 
@@ -169,3 +251,29 @@ Next candidates, kept lean:
 3. **RULE TAPE.** Three tape loops whose splice points, speed and direction are rewritten by a 1-D
    cellular automaton each bar. Voices: `TAPE1..3`, `SPLICE`. `dig()` steps the automaton rule
    (e.g. 30 → 110). `rule('ca', { every: 1 })` makes the rewriting itself patternable.
+
+## DRIS LAB and VNGRD Sound Lab
+
+They complement each other. DRIS LAB should stay a separate page, not become a Sound Lab mode.
+
+| | Sound Lab (VNGRD) | DRIS LAB |
+|---|---|---|
+| job | finishing a track: Break Forge drums, keys, Bass Forge 303, Break Core slicer, stems, arranger, mastering | inventing sound: atmospheres, textures, chord beds, mangled breaks |
+| input | drum machines and synths | one sound (a place, an instrument, a file or the mic) |
+| workflow | grid, arranger, mixer | live code + self-mutating patch |
+
+**How they connect:**
+
+- **Today:** **BOUNCE WAV** in DRIS LAB, then load that WAV into Sound Lab's Break Core slicer or arranger.
+- **Tempo:** DRIS LAB speaks `BroadcastChannel('vngrd-clock')` and MIDI clock. Sound Lab currently listens to neither, so tempo sync needs one small listener added there.
+
+**Why not merge them:**
+
+- Sound Lab is already a ~4,600-line `window`-global script with a strict load order.
+- DRIS LAB is ES modules.
+- Merging would mean rewriting one of the two for no gain to the user.
+
+**Possible trims on the Sound Lab side:**
+
+- Its Noize CHAOS engine overlaps DRIS LAB's NOISE instrument and the GLITCH style. One of the two could go.
+- A "→ DRIS LAB" link in Sound Lab's mode switcher would make the pair feel like one product.

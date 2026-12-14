@@ -15,6 +15,7 @@ export function chains(map) {
   for (const fx of FX_ORDER) {
     if (![...set].some((c) => c.startsWith(fx + '>'))) set.add(`${fx}>${fx === 'VERB' ? 'OUT' : 'VERB'}`);
   }
+  if (!map.PAD && ![...set].some((c) => c.startsWith('PAD>'))) set.add('PAD>VERB');
   set.add('KIT>OUT');
   return [...set].map((c) => c.split('>'));
 }

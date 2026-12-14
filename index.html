@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DRIS LAB — experimental audio platform</title>
-<meta name="claude:search" content="A dark, brutalist browser instrument for experimental sound. Carve one audio source into four playable voices, patch them through a wavefolder, stutter buffer, bitcrusher and delay on a cable graph, and live-code patterns that mutate the patch while it plays. Similar to a modular synth crossed with a live-coding music editor.">
-<meta name="description" content="Unconventional playable instruments, a self-mutating patch graph and live code-to-music.">
+<meta name="claude:search" content="A dark, brutalist browser instrument for ambient, IDM, breakcore, glitch and vaporwave built from environmental sound. One generated or recorded sound (rain, surf, forest, electric piano, microphone) is carved into four playable voices, run through a patchable effects graph, layered with a chord engine and played by live code that mutates while it plays. Includes style presets, a randomizer, a guided tour and a plain-language coding guide.">
+<meta name="description" content="Ambient, IDM, breakcore, glitch and vaporwave from environmental sound: one source, four voices, chords, a self-mutating patch and live code.">
 <meta name="theme-color" content="#0a0a0c">
 <link rel="stylesheet" href="css/dris.css">
 </head>
@@ -16,8 +16,8 @@
   <div class="brand">DRIS<span>LAB</span></div>
 
   <div class="grp transport">
-    <button id="play" class="btn big" title="Space">▶ PLAY</button>
-    <button id="stop" class="btn big" title="Ctrl/Cmd + .">■ STOP</button>
+    <button id="play" class="btn big" title="play (Space)">▶ PLAY</button>
+    <button id="stop" class="btn big" title="stop (Space or Ctrl/Cmd + .)">■ STOP</button>
   </div>
 
   <div class="grp">
@@ -29,16 +29,16 @@
   </div>
 
   <div class="grp">
-    <label class="slider"><span class="lbl">DRIFT</span><input id="drift" type="range" min="0" max="100" value="20"><b id="drift-v">20</b></label>
-    <label class="slider"><span class="lbl">SPACE</span><input id="space" type="range" min="0" max="100" value="25"><b id="space-v">25</b></label>
+    <label class="slider" title="DRIFT — tape wobble: pitch wow, loose timing, a wandering top end"><span class="lbl">DRIFT</span><input id="drift" type="range" min="0" max="100" value="20"><b id="drift-v">20</b></label>
+    <label class="slider" title="SPACE — how much of everything goes into the big master room"><span class="lbl">SPACE</span><input id="space" type="range" min="0" max="100" value="25"><b id="space-v">25</b></label>
   </div>
 
   <div class="grp">
-    <button id="auto" class="btn on">AUTO-MUTATE ●</button>
-    <button id="mutate-now" class="btn" title="M">⟁</button>
+    <button id="auto" class="btn on" title="let the rules in the code (or default ones) slowly change the patch while it plays">AUTO-MUTATE ●</button>
+    <button id="mutate-now" class="btn" title="mutate once now (M)">⟁</button>
   </div>
 
-  <div class="grp seg" role="group" aria-label="Clock sync">
+  <div class="grp seg" role="group" aria-label="Clock sync" title="tempo sync with VNGRD tabs (BroadcastChannel) and MIDI clock">
     <span class="lbl">SYNC</span>
     <button class="btn on" data-sync="OFF">OFF</button>
     <button class="btn" data-sync="MASTER">MASTER</button>
@@ -46,9 +46,10 @@
   </div>
 
   <div class="grp right">
-    <button id="bounce" class="btn">BOUNCE WAV</button>
-    <button id="save" class="btn" title="Ctrl/Cmd + S">SAVE .DRIS</button>
-    <button id="load" class="btn">LOAD .DRIS</button>
+    <button id="bounce" class="btn" title="record exactly what you hear to a WAV file — press again to stop">BOUNCE WAV</button>
+    <button id="save" class="btn" title="save everything (sound, patch, code) to a .dris file · Ctrl/Cmd+S">SAVE .DRIS</button>
+    <button id="load" class="btn" title="open a .dris file">LOAD .DRIS</button>
+    <button id="help" class="btn help" title="take the tour (key ?)">? HELP</button>
     <input id="load-file" type="file" accept=".dris,application/json" hidden>
     <canvas id="scope" aria-hidden="true"></canvas>
   </div>
@@ -56,9 +57,16 @@
 
 <!-- ═════════ INSTRUMENT / SOURCE STRIP ═════════ -->
 <section class="strip">
+  <div id="soundbar" class="soundbar">
+    <span class="lbl step">STYLE</span>
+    <div id="genres" class="seg genres"></div>
+    <div id="presets" class="presets"></div>
+    <span class="now"><span class="lbl">NOW</span> <b id="now-playing">—</b></span>
+  </div>
   <div class="tabrow">
+    <span class="lbl step">INSTRUMENT</span>
     <nav id="inst-tabs" class="tabs"></nav>
-    <div id="presets" class="presets"><span class="lbl">PRESETS</span></div>
+    <span class="hint">how the source is turned into playable voices</span>
   </div>
   <div id="inst-body" class="inst-body"></div>
 </section>
@@ -67,16 +75,16 @@
 <main class="work">
   <section class="pane">
     <div class="pane-head">
-      <span>PATCH GRAPH</span>
-      <span class="hint">click OUT ● then IN ○ · click a cable to cut · drag values · ⟁ = mutation</span>
+      <span>PATCH <i class="sub">effects routing</i></span>
+      <span class="hint">click ● then ○ to connect · click a cable to cut · drag numbers · hover for names</span>
     </div>
     <svg id="graph" class="graph" preserveAspectRatio="xMidYMin meet"></svg>
   </section>
 
   <section class="pane code">
     <div class="pane-head">
-      <span>CODE <button id="reset-code" class="btn mini" title="load this instrument's default program">DEFAULT</button></span>
-      <span class="hint">Ctrl/Cmd+Enter eval → swaps on next bar · Ctrl/Cmd+/ comment</span>
+      <span>CODE <i class="sub">the score</i> <button id="how" class="btn mini sig" title="plain-language guide + one-click recipes">HOW TO CODE</button><button id="reset-code" class="btn mini" title="load this instrument's default program">DEFAULT</button></span>
+      <span class="hint"><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> = apply on the next bar</span>
     </div>
     <div id="editor" class="editor">
       <pre class="gutter" aria-hidden="true"></pre>
@@ -85,6 +93,7 @@
         <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Live code"></textarea>
       </div>
     </div>
+    <div id="explain" class="explain"><span class="lbl">THIS LINE</span> <b></b></div>
     <div id="console" class="console" aria-live="polite"></div>
   </section>
 </main>
