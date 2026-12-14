@@ -109,7 +109,8 @@ void DrisProcessor::renderToFile(int bars, const juce::File& out, std::function<
   const double sr = getSampleRate() > 0 ? getSampleRate() : 48000;
   float mac[M_COUNT]; for (int m = 0; m < M_COUNT; m++) mac[m] = engine.macro[m];
   renderPool_.addJob([=] {
-    Engine e(false);
+    auto ep = std::make_unique<Engine>(false);  // heap: worker threads have small stacks
+    Engine& e = *ep;
     e.prepare(sr, 512);
     e.applyPatchNow(snap);
     for (int m = 0; m < M_COUNT; m++) e.applyMacro(m, mac[m]);

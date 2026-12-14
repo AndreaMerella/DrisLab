@@ -27,7 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest, cmake: '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' }
+          - { name: macOS, os: macos-latest, cmake: '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' }
           - { name: Windows, os: windows-2022, cmake: '' }
           - { name: Linux, os: ubuntu-24.04, cmake: '' }
     runs-on: ${{ matrix.os }}
@@ -62,6 +62,13 @@ jobs:
         shell: bash
         run: |
           R=$(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1)
+          echo "renderer: $R"; ls -la "$R"
+          set +e; "$R" --list; code=$?; set -e
+          echo "--list exit $code"
+          if [ "$RUNNER_OS" = Windows ] && [ $code -ne 0 ]; then
+            echo "dependencies:"; dumpbin_path=$(/usr/bin/find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe -path '*x64/x64*' | head -1)
+            [ -n "$dumpbin_path" ] && "$dumpbin_path" /dependents "$R"
+          fi
           "$R" --all --bars 4 --stats
 
       - name: Load the VST3 in a test host

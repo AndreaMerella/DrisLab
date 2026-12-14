@@ -24,11 +24,9 @@ include(FetchContent)
 if(DRIS_QUICKJS_DIR)
   set(quickjs_SOURCE_DIR ${DRIS_QUICKJS_DIR})
 else()
-  FetchContent_Declare(quickjs GIT_REPOSITORY https://github.com/quickjs-ng/quickjs.git GIT_TAG v0.10.1 GIT_SHALLOW TRUE)
-  FetchContent_GetProperties(quickjs)
-  if(NOT quickjs_POPULATED)
-    FetchContent_Populate(quickjs)
-  endif()
+  # SOURCE_SUBDIR points nowhere: we only want the sources, not quickjs's own targets
+  FetchContent_Declare(quickjs GIT_REPOSITORY https://github.com/quickjs-ng/quickjs.git GIT_TAG v0.10.1 GIT_SHALLOW TRUE SOURCE_SUBDIR _none)
+  FetchContent_MakeAvailable(quickjs)
 endif()
 add_library(dris_qjs STATIC
   ${quickjs_SOURCE_DIR}/cutils.c ${quickjs_SOURCE_DIR}/libregexp.c ${quickjs_SOURCE_DIR}/libunicode.c

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <memory>
 #include <string>
 
 #include "engine.h"
@@ -99,7 +100,8 @@ int main(int argc, char** argv) {
   }
   if (seed) rnd().seed(seed);
 
-  Engine e(false);
+  auto ep = std::make_unique<Engine>(false);  // on the heap: the voice pools are too big for a 1 MB Windows stack
+  Engine& e = *ep;
   e.prepare(sr, 512);
   const auto& ps = e.presets();
   if (list) {
