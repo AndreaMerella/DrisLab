@@ -14,9 +14,10 @@
   --sel-a: rgba(232, 232, 234, 0.12);
   --dim-a: rgba(232, 232, 234, 0.05);
   --mut: #ff3d1f;
+  color-scheme: dark;
   --mono: "JetBrains Mono", "IBM Plex Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 html, body { height: 100%; }
 body {
   background: var(--bg); color: var(--fg);
