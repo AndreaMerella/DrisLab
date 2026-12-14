@@ -289,6 +289,14 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
   warnOnce("no voice \"" + tg + "\" — try HIT SUB BAND GRAIN PAD STUT");
 }
 
+void Engine::triggerNow(const std::string& target, int offset, float vel, float pitch) {
+  Event ev; ev.kind = 0; ev.target = target; ev.data.type = Json::OBJ;
+  Json v; v.type = Json::NUM; v.n = vel; ev.data.o.emplace_back("vel", v);
+  Json p; p.type = Json::NUM; p.n = pitch; ev.data.o.emplace_back("pitch", p);
+  Json st; st.type = Json::NUM; st.n = 4; ev.data.o.emplace_back("steps", st);
+  dispatch(ev, now_ + offset, 60.0 / bpm.load() / 4);
+}
+
 // ───────── mutation (src/mutate.js) ─────────
 void Engine::onBar(int b) {
   static const Rule defaults[4] = {{"rewire", "", "", 4, -1, 0.5}, {"nudge", "", "", 2, -1, 0.6}, {"dig", "", "", 4, -1, 0.4}, {"shift", "", "", 8, -1, 0.3}};

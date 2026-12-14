@@ -82,6 +82,8 @@ class Engine {
   std::string rewireRandom();
   void setBpm(double b);
   void setSample(SampleRef s);
+  // play a voice now (MIDI): target HIT SUB BAND GRAIN PAD STUT, offset in samples from the next block start
+  void triggerNow(const std::string& target, int offset, float vel, float pitch = 0);
 
   // ── state (snapshots are written on the audio thread, read anywhere) ──
   Json snapshot();                  // .dris-compatible

@@ -1,0 +1,95 @@
+# Builds DRIS LAB native for macOS (universal: Apple Silicon + Intel), Windows and Linux,
+# runs the audio checks, loads the VST3 in a test host, and uploads ready-to-install zips.
+name: native
+
+on:
+  push:
+    paths: ['native/**', 'src/lang.js', 'src/presets.js', 'src/chains.js', '.github/workflows/native.yml']
+  pull_request:
+    paths: ['native/**', 'src/lang.js', 'src/presets.js']
+  workflow_dispatch:
+
+jobs:
+  js-bundle:
+    name: JS bundle is up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node native/scripts/bundle-js.mjs
+      - name: lang.js / presets.js changed? re-run the bundle script and commit the header
+        run: git diff --exit-code native/core/generated/dris_js.h
+
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-14, cmake: '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' }
+          - { name: Windows, os: windows-2022, cmake: '' }
+          - { name: Linux, os: ubuntu-24.04, cmake: '' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libgl1-mesa-dev xvfb ninja-build
+
+      - name: Cache downloads (JUCE, QuickJS)
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: deps-${{ matrix.os }}-juce8.0.4-qjs0.10.1
+
+      - name: Configure
+        shell: bash
+        run: cmake -S native -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake }} $([ "$RUNNER_OS" = Linux ] && echo -G Ninja)
+
+      - name: Build
+        shell: bash
+        run: |
+          T="--target DrisLab_VST3 --target DrisLab_Standalone --target dris-render --target plugin-host-test"
+          [ "$RUNNER_OS" = macOS ] && T="$T --target DrisLab_AU"
+          cmake --build build --config Release --parallel 4 $T
+
+      - name: Audio checks (every preset)
+        shell: bash
+        run: |
+          R=$(find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1)
+          "$R" --all --bars 4 --stats
+
+      - name: Load the VST3 in a test host
+        shell: bash
+        run: |
+          H=$(find build -type f \( -name plugin-host-test -o -name plugin-host-test.exe \) -path '*Release*' | head -1)
+          V=$(find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$H" "$V"; else "$H" "$V"; fi
+
+      - name: Package
+        shell: bash
+        run: |
+          A=$(dirname "$(find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)")/..
+          mkdir -p dist/"DRIS LAB"
+          cp -R "$A/VST3/DRIS LAB.vst3" dist/"DRIS LAB"/
+          if [ "$RUNNER_OS" = macOS ]; then
+            cp -R "$A/AU/DRIS LAB.component" dist/"DRIS LAB"/
+            cp -R "$A/Standalone/DRIS LAB.app" dist/"DRIS LAB"/
+            codesign --force --deep -s - dist/"DRIS LAB"/*.vst3 dist/"DRIS LAB"/*.component dist/"DRIS LAB"/*.app
+          elif [ "$RUNNER_OS" = Windows ]; then
+            cp "$A/Standalone/DRIS LAB.exe" dist/"DRIS LAB"/
+          else
+            cp "$A/Standalone/DRIS LAB" dist/"DRIS LAB"/
+          fi
+          cp $(find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1) dist/"DRIS LAB"/
+          cp native/INSTALL.txt dist/"DRIS LAB"/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DRIS-LAB-${{ matrix.name }}
+          path: dist
