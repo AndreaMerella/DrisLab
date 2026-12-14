@@ -27,7 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-14, cmake: '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' }
+          - { name: macOS, os: macos-latest, cmake: '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' }
           - { name: Windows, os: windows-2022, cmake: '' }
           - { name: Linux, os: ubuntu-24.04, cmake: '' }
     runs-on: ${{ matrix.os }}
@@ -61,20 +61,20 @@ jobs:
       - name: Audio checks (every preset)
         shell: bash
         run: |
-          R=$(find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1)
+          R=$(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1)
           "$R" --all --bars 4 --stats
 
       - name: Load the VST3 in a test host
         shell: bash
         run: |
-          H=$(find build -type f \( -name plugin-host-test -o -name plugin-host-test.exe \) -path '*Release*' | head -1)
-          V=$(find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)
+          H=$(/usr/bin/find build -type f \( -name plugin-host-test -o -name plugin-host-test.exe \) -path '*Release*' | head -1)
+          V=$(/usr/bin/find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$H" "$V"; else "$H" "$V"; fi
 
       - name: Package
         shell: bash
         run: |
-          A=$(dirname "$(find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)")/..
+          A=$(dirname "$(/usr/bin/find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)")/..
           mkdir -p dist/"DRIS LAB"
           cp -R "$A/VST3/DRIS LAB.vst3" dist/"DRIS LAB"/
           if [ "$RUNNER_OS" = macOS ]; then
@@ -86,7 +86,7 @@ jobs:
           else
             cp "$A/Standalone/DRIS LAB" dist/"DRIS LAB"/
           fi
-          cp $(find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1) dist/"DRIS LAB"/
+          cp $(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1) dist/"DRIS LAB"/
           cp native/INSTALL.txt dist/"DRIS LAB"/
 
       - uses: actions/upload-artifact@v4
