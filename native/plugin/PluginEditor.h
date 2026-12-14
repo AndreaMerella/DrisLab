@@ -1,0 +1,106 @@
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+
+#include "PluginProcessor.h"
+
+// The DRIS LAB app window (also the plugin editor).
+//   top bar   ▶ PLAY · ● REC · BPM + TAP · bar/steps · SIMPLE/FULL · OPEN · SAVE · AUDIO · ?
+//   STYLE     five styles + RANDOM, then that style's presets
+//   SOUND     MOOD DENSITY SPACE CHAOS
+//   PERFORM   BREAK · scenes A–D · CHAIN · RENDER
+//   SOURCE    what the voices are carved from
+//   CODE      FULL view only: the score + the log
+namespace drisui {
+struct Look : juce::LookAndFeel_V4 {
+  Look();
+  juce::Typeface::Ptr regular, bold;
+  juce::Font mono(float h, bool b = false) const;
+  juce::Typeface::Ptr getTypefaceForFont(const juce::Font&) override;
+  juce::Font getTextButtonFont(juce::TextButton&, int h) override;
+  juce::Font getComboBoxFont(juce::ComboBox&) override;
+  juce::Font getPopupMenuFont() override;
+  juce::Font getLabelFont(juce::Label&) override;
+  void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
+  void drawRotarySlider(juce::Graphics&, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider&) override;
+  void drawComboBox(juce::Graphics&, int w, int h, bool down, int bx, int by, int bw, int bh, juce::ComboBox&) override;
+  void drawLinearSlider(juce::Graphics&, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider&) override;
+};
+
+struct SceneButton : juce::TextButton {
+  int index = 0;
+  std::function<void(int, bool shift)> onPress;
+  std::function<void(int)> onClear;
+  void clicked(const juce::ModifierKeys& m) override { if (onPress) onPress(index, m.isShiftDown()); }
+  void mouseUp(const juce::MouseEvent& e) override {
+    if (e.mods.isPopupMenu()) { if (onClear) onClear(index); return; }
+    juce::TextButton::mouseUp(e);
+  }
+};
+
+struct Overlay : juce::Component {  // welcome + help card
+  juce::String title; juce::StringArray lines;
+  std::function<void()> onClose;
+  juce::TextButton close{"LET'S GO"};
+  Overlay();
+  void paint(juce::Graphics&) override;
+  void resized() override;
+  void mouseUp(const juce::MouseEvent&) override { if (onClose) onClose(); }
+};
+}  // namespace drisui
+
+class DrisEditor : public juce::AudioProcessorEditor, private juce::Timer, private juce::CodeDocument::Listener {
+ public:
+  explicit DrisEditor(DrisProcessor&);
+  ~DrisEditor() override;
+  void paint(juce::Graphics&) override;
+  void resized() override;
+  bool keyPressed(const juce::KeyPress&) override;
+
+ private:
+  void timerCallback() override;
+  void codeDocumentTextInserted(const juce::String&, int) override { edited_ = true; }
+  void codeDocumentTextDeleted(int, int) override { edited_ = true; }
+  void showGenre(const juce::String& g);
+  void loadPatch(const dris::Json& p);
+  void evaluate();
+  void addLog(const juce::String& s, int kind);
+  void pickSource(const juce::String& kind, int seed);
+  void setView(bool full);
+  void toggleRec();
+  void togglePlay();
+  void openFile();
+  void saveFile();
+  void showOverlay(bool welcome);
+  void sceneAction(int i, bool shift);
+  void tap();
+  void paintGraph(juce::Graphics&, juce::Rectangle<int>);
+  void paintScope(juce::Graphics&, juce::Rectangle<int>);
+  void section(juce::Graphics&, juce::Rectangle<int> r, const char* title, const char* sub);
+
+  DrisProcessor& proc;
+  drisui::Look look;
+  juce::TooltipWindow tips{this, 600};
+  juce::TextButton play{"PLAY"}, rec{"REC"}, tapBtn{"TAP"}, view{"FULL"}, open{"OPEN"}, save{"SAVE"}, audio{"AUDIO"}, help{"?"};
+  juce::TextButton random{"RANDOM"}, eval{"RUN CODE  Ctrl+Enter"}, render{"RENDER"}, brk{"BREAK"}, chain{"CHAIN OFF"}, variation{"VARIATION"}, loadFile{"OWN SOUND..."};
+  juce::Slider bpm{juce::Slider::LinearBar, juce::Slider::TextBoxLeft};
+  juce::OwnedArray<juce::TextButton> genreBtns, presetBtns, srcBtns;
+  juce::OwnedArray<drisui::SceneButton> scenes;
+  juce::OwnedArray<juce::Slider> knobs;
+  juce::OwnedArray<juce::AudioProcessorValueTreeState::SliderAttachment> knobAtt;
+  std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> brkAtt;
+  juce::CodeDocument doc;
+  juce::CPlusPlusCodeTokeniser tok;
+  std::unique_ptr<juce::CodeEditorComponent> code;
+  juce::TextEditor log;
+  juce::ComboBox renderBars;
+  std::unique_ptr<drisui::Overlay> overlay;
+  std::unique_ptr<juce::FileChooser> chooser;
+  juce::String genre = "AMBIENT", lastPreset, status;
+  int statusKind = 0;
+  bool edited_ = false, full_ = false, focused_ = false;
+  std::vector<double> taps_;
+  float flashLvl_[dris::N_COUNT] = {};
+  uint32_t lastFlash_[dris::N_COUNT] = {};
+  juce::Rectangle<int> topArea, styleArea, soundArea, performArea, scopeArea, graphArea, sourceArea, codeArea, meterArea, stepsArea, statusArea, knobLabelArea;
+  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DrisEditor)
+};

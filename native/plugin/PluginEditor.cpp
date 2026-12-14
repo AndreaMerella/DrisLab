@@ -1,0 +1,716 @@
+#include "PluginEditor.h"
+
+#include "BinaryData.h"
+
+#if JucePlugin_Build_Standalone
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+#endif
+
+using namespace dris;
+using namespace drisui;
+
+namespace {
+const juce::Colour BG(0xff0a0a0a), PANEL(0xff111111), FG(0xffeaeaea), DIM(0xff7a7a7a), FAINT(0xff3a3a3a), LINE(0xff262626),
+    ACC(0xffff3b1f), OK(0xff7dff8a), WARM(0xffffd27a);
+const char* kRanges[M_COUNT] = {"dark  ·  bright", "sparse  ·  busy", "dry  ·  huge", "calm  ·  broken"};
+const char* kKnobTips[M_COUNT] = {
+    "MOOD — how dark or bright the chords, filters and hits are",
+    "DENSITY — how many notes play: low thins the pattern, high adds ghost notes",
+    "SPACE — reverb, echoes and how long the chords ring",
+    "CHAOS — chops, glitches, tape wobble and how often the patch changes itself"};
+juce::String U(const char* s) { return juce::String::fromUTF8(s); }
+juce::File appData() { auto d = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("DRIS LAB"); d.createDirectory(); return d; }
+}  // namespace
+
+// ───────────────────────── look ─────────────────────────
+Look::Look() {
+  regular = juce::Typeface::createSystemTypefaceFor(BinaryData::JetBrainsMonoRegular_ttf, BinaryData::JetBrainsMonoRegular_ttfSize);
+  bold = juce::Typeface::createSystemTypefaceFor(BinaryData::JetBrainsMonoBold_ttf, BinaryData::JetBrainsMonoBold_ttfSize);
+  setColour(juce::ResizableWindow::backgroundColourId, BG);
+  setColour(juce::TextButton::buttonColourId, BG);
+  setColour(juce::TextButton::buttonOnColourId, ACC);
+  setColour(juce::TextButton::textColourOffId, FG);
+  setColour(juce::TextButton::textColourOnId, BG);
+  setColour(juce::ComboBox::backgroundColourId, BG);
+  setColour(juce::ComboBox::textColourId, FG);
+  setColour(juce::ComboBox::outlineColourId, FAINT);
+  setColour(juce::ComboBox::arrowColourId, DIM);
+  setColour(juce::PopupMenu::backgroundColourId, PANEL);
+  setColour(juce::PopupMenu::textColourId, FG);
+  setColour(juce::PopupMenu::highlightedBackgroundColourId, ACC);
+  setColour(juce::PopupMenu::highlightedTextColourId, BG);
+  setColour(juce::Slider::textBoxTextColourId, FG);
+  setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+  setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
+  setColour(juce::Slider::trackColourId, FAINT);
+  setColour(juce::TextEditor::backgroundColourId, BG);
+  setColour(juce::TextEditor::textColourId, FG);
+  setColour(juce::TextEditor::outlineColourId, LINE);
+  setColour(juce::TextEditor::focusedOutlineColourId, FAINT);
+  setColour(juce::TextEditor::highlightColourId, ACC.withAlpha(0.4f));
+  setColour(juce::CodeEditorComponent::backgroundColourId, juce::Colour(0xff060606));
+  setColour(juce::CodeEditorComponent::defaultTextColourId, FG);
+  setColour(juce::CodeEditorComponent::lineNumberBackgroundId, juce::Colour(0xff060606));
+  setColour(juce::CodeEditorComponent::lineNumberTextId, FAINT);
+  setColour(juce::CodeEditorComponent::highlightColourId, ACC.withAlpha(0.35f));
+  setColour(juce::CaretComponent::caretColourId, ACC);
+  setColour(juce::ScrollBar::thumbColourId, FAINT);
+  setColour(juce::ScrollBar::trackColourId, BG);
+  setColour(juce::TooltipWindow::backgroundColourId, PANEL);
+  setColour(juce::TooltipWindow::textColourId, FG);
+  setColour(juce::TooltipWindow::outlineColourId, FAINT);
+  setColour(juce::Label::textColourId, FG);
+  setColour(juce::AlertWindow::backgroundColourId, PANEL);
+  setColour(juce::AlertWindow::textColourId, FG);
+  setColour(juce::DocumentWindow::textColourId, FG);
+}
+juce::Font Look::mono(float h, bool b) const { return juce::Font(juce::FontOptions(b ? bold : regular).withHeight(h)); }
+juce::Typeface::Ptr Look::getTypefaceForFont(const juce::Font& f) { return f.isBold() ? bold : regular; }
+juce::Font Look::getTextButtonFont(juce::TextButton&, int h) { return mono(juce::jmin(14.f, h * 0.42f), true); }
+juce::Font Look::getComboBoxFont(juce::ComboBox&) { return mono(13.f); }
+juce::Font Look::getPopupMenuFont() { return mono(14.f); }
+juce::Font Look::getLabelFont(juce::Label&) { return mono(13.f); }
+
+void Look::drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down) {
+  auto r = b.getLocalBounds().toFloat().reduced(0.5f);
+  const bool on = b.getToggleState();
+  const auto custom = b.findColour(juce::TextButton::buttonOnColourId);
+  g.setColour(on ? custom : down ? FAINT : over ? juce::Colour(0xff1a1a1a) : BG);
+  g.fillRect(r);
+  g.setColour(on ? custom : over ? DIM : FAINT);
+  g.drawRect(r, 1.f);
+}
+
+void Look::drawComboBox(juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox&) {
+  g.setColour(BG); g.fillRect(0, 0, w, h);
+  g.setColour(FAINT); g.drawRect(0, 0, w, h);
+  juce::Path p; const float cx = w - 12.f, cy = h * 0.5f;
+  p.addTriangle(cx - 4, cy - 2, cx + 4, cy - 2, cx, cy + 3);
+  g.setColour(DIM); g.fillPath(p);
+}
+
+void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider& s) {
+  g.setColour(BG); g.fillRect(x, y, w, h);
+  g.setColour(juce::Colour(0xff1d1d1d)); g.fillRect(float(x), float(y), pos - x, float(h));
+  g.setColour(s.isMouseOverOrDragging() ? DIM : FAINT); g.drawRect(x, y, w, h);
+}
+
+void Look::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) {
+  const float size = float(juce::jmin(w, h)) - 8, rad = size / 2, cx = x + w * 0.5f, cy = y + h * 0.5f;
+  const float ang = a0 + pos * (a1 - a0), mid = (a0 + a1) / 2;
+  // ticks
+  for (int i = 0; i <= 20; i++) {
+    const float a = a0 + (a1 - a0) * i / 20.f, r0 = rad + 3, r1 = rad + (i % 5 == 0 ? 9 : 6);
+    g.setColour(i == 10 ? DIM : FAINT);
+    g.drawLine(cx + r0 * std::sin(a), cy - r0 * std::cos(a), cx + r1 * std::sin(a), cy - r1 * std::cos(a), i % 5 == 0 ? 1.6f : 1.f);
+  }
+  juce::Path track; track.addCentredArc(cx, cy, rad - 6, rad - 6, 0, a0, a1, true);
+  g.setColour(LINE); g.strokePath(track, juce::PathStrokeType(7.f));
+  juce::Path val; val.addCentredArc(cx, cy, rad - 6, rad - 6, 0, juce::jmin(mid, ang), juce::jmax(mid, ang), true);  // from the middle: "as designed"
+  g.setColour(ACC); g.strokePath(val, juce::PathStrokeType(7.f));
+  g.setColour(s.isMouseOverOrDragging() ? juce::Colour(0xff161616) : PANEL); g.fillEllipse(cx - rad + 16, cy - rad + 16, (rad - 16) * 2, (rad - 16) * 2);
+  g.setColour(FG);
+  const float r2 = rad - 20;
+  g.drawLine(cx + 6 * std::sin(ang), cy - 6 * std::cos(ang), cx + r2 * std::sin(ang), cy - r2 * std::cos(ang), 3.f);
+  g.setFont(mono(13.f, true)); g.setColour(DIM);
+  g.drawText(juce::String(juce::roundToInt(pos * 100)), juce::Rectangle<float>(cx - 30, cy + rad * 0.32f, 60, 16), juce::Justification::centred);
+}
+
+Overlay::Overlay() {
+  setWantsKeyboardFocus(true);
+  addAndMakeVisible(close);
+  close.onClick = [this] { if (onClose) onClose(); };
+  close.setColour(juce::TextButton::buttonOnColourId, ACC);
+}
+void Overlay::paint(juce::Graphics& g) {
+  g.fillAll(juce::Colours::black.withAlpha(0.82f));
+  auto card = getLocalBounds().withSizeKeepingCentre(juce::jmin(820, getWidth() - 40), juce::jmin(560, getHeight() - 40));
+  g.setColour(PANEL); g.fillRect(card);
+  g.setColour(ACC); g.drawRect(card, 2);
+  auto* lk = dynamic_cast<Look*>(&getLookAndFeel());
+  auto r = card.reduced(36, 30);
+  g.setColour(FG); if (lk) g.setFont(lk->mono(26.f, true));
+  g.drawText(title, r.removeFromTop(40), juce::Justification::centredLeft);
+  r.removeFromTop(10);
+  for (auto& l : lines) {
+    const bool head = l.startsWith("#"), key = l.startsWith("~");
+    const juce::String t = (head || key) ? l.substring(1) : l;
+    if (lk) g.setFont(lk->mono(head ? 13.f : 15.f, head));
+    g.setColour(head ? ACC : key ? DIM : FG);
+    juce::AttributedString as; as.append(t, lk ? lk->mono(head ? 13.f : 15.f, head) : juce::Font(juce::FontOptions(15.f)), head ? ACC : key ? DIM : FG);
+    as.setWordWrap(juce::AttributedString::byWord);
+    juce::TextLayout tl; tl.createLayout(as, float(r.getWidth()));
+    tl.draw(g, r.removeFromTop(int(tl.getHeight()) + (head ? 4 : 9)).toFloat());
+  }
+}
+void Overlay::resized() {
+  auto card = getLocalBounds().withSizeKeepingCentre(juce::jmin(820, getWidth() - 40), juce::jmin(560, getHeight() - 40));
+  close.setBounds(card.getRight() - 36 - 160, card.getBottom() - 30 - 40, 160, 40);
+}
+
+// ───────────────────────── editor ─────────────────────────
+DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
+  setLookAndFeel(&look);
+  const bool standalone = proc.isStandalone();
+
+  // top bar
+  for (auto* b : {&play, &rec, &tapBtn, &view, &open, &save, &audio, &help}) addAndMakeVisible(b);
+  play.setVisible(standalone); tapBtn.setVisible(standalone);
+#if JucePlugin_Build_Standalone
+  audio.setVisible(standalone);
+#else
+  audio.setVisible(false);
+#endif
+  play.setTooltip("play / stop  (Space)");
+  play.onClick = [this] { togglePlay(); };
+  rec.setTooltip(U("record everything you hear to a WAV in Music/DRIS LAB — press again to stop"));
+  rec.setColour(juce::TextButton::buttonOnColourId, ACC);
+  rec.onClick = [this] { toggleRec(); };
+  tapBtn.setTooltip("tap the tempo: click 4 times on the beat");
+  tapBtn.onClick = [this] { tap(); };
+  view.setTooltip(U("SIMPLE: knobs and scenes · FULL: also the code (V)"));
+  view.onClick = [this] { setView(!full_); };
+  open.setTooltip("open a .dris patch (also the ones saved from the web app)  Ctrl+O");
+  open.onClick = [this] { openFile(); };
+  save.setTooltip(U("save everything — sound, scenes, code — as a .dris file  Ctrl+S"));
+  save.onClick = [this] { saveFile(); };
+  audio.setTooltip("choose your speakers / headphones / audio interface and MIDI keyboard");
+  audio.onClick = [] {
+#if JucePlugin_Build_Standalone
+    if (auto* h = juce::StandalonePluginHolder::getInstance()) h->showAudioSettingsDialog();
+#endif
+  };
+  help.setTooltip("how it works  (?)");
+  help.onClick = [this] { showOverlay(false); };
+  addAndMakeVisible(bpm);
+  bpm.setRange(40, 240, 1);
+  bpm.setVisible(true);
+  bpm.setEnabled(standalone);
+  bpm.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 0, 0);
+  bpm.setTextValueSuffix(" BPM");
+  bpm.setTooltip(standalone ? U("tempo — drag left/right, or double-click to type") : "tempo comes from your DAW");
+  bpm.setValue(proc.engine.bpm.load(), juce::dontSendNotification);
+  bpm.onValueChange = [this] { const double b = bpm.getValue(); proc.engine.post([b](Engine& e) { e.setBpm(b); }); };
+
+  // style
+  random.setTooltip("a brand-new patch in this style: sound, chords, beat and melody  (R)");
+  random.setColour(juce::TextButton::buttonOnColourId, ACC);
+  random.onClick = [this] { loadPatch(proc.engine.randomPatch(genre.toStdString())); };
+  addAndMakeVisible(random);
+  for (auto& g : proc.engine.genres()) {
+    auto* b = genreBtns.add(new juce::TextButton(g));
+    b->onClick = [this, g] { showGenre(g); };
+    addAndMakeVisible(b);
+  }
+
+  // sound: the four macros
+  for (int m = 0; m < M_COUNT; m++) {
+    auto* s = knobs.add(new juce::Slider(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox));
+    s->setTooltip(U(kKnobTips[m]));
+    s->setRotaryParameters(juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, true);
+    s->setDoubleClickReturnValue(true, 0.5);
+    addAndMakeVisible(s);
+    knobAtt.add(new juce::AudioProcessorValueTreeState::SliderAttachment(proc.apvts, kMacroNames[m], *s));
+  }
+
+  // perform
+  brk.setClickingTogglesState(true);
+  brk.setTooltip(U("BREAK — the drums drop out and the room opens; press again to bring them back. Switches on the next bar  (B)"));
+  brkAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.apvts, "BREAK", brk);
+  addAndMakeVisible(brk);
+  for (int i = 0; i < 4; i++) {
+    auto* b = scenes.add(new SceneButton());
+    b->index = i; b->setButtonText(juce::String::charToString(juce::juce_wchar('A' + i)));
+    b->setTooltip("scene " + b->getButtonText() + U(" — empty: click to save this moment · saved: click to switch to it on the next bar · shift-click: save over · right-click: clear  (") + juce::String(i + 1) + ")");
+    b->onPress = [this](int k, bool shift) { sceneAction(k, shift); };
+    b->onClear = [this](int k) { proc.engine.clearScene(k); addLog("scene " + juce::String::charToString(juce::juce_wchar('A' + k)) + " cleared", 3); };
+    addAndMakeVisible(b);
+  }
+  chain.setTooltip(U("CHAIN — plays your scenes in turn every 8 or 16 bars, sometimes taking a breath (BREAK) before a change"));
+  chain.onClick = [this] {
+    const int c = proc.engine.chainBars.load(), n = c == 0 ? 8 : c == 8 ? 16 : 0;
+    proc.engine.setChain(n);
+    if (n && proc.engine.sceneCur.load() < 0) addLog(U("CHAIN needs at least two saved scenes: click A, change the sound, click B…"), 0);
+  };
+  addAndMakeVisible(chain);
+  renderBars.addItem("4 bars", 4); renderBars.addItem("8 bars", 8); renderBars.addItem("16 bars", 16); renderBars.addItem("32 bars", 32);
+  renderBars.setSelectedId(8, juce::dontSendNotification);
+  addAndMakeVisible(renderBars);
+  render.setTooltip(U("RENDER — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/DRIS LAB. Doesn't stop the music."));
+  render.onClick = [this] {
+    const int bars = renderBars.getSelectedId();
+    juce::String name = juce::String::fromUTF8(proc.engine.presetName().c_str()).replaceCharacters(" ./#", "--_-") + "-" + juce::String(int(proc.engine.bpm.load())) + "bpm-" + juce::String(bars) + "bars";
+    auto f = DrisProcessor::userFolder().getNonexistentChildFile(name, ".wav");
+    render.setEnabled(false); render.setButtonText(U("RENDERING…"));
+    proc.renderToFile(bars, f, [this, f](bool ok, juce::String) {
+      render.setEnabled(true); render.setButtonText("RENDER");
+      addLog(ok ? "rendered " + f.getFileName() + U(" — click here to show it") : U("✗ could not write ") + f.getFullPathName(), ok ? 1 : 2);
+    });
+  };
+  addAndMakeVisible(render);
+
+  // source
+  for (auto& k : sourceKinds()) {
+    auto* b = srcBtns.add(new juce::TextButton(juce::String(k).toUpperCase()));
+    b->setTooltip("make the voices out of: " + juce::String(k));
+    b->onClick = [this, k] { pickSource(k, 1 + juce::Random::getSystemRandom().nextInt(9999)); };
+    addAndMakeVisible(b);
+  }
+  variation.setTooltip("same kind of sound, a new take of it");
+  variation.onClick = [this] {
+    juce::String cur = juce::String(proc.engine.sourceName()).upToFirstOccurrenceOf(" #", false, false).toLowerCase();
+    if (!isSource(cur.toStdString())) cur = "rain";
+    pickSource(cur, 1 + juce::Random::getSystemRandom().nextInt(9999));
+  };
+  loadFile.setTooltip(U("use your own recording (wav, aiff, flac, mp3, ogg — up to 30 s) — field recordings, voice, a loop…"));
+  loadFile.onClick = [this] {
+    chooser = std::make_unique<juce::FileChooser>("Pick a sound", DrisProcessor::userFolder(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
+    chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this](const juce::FileChooser& fc) {
+      auto f = fc.getResult(); if (!f.existsAsFile()) return;
+      juce::AudioFormatManager fm; fm.registerBasicFormats();
+      std::unique_ptr<juce::AudioFormatReader> r(fm.createReaderFor(f));
+      if (!r) { addLog(U("✗ can't read ") + f.getFileName(), 2); return; }
+      const int n = int(std::min<juce::int64>(r->lengthInSamples, juce::int64(r->sampleRate * 30)));
+      juce::AudioBuffer<float> b(int(r->numChannels), n);
+      r->read(&b, 0, n, 0, true, true);
+      std::vector<float> mono(size_t(n), 0.f);
+      for (int c = 0; c < b.getNumChannels(); c++) for (int i = 0; i < n; i++) mono[size_t(i)] += b.getSample(c, i) / b.getNumChannels();
+      SampleRef s = makeFromAudio(mono, r->sampleRate, f.getFileNameWithoutExtension().toUpperCase().substring(0, 40).toStdString());
+      proc.engine.post([s](Engine& e) { e.setSample(s); });
+    });
+  };
+  for (auto* b : {&variation, &loadFile}) addAndMakeVisible(b);
+
+  // code
+  code = std::make_unique<juce::CodeEditorComponent>(doc, &tok);
+  code->setFont(look.mono(14.f));
+  code->setTabSize(2, true);
+  code->setLineNumbersShown(true);
+  juce::CodeEditorComponent::ColourScheme cs;
+  for (auto [name, col] : std::initializer_list<std::pair<const char*, juce::Colour>>{
+           {"Error", ACC}, {"Comment", DIM}, {"Keyword", ACC}, {"Operator", FG}, {"Identifier", FG}, {"Integer", OK},
+           {"Float", OK}, {"String", WARM}, {"Bracket", FG}, {"Punctuation", FG}, {"Preprocessor Text", FG}})
+    cs.set(name, col);
+  code->setColourScheme(cs);
+  addChildComponent(*code);
+  doc.replaceAllContent(juce::String::fromUTF8(proc.engine.code().c_str()));
+  doc.clearUndoHistory();
+  doc.addListener(this);
+  eval.setTooltip(U("swap in your code on the next bar (Ctrl/Cmd+Enter) — mistakes are reported and the old code keeps playing"));
+  eval.setColour(juce::TextButton::buttonOnColourId, ACC);
+  eval.onClick = [this] { evaluate(); };
+  addChildComponent(eval);
+  log.setMultiLine(true); log.setReadOnly(true); log.setFont(look.mono(12.f)); log.setScrollbarsShown(true); log.setCaretVisible(false);
+  addChildComponent(log);
+
+  lastPreset = juce::String::fromUTF8(proc.engine.presetName().c_str());
+  showGenre(genre);
+  setResizable(true, true);
+  setResizeLimits(1000, 640, 2600, 1800);
+  setSize(1240, 820);
+  setView(juce::File(appData().getChildFile("full")).existsAsFile());
+  setWantsKeyboardFocus(true);
+  startTimerHz(30);
+  if (standalone && !appData().getChildFile("seen").existsAsFile()) { appData().getChildFile("seen").create(); showOverlay(true); }
+}
+
+DrisEditor::~DrisEditor() { doc.removeListener(this); setLookAndFeel(nullptr); }
+
+// ───────── actions ─────────
+void DrisEditor::showGenre(const juce::String& g) {
+  genre = g;
+  for (auto* b : genreBtns) b->setToggleState(b->getButtonText() == g, juce::dontSendNotification);
+  presetBtns.clear();
+  const auto& ps = proc.engine.presets();
+  for (size_t i = 0; i < ps.size(); i++) {
+    if (juce::String(ps[i].str("genre")) != g) continue;
+    auto* b = presetBtns.add(new juce::TextButton(juce::String::fromUTF8(ps[i].str("name").c_str())));
+    b->setColour(juce::TextButton::buttonOnColourId, FG);
+    b->onClick = [this, i] { loadPatch(proc.engine.presets()[i]); };
+    b->setToggleState(b->getButtonText() == lastPreset, juce::dontSendNotification);
+    addAndMakeVisible(b);
+  }
+  resized();
+}
+
+void DrisEditor::loadPatch(const Json& p) {
+  proc.loadPatch(p);
+  doc.replaceAllContent(juce::String::fromUTF8(p.str("code").c_str()));
+  doc.clearUndoHistory();
+  edited_ = false;
+  lastPreset = juce::String::fromUTF8(p.str("name").c_str());
+  if (proc.isStandalone() && !proc.engine.playing) proc.engine.play();
+}
+
+void DrisEditor::pickSource(const juce::String& kind, int seed) {
+  SampleRef s = makeSource(kind.toStdString(), seed, {});
+  proc.engine.post([s](Engine& e) { e.setSample(s); });
+}
+
+void DrisEditor::evaluate() {
+  const std::string err = proc.engine.evaluate(doc.getAllContent().toStdString());
+  if (!err.empty()) addLog(U("✗ ") + juce::String::fromUTF8(err.c_str()) + U("  — the old code keeps playing"), 2);
+  else { edited_ = false; if (proc.isStandalone() && !proc.engine.playing) proc.engine.play(); }
+}
+
+void DrisEditor::togglePlay() { if (proc.engine.playing) proc.engine.stop(); else proc.engine.play(); }
+
+void DrisEditor::toggleRec() {
+  if (proc.isRecording()) {
+    const auto f = proc.stopRecording();
+    addLog(U("● saved ") + f.getFileName() + " (" + juce::String(f.getSize() / 1048576.0, 1) + U(" MB) — click here to show it"), 1);
+  } else {
+    auto f = DrisProcessor::userFolder().getNonexistentChildFile("DRIS-LAB-" + juce::Time::getCurrentTime().formatted("%Y-%m-%d-%H%M"), ".wav");
+    if (proc.startRecording(f)) { addLog(U("● recording to ") + f.getFileName(), 2); if (proc.isStandalone() && !proc.engine.playing) proc.engine.play(); }
+    else addLog(U("✗ can't record to ") + f.getFullPathName(), 2);
+  }
+}
+
+void DrisEditor::tap() {
+  const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+  if (!taps_.empty() && now - taps_.back() > 2.0) taps_.clear();
+  taps_.push_back(now);
+  if (taps_.size() > 5) taps_.erase(taps_.begin());
+  if (taps_.size() >= 3) {
+    const double avg = (taps_.back() - taps_.front()) / double(taps_.size() - 1);
+    bpm.setValue(juce::jlimit(40.0, 240.0, std::round(60.0 / avg)), juce::sendNotificationSync);
+  }
+}
+
+void DrisEditor::sceneAction(int i, bool shift) {
+  auto& e = proc.engine;
+  if (shift || !e.sceneFilled[i]) e.saveScene(i);
+  else e.launchScene(i);
+}
+
+void DrisEditor::openFile() {
+  chooser = std::make_unique<juce::FileChooser>("Open a patch", DrisProcessor::userFolder(), "*.dris;*.json");
+  chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this](const juce::FileChooser& fc) {
+    auto f = fc.getResult(); if (!f.existsAsFile()) return;
+    juce::String err;
+    if (!proc.openPatchFile(f, err)) addLog(U("✗ ") + err, 2);
+    else { lastPreset = {}; edited_ = false; addLog("opened " + f.getFileName(), 1); }
+  });
+}
+
+void DrisEditor::saveFile() {
+  const juce::String name = juce::String::fromUTF8(proc.engine.presetName().c_str()).replaceCharacters(" ./#", "--_-");
+  chooser = std::make_unique<juce::FileChooser>("Save the patch", DrisProcessor::userFolder().getChildFile(name + ".dris"), "*.dris");
+  chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this](const juce::FileChooser& fc) {
+    auto f = fc.getResult(); if (f == juce::File()) return;
+    if (!f.hasFileExtension("dris")) f = f.withFileExtension("dris");
+    addLog(proc.savePatchFile(f) ? "saved " + f.getFileName() : U("✗ couldn't save ") + f.getFullPathName(), 1);
+  });
+}
+
+void DrisEditor::setView(bool full) {
+  full_ = full;
+  view.setButtonText(full ? "SIMPLE" : "FULL");
+  code->setVisible(full); eval.setVisible(full); log.setVisible(full);
+  auto flag = appData().getChildFile("full");
+  if (full) flag.create(); else flag.deleteFile();
+  resized(); repaint();
+}
+
+void DrisEditor::showOverlay(bool welcome) {
+  overlay = std::make_unique<Overlay>();
+  overlay->title = welcome ? "WELCOME TO DRIS LAB" : "HOW DRIS LAB WORKS";
+  overlay->lines = {
+      "DRIS LAB turns one sound (rain, birds, surf, a piano, your own recording) into a whole piece of music that keeps moving.",
+      "#1  CHOOSE",
+      "Pick a STYLE, then a preset. Or press RANDOM for something nobody has heard before.",
+      "#2  SHAPE",
+      U("Turn MOOD · DENSITY · SPACE · CHAOS. The middle is the sound as designed; double-click a knob to go back."),
+      "#3  PERFORM",
+      U("Click an empty scene (A–D) to save the moment, click it again later to return on the next bar. CHAIN plays your scenes for you. BREAK drops the drums."),
+      "#4  KEEP IT",
+      U("● REC records everything you hear. RENDER makes a perfect loop of 4–32 bars. Both land in Music/DRIS LAB. SAVE keeps the whole thing as a .dris file."),
+      "#5  GO DEEPER",
+      "FULL shows the code: the score of the piece, in plain lines like seq('HIT', 'x . x .'). Change a line and press Ctrl/Cmd+Enter.",
+      U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · Ctrl+S save · Ctrl+O open · ? this card"),
+  };
+  overlay->close.setButtonText(welcome ? "LET'S GO" : "CLOSE");
+  overlay->onClose = [this] { overlay.reset(); grabKeyboardFocus(); };
+  addAndMakeVisible(*overlay);
+  overlay->setBounds(getLocalBounds());
+  overlay->grabKeyboardFocus();
+}
+
+bool DrisEditor::keyPressed(const juce::KeyPress& k) {
+  const auto mods = k.getModifiers();
+  const bool cmd = mods.isCommandDown() || mods.isCtrlDown();
+  if (k.getKeyCode() == juce::KeyPress::returnKey && cmd) { evaluate(); return true; }
+  if (overlay && (k.getKeyCode() == juce::KeyPress::escapeKey || k.getKeyCode() == juce::KeyPress::returnKey)) { overlay.reset(); return true; }
+  if (cmd && k.getKeyCode() == 'S') { saveFile(); return true; }
+  if (cmd && k.getKeyCode() == 'O') { openFile(); return true; }
+  if (cmd || (code->hasKeyboardFocus(true) && code->isVisible())) return false;
+  const auto c = k.getTextCharacter();
+  if (k.getKeyCode() == juce::KeyPress::spaceKey && proc.isStandalone()) { togglePlay(); return true; }
+  if (c == 'r' || c == 'R') { random.triggerClick(); return true; }
+  if (c == 'b' || c == 'B') { brk.triggerClick(); return true; }
+  if (c == 'v' || c == 'V') { setView(!full_); return true; }
+  if (c == '?' || c == '/') { showOverlay(false); return true; }
+  if (c >= '1' && c <= '4') { sceneAction(c - '1', mods.isShiftDown()); return true; }
+  return false;
+}
+
+void DrisEditor::addLog(const juce::String& s, int kind) {
+  status = s; statusKind = kind;
+  log.moveCaretToEnd();
+  log.setColour(juce::TextEditor::textColourId, kind == 2 ? ACC : kind == 1 ? OK : kind == 3 ? DIM : FG);
+  log.insertTextAtCaret(s + "\n");
+  if (log.getTotalNumChars() > 30000) { log.setText(log.getText().getLastCharacters(15000)); log.moveCaretToEnd(); }
+}
+
+void DrisEditor::timerCallback() {
+  auto& e = proc.engine;
+  if (!focused_ && isShowing()) { focused_ = true; if (overlay) overlay->grabKeyboardFocus(); else grabKeyboardFocus(); }
+  for (auto& l : e.takeLog()) addLog(juce::String::fromUTF8(l.text.c_str()), l.kind);
+  const juce::String pn = juce::String::fromUTF8(e.presetName().c_str());
+  if (pn != lastPreset) {
+    lastPreset = pn;
+    if (!edited_) { doc.replaceAllContent(juce::String::fromUTF8(e.code().c_str())); doc.clearUndoHistory(); edited_ = false; }
+    for (auto* b : presetBtns) b->setToggleState(b->getButtonText() == pn, juce::dontSendNotification);
+  }
+  play.setButtonText(e.playing ? "STOP" : "PLAY");
+  play.setToggleState(e.playing, juce::dontSendNotification);
+  play.setColour(juce::TextButton::buttonOnColourId, FG);
+  const bool r = proc.isRecording();
+  rec.setToggleState(r, juce::dontSendNotification);
+  if (r) { const int s = int(proc.recordedSeconds()); rec.setButtonText("REC " + juce::String(s / 60) + ":" + juce::String(s % 60).paddedLeft('0', 2)); }
+  else rec.setButtonText("REC");
+  if (!bpm.isMouseButtonDown()) bpm.setValue(e.bpm.load(), juce::dontSendNotification);
+  const int ch = e.chainBars.load();
+  chain.setButtonText(ch ? "CHAIN " + juce::String(ch) : "CHAIN OFF");
+  chain.setToggleState(ch > 0, juce::dontSendNotification);
+  const int cur = e.sceneCur.load(), q = e.sceneQueued.load();
+  const bool blink = (juce::Time::getMillisecondCounter() / 250) % 2;
+  for (int i = 0; i < 4; i++) {
+    auto* b = scenes[i];
+    const bool filled = e.sceneFilled[i];
+    b->setColour(juce::TextButton::buttonOnColourId, i == cur ? ACC : FAINT);
+    b->setToggleState(filled && (i == cur || (i == q && blink)) , juce::dontSendNotification);
+    b->setColour(juce::TextButton::textColourOffId, filled ? FG : FAINT);
+  }
+  for (int i = 0; i < N_COUNT; i++) {
+    const uint32_t f = e.flash[i];
+    if (f != lastFlash_[i]) { lastFlash_[i] = f; flashLvl_[i] = 1; } else flashLvl_[i] *= 0.8f;
+  }
+  repaint(topArea); repaint(scopeArea); repaint(graphArea); repaint(statusArea); repaint(performArea); repaint(soundArea);
+}
+
+// ───────── drawing ─────────
+void DrisEditor::section(juce::Graphics& g, juce::Rectangle<int> r, const char* title, const char* sub) {
+  g.setColour(LINE); g.drawHorizontalLine(r.getY(), float(r.getX()), float(r.getRight()));
+  g.setColour(ACC); g.setFont(look.mono(11.f, true));
+  const int w = int(juce::GlyphArrangement::getStringWidth(look.mono(11.f, true), title)) + 12;
+  g.drawText(title, r.getX(), r.getY() + 4, w, 14, juce::Justification::centredLeft);
+  g.setColour(DIM); g.setFont(look.mono(11.f));
+  g.drawText(U(sub), r.getX() + w, r.getY() + 4, r.getWidth() - w, 14, juce::Justification::centredLeft);
+}
+
+void DrisEditor::paintScope(juce::Graphics& g, juce::Rectangle<int> r) {
+  g.setColour(juce::Colour(0xff070707)); g.fillRect(r);
+  g.setColour(LINE); g.drawRect(r);
+  g.drawHorizontalLine(r.getCentreY(), float(r.getX()), float(r.getRight()));
+  auto& e = proc.engine;
+  const int w = e.scopeW.load(std::memory_order_relaxed), N = Engine::kScope, span = 1024;
+  int start = (w - span - 512 + N) & (N - 1);
+  for (int k = 0; k < 512; k++) {  // find a rising zero crossing so the picture holds still
+    const int i = (start + k) & (N - 1), j = (i + 1) & (N - 1);
+    if (e.scope[i] <= 0 && e.scope[j] > 0) { start = i; break; }
+  }
+  juce::Path p;
+  const float h = r.getHeight() * 0.45f;
+  for (int k = 0; k < span; k += 2) {
+    const float x = r.getX() + float(k) / span * r.getWidth(), y = r.getCentreY() - juce::jlimit(-1.f, 1.f, e.scope[(start + k) & (N - 1)]) * h;
+    if (k == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
+  }
+  g.setColour(ACC.withAlpha(0.25f)); g.strokePath(p, juce::PathStrokeType(4.f));
+  g.setColour(FG); g.strokePath(p, juce::PathStrokeType(1.2f));
+  // level meter along the bottom
+  const float l = juce::jmin(1.f, e.meterL.load()), rr = juce::jmin(1.f, e.meterR.load());
+  auto m = r.removeFromBottom(6).reduced(1, 1).toFloat();
+  g.setColour(l > 0.96f ? ACC : OK.withAlpha(0.8f)); g.fillRect(m.withWidth(m.getWidth() * l).removeFromTop(2));
+  g.setColour(rr > 0.96f ? ACC : OK.withAlpha(0.8f)); g.fillRect(m.withWidth(m.getWidth() * rr).removeFromBottom(2));
+}
+
+void DrisEditor::paintGraph(juce::Graphics& g, juce::Rectangle<int> r) {
+  g.setColour(juce::Colour(0xff070707)); g.fillRect(r);
+  g.setColour(LINE); g.drawRect(r);
+  const float bw = 78, bh = 22;
+  auto pos = [&](int id) {
+    const int col = id < N_FX0 ? 0 : id < N_OUT ? 1 : 2;
+    const int row = id < N_FX0 ? id : id < N_OUT ? id - N_FX0 : 0;
+    const int rows = col == 0 ? N_FX0 : col == 1 ? FX_COUNT : 1;
+    const float x = r.getX() + 16 + col * (r.getWidth() - 32 - bw) / 2.f;
+    const float y = r.getY() + (row + 0.5f) * r.getHeight() / float(rows);
+    return juce::Rectangle<float>(x, y - bh / 2, bw, bh);
+  };
+  for (auto [a, b] : proc.engine.cables()) {
+    auto A = pos(a), B = pos(b);
+    juce::Path pth;
+    const bool sameCol = (a >= N_FX0 && a < N_OUT && b >= N_FX0 && b < N_OUT);
+    if (sameCol) { auto p0 = A.getCentre().withX(A.getRight()), p1 = B.getCentre().withX(B.getRight()); pth.startNewSubPath(p0); pth.cubicTo(p0.translated(34, 0), p1.translated(34, 0), p1); }
+    else { auto p0 = A.getCentre().withX(A.getRight()), p1 = B.getCentre().withX(B.getX()); const float dx = (p1.x - p0.x) * 0.5f; pth.startNewSubPath(p0); pth.cubicTo(p0.translated(dx, 0), p1.translated(-dx, 0), p1); }
+    const float lit = juce::jmax(flashLvl_[a], 0.f);
+    g.setColour(FAINT.interpolatedWith(ACC, lit)); g.strokePath(pth, juce::PathStrokeType(1.3f + lit));
+  }
+  for (int id = 0; id < N_COUNT; id++) {
+    auto box = pos(id);
+    g.setColour(BG); g.fillRect(box);
+    g.setColour(ACC.withAlpha(flashLvl_[id] * 0.85f)); g.fillRect(box);
+    g.setColour(id == N_OUT ? FG : id < N_FX0 ? FG : DIM); g.drawRect(box, 1.f);
+    g.setFont(look.mono(11.f, true)); g.setColour(FG);
+    g.drawText(nodeName(id), box, juce::Justification::centred);
+  }
+}
+
+void DrisEditor::paint(juce::Graphics& g) {
+  g.fillAll(BG);
+  auto& e = proc.engine;
+  // top bar
+  g.setColour(PANEL); g.fillRect(topArea);
+  g.setColour(LINE); g.drawHorizontalLine(topArea.getBottom(), 0, float(getWidth()));
+  g.setColour(FG); g.setFont(look.mono(22.f, true));
+  g.drawText("DRIS", topArea.getX() + 18, topArea.getY(), 70, topArea.getHeight(), juce::Justification::centredLeft);
+  g.setColour(ACC); g.drawText("LAB", topArea.getX() + 82, topArea.getY(), 60, topArea.getHeight(), juce::Justification::centredLeft);
+  // steps + bar
+  if (!stepsArea.isEmpty()) {
+    const int s16 = e.step16.load();
+    const float cw = stepsArea.getWidth() / 16.f;
+    for (int i = 0; i < 16; i++) {
+      auto c = juce::Rectangle<float>(stepsArea.getX() + i * cw + 1, float(stepsArea.getY() + 8), cw - 3, float(stepsArea.getHeight() - 16));
+      g.setColour(e.playing && i == s16 ? ACC : i % 4 == 0 ? FAINT : LINE);
+      g.fillRect(c);
+    }
+    g.setFont(look.mono(12.f, true)); g.setColour(DIM);
+    juce::String st = "BAR " + juce::String(e.bar.load() + 1).paddedLeft('0', 3);
+    if (!proc.isStandalone()) st << (proc.hostPlaying ? U("  · HOST SYNC") : U("  · press play in your DAW"));
+    g.drawText(st, stepsArea.getRight() + 10, stepsArea.getY(), 220, stepsArea.getHeight(), juce::Justification::centredLeft);
+  }
+  // sections
+  section(g, styleArea, "STYLE", "pick a style, then a preset — or RANDOM");
+  section(g, soundArea, "SOUND", "the middle is the sound as designed · double-click to reset");
+  section(g, performArea, "PERFORM", "scenes switch on the next bar · right-click clears");
+  section(g, sourceArea, "SOURCE", "the one sound every voice is carved from");
+  {
+    auto nowR = styleArea.withHeight(18).withTrimmedLeft(styleArea.getWidth() / 2);
+    g.setFont(look.mono(11.f, true)); g.setColour(FG);
+    g.drawText("NOW  " + juce::String::fromUTF8(e.presetName().c_str()) + U("   ·   ") + juce::String::fromUTF8(e.sourceName().c_str()), nowR.translated(0, 2), juce::Justification::centredRight);
+  }
+  // knob names
+  for (int m = 0; m < knobs.size(); m++) {
+    auto kb = knobs[m]->getBounds();
+    g.setColour(FG); g.setFont(look.mono(14.f, true));
+    g.drawText(kMacroNames[m], kb.getX(), kb.getBottom() - 4, kb.getWidth(), 18, juce::Justification::centred);
+    g.setColour(DIM); g.setFont(look.mono(11.f));
+    g.drawText(U(kRanges[m]), kb.getX(), kb.getBottom() + 13, kb.getWidth(), 14, juce::Justification::centred);
+  }
+  {  // a short how-to in the free space under RENDER
+    auto h = performArea.withTrimmedTop(26 + 50 + 10 + 34 + 18);
+    if (h.getHeight() > 60) {
+      g.setFont(look.mono(12.f));
+      const char* hints[] = {"click an empty scene to save the moment", "click a saved one: it comes back on the next bar",
+                            "CHAIN plays your scenes for you, with breaths", "RENDER: a perfect loop  ·  REC: everything you play"};
+      for (auto* t : hints) {
+        if (h.getHeight() < 18) break;
+        g.setColour(DIM); g.drawText(U(t), h.removeFromTop(20), juce::Justification::centredLeft);
+      }
+    }
+  }
+  paintScope(g, scopeArea);
+  paintGraph(g, graphArea);
+  if (full_) section(g, codeArea, "CODE", "the score — change a line, then Ctrl/Cmd+Enter · it swaps on the next bar");
+  // status line
+  g.setColour(PANEL); g.fillRect(statusArea);
+  g.setColour(LINE); g.drawHorizontalLine(statusArea.getY(), 0, float(getWidth()));
+  g.setFont(look.mono(12.f)); g.setColour(statusKind == 2 ? ACC : statusKind == 1 ? OK : statusKind == 3 ? DIM : FG);
+  g.drawText(status, statusArea.reduced(14, 0), juce::Justification::centredLeft);
+}
+
+void DrisEditor::resized() {
+  auto r = getLocalBounds();
+  topArea = r.removeFromTop(54);
+  statusArea = r.removeFromBottom(26);
+  if (overlay) overlay->setBounds(getLocalBounds());
+  {
+    auto t = topArea.reduced(14, 10);
+    t.removeFromLeft(150);
+    play.setBounds(t.removeFromLeft(play.isVisible() ? 96 : 0)); if (play.isVisible()) t.removeFromLeft(6);
+    rec.setBounds(t.removeFromLeft(104)); t.removeFromLeft(14);
+    bpm.setBounds(t.removeFromLeft(120)); t.removeFromLeft(4);
+    tapBtn.setBounds(t.removeFromLeft(tapBtn.isVisible() ? 54 : 0)); t.removeFromLeft(18);
+    help.setBounds(t.removeFromRight(34)); t.removeFromRight(6);
+    if (audio.isVisible()) { audio.setBounds(t.removeFromRight(76)); t.removeFromRight(6); }
+    save.setBounds(t.removeFromRight(70)); t.removeFromRight(6);
+    open.setBounds(t.removeFromRight(70)); t.removeFromRight(14);
+    view.setBounds(t.removeFromRight(86)); t.removeFromRight(14);
+    stepsArea = t.removeFromLeft(juce::jmin(260, juce::jmax(0, t.getWidth() - 230)));
+  }
+  r.reduce(14, 0);
+  // style
+  styleArea = r.removeFromTop(96);
+  {
+    auto s = styleArea.withTrimmedTop(24);
+    auto row = s.removeFromTop(34);
+    for (auto* b : genreBtns) { b->setBounds(row.removeFromLeft(128)); row.removeFromLeft(6); }
+    row.removeFromLeft(10);
+    random.setBounds(row.removeFromLeft(128));
+    s.removeFromTop(6);
+    row = s.removeFromTop(30);
+    for (auto* b : presetBtns) { b->setBounds(row.removeFromLeft(186)); row.removeFromLeft(6); }
+  }
+  r.removeFromTop(8);
+  // body: left = sound + perform, right = scope + patch
+  const int bodyH = full_ ? 330 : juce::jmax(330, r.getHeight() - 90);
+  auto body = r.removeFromTop(bodyH);
+  auto left = body.removeFromLeft(juce::jmin(620, body.getWidth() / 2 + 40));
+  body.removeFromLeft(16);
+  const int knobH = full_ ? 150 : juce::jlimit(150, 240, bodyH - 190);
+  soundArea = left.removeFromTop(24 + knobH + 30);
+  {
+    auto k = soundArea.withTrimmedTop(24).withTrimmedBottom(30);
+    const int w = k.getWidth() / 4;
+    for (auto* s : knobs) s->setBounds(k.removeFromLeft(w).reduced(6, 0));
+  }
+  left.removeFromTop(6);
+  performArea = left;
+  {
+    auto p = performArea.withTrimmedTop(26);
+    auto row = p.removeFromTop(50);
+    brk.setBounds(row.removeFromLeft(150)); row.removeFromLeft(12);
+    for (auto* s : scenes) { s->setBounds(row.removeFromLeft(62)); row.removeFromLeft(6); }
+    row.removeFromLeft(6);
+    chain.setBounds(row.removeFromLeft(juce::jmax(100, row.getWidth())));
+    p.removeFromTop(10);
+    row = p.removeFromTop(34);
+    render.setBounds(row.removeFromLeft(150)); row.removeFromLeft(6);
+    renderBars.setBounds(row.removeFromLeft(110));
+  }
+  scopeArea = body.removeFromTop(juce::jmin(150, body.getHeight() / 3));
+  body.removeFromTop(10);
+  graphArea = body;
+  r.removeFromTop(10);
+  // source
+  sourceArea = r.removeFromTop(64);
+  {
+    auto s = sourceArea.withTrimmedTop(24).removeFromTop(32);
+    auto tail = s.removeFromRight(276);
+    variation.setBounds(tail.removeFromLeft(120)); tail.removeFromLeft(6);
+    loadFile.setBounds(tail);
+    s.removeFromRight(10);
+    const float w = s.getWidth() / float(juce::jmax(1, srcBtns.size()));
+    for (int i = 0; i < srcBtns.size(); i++) srcBtns[i]->setBounds(s.getX() + int(i * w), s.getY(), int(w) - 4, s.getHeight());
+  }
+  // code (FULL)
+  codeArea = full_ ? r.withTrimmedTop(6) : juce::Rectangle<int>();
+  if (full_) {
+    auto c = codeArea.withTrimmedTop(24).withTrimmedBottom(8);
+    auto lg = c.removeFromRight(juce::jmax(300, c.getWidth() / 3));
+    auto bar = c.removeFromBottom(36);
+    eval.setBounds(bar.removeFromRight(240).withTrimmedTop(6));
+    code->setBounds(c.withTrimmedRight(10));
+    log.setBounds(lg);
+  }
+}

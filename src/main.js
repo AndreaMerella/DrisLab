@@ -1,0 +1,577 @@
+// DRIS LAB — boot + wiring. Everything audible goes:
+//   code cycle ─▶ events ─▶ instrument voices + PAD chords ─▶ patch graph (FOLD … VERB) ─▶ OUT ─▶ master (DRIFT/SPACE)
+import { Engine } from './engine.js';
+import { Params } from './params.js';
+import { Clock } from './clock.js';
+import { PatchGraph } from './graph.js';
+import { createFX, FX_ORDER } from './fx.js';
+import { PRESETS, GENRES, randomPatch } from './presets.js';
+import { createPad, STYLES } from './pad.js';
+import { welcome, tour, codeGuide, explain, helpCard } from './ui/help.js';
+import { createSimple } from './ui/simple.js';
+import { createLive } from './ui/live.js';
+import { createKit } from './kit.js';
+import { compile, runCycle } from './lang.js';
+import { Mutator, DEFAULT_RULES } from './mutate.js';
+import { Editor } from './ui/editor.js';
+import { INSTRUMENTS, byId } from './instruments/index.js';
+import { download } from './dsp.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+const engine = new Engine();
+const params = new Params();
+const clock = new Clock(engine);
+const graph = new PatchGraph($('#graph'), params);
+const fx = createFX(engine, params);
+const kit = createKit(engine);
+const pad = createPad(engine, params);
+const rot = {};
+const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1 };
+let inst = null, instDef = null, panners = [];
+
+// ───────── console ─────────
+const consoleEl = $('#console');
+function log(msg, cls = '') {
+  const line = document.createElement('div');
+  line.className = cls; line.textContent = msg;
+  consoleEl.append(line);
+  while (consoleEl.childElementCount > 80) consoleEl.firstChild.remove();
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+  if (cls === 'mut') { const m = $('#mutlog'); m.textContent = msg; m.classList.remove('blink'); void m.offsetWidth; m.classList.add('blink'); }
+}
+const warnOnce = (m) => { if (!S.warned.has(m)) { S.warned.add(m); log('! ' + m, 'warn'); } };
+
+const host = {
+  engine, params, log,
+  flash: (voice, time) => engine.at(time, () => {
+    graph.flashNode(voice);
+    const pad = document.querySelector(`.pad[data-voice="${voice}"]`);
+    if (pad) { pad.classList.add('hot'); clearTimeout(pad._t); pad._t = setTimeout(() => pad.classList.remove('hot'), 90); }
+  }),
+};
+const mutator = new Mutator({ graph, params, instrument: () => inst, rot, log });
+
+// ───────── patch graph base ─────────
+const FX_TIPS = {
+  FOLD: 'FOLD — wavefolder: adds warm-to-wild harmonics', CRUSH: 'CRUSH — bit and sample-rate reduction: lo-fi grit',
+  STUT: 'STUT — stutter/freeze buffer: seq(\'STUT\', …) repeats what passes through', CHOP: 'CHOP — tempo-synced gate: chops the sound in 8ths, triplets, 16ths…',
+  FILT: 'FILT — filter (LP/HP/BP) with a bar-synced sweep', DLY: 'DLY — ping-pong echo synced to the tempo', VERB: 'VERB — reverb: its own room for whatever is patched in',
+};
+const VOICE_TIPS = { HIT: 'HIT — the transient slice (drums)', SUB: 'SUB — the sub / kick', BAND: 'BAND — the resonant melody', GRAIN: 'GRAIN — the grain cloud (texture, hats)' };
+for (const id of FX_ORDER) graph.addNode({ ...fx[id], label: id, tip: FX_TIPS[id] });
+graph.addNode({ ...fx.OUT, tip: 'OUT — to the master (DRIFT · SPACE · glue · limiter)' });
+const PAD_NODE = {
+  id: 'PAD', kind: 'src', output: pad.output, label: 'PAD · chords', tip: 'PAD — the chord engine, played by chords(…) in the code',
+  params: [{ key: 'PAD.style', label: 'style', fmt: (v) => STYLES[Math.round(v)] }, { key: 'PAD.cut', label: 'tone', fmt: (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)) },
+    { key: 'PAD.attack', label: 'fade', fmt: (v) => v.toFixed(2) + 's' }, { key: 'PAD.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
+};
+
+// ───────── editor ─────────
+const editor = new Editor($('#editor'), { onEval: evaluate });
+
+// ───────── instruments ─────────
+const tabs = $('#inst-tabs');
+INSTRUMENTS.forEach((d, i) => {
+  const b = document.createElement('button');
+  b.className = 'tab'; b.dataset.inst = d.id;
+  b.innerHTML = `<kbd>${String.fromCharCode(65 + i)}</kbd>${d.name}`;
+  b.onclick = () => loadInstrument(d.id);
+  tabs.append(b);
+});
+
+async function loadInstrument(id, { code } = {}) {
+  const prevDefault = inst && inst.code;
+  if (inst) { inst.voices.forEach((v) => graph.removeNode(v)); inst.dispose(); panners.forEach((p) => p.disconnect()); panners = []; }
+  graph.removeNode('KIT'); graph.removeNode('PAD');
+  for (const k in rot) delete rot[k];
+  instDef = byId(id);
+  inst = instDef.create(host);
+  // spread voices across the stereo field (low voices stay centred)
+  inst.voices.forEach((v, i) => {
+    const pan = engine.ctx.createStereoPanner();
+    pan.pan.value = /SUB|BROWN|READ/.test(v) ? 0 : [-0.35, 0.3, -0.2, 0.45][i % 4];
+    inst.outputs[v].connect(pan); panners.push(pan);
+    graph.addNode({ id: v, kind: 'src', output: pan, label: v, tip: VOICE_TIPS[v] || v });
+  });
+  graph.addNode(PAD_NODE);
+  graph.addNode({ id: 'KIT', kind: 'src', output: kit.output, label: 'KIT · classic', tip: 'KIT — the classic DrisLab drums: play(\'kick\'), synth(…), noise(…)' });
+  graph.load(inst.cables);
+  const body = $('#inst-body'); body.innerHTML = '';
+  inst.mount(body);
+  $$('#inst-tabs .tab').forEach((t) => t.classList.toggle('on', t.dataset.inst === instDef.id));
+  $('#voice-hint').textContent = inst.voices.map((v, i) => `${i + 1}:${v}`).join(' ');
+  if (code != null) editor.value = code;
+  else if (!editor.value.trim() || editor.value === prevDefault) editor.value = inst.code;
+  S.warned.clear();
+  // the program now targets this instrument: arm it for the next bar line
+  S.pending = null; S.cycle = null;
+  try { S.fn = compile(editor.value); S.fresh = true; } catch (e) { S.fn = null; log('✗ ' + e.message, 'err'); }
+}
+
+// ───────── code → cycles ─────────
+// bpm() inside code applies once, when a program is (re)evaluated — after that
+// the BPM field / presets / sync own the tempo.
+const env = (bar, dry, fresh) => ({
+  bar, rot, fresh: !dry && fresh,
+  density: S.density,
+  bpm: () => clock.bpm,
+  checkChord: (n) => pad.check(n),
+  setBpm: dry || !fresh ? () => {} : (n) => { if (clock.mode !== 'FOLLOWER' && Math.abs(n - clock.bpm) > 0.01) clock.setBpm(n); },
+  log: dry ? () => {} : (m) => log('» ' + m),
+});
+
+function evaluate(code) {
+  engine.resume();
+  S.warned.clear();
+  let fn;
+  try {
+    fn = compile(code);
+    runCycle(fn, env(Math.floor(clock.step / 16) + 1, true)); // dry run: catch runtime + pattern errors now
+  } catch (e) {
+    log('✗ ' + e.message, 'err'); editor.flash('err'); return;
+  }
+  if (!clock.playing) {
+    S.fn = fn; S.pending = null; S.cycle = null; S.fresh = true;
+    startTransport();
+    editor.flash('ok'); log('▸ eval · running');
+  } else {
+    S.pending = fn; editor.flash('queued'); log('▸ eval · swaps on next bar');
+  }
+}
+
+function newCycle(bar, step) {
+  const swapping = !!S.pending;
+  const fn = S.pending || S.fn;
+  const fresh = swapping || S.fresh; S.fresh = false;
+  let res = null;
+  if (fn) {
+    try { res = runCycle(fn, env(bar, false, fresh)); }
+    catch (e) {
+      log(`✗ bar ${bar}: ${e.message}`, 'err');
+      if (swapping && S.fn) { try { res = runCycle(S.fn, env(bar)); } catch (_) {} }
+      if (swapping) { S.pending = null; editor.flash('err'); }
+    }
+    if (swapping && res && S.pending) { S.fn = S.pending; S.pending = null; editor.flash('ok'); log(`▸ swapped @ bar ${bar}`, 'ok'); }
+  }
+  S.cycle = { events: res ? res.events : [], steps: res ? res.steps : 16, start: step, i: 0 };
+  S.rules = res ? res.rules : S.rules;
+}
+
+function dispatch(ev, t, dur) {
+  if (ev.kind === 'set') return engine.at(t, () => { try { params.set(ev.key, ev.val); } catch (e) { warnOnce(e.message); } });
+  if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
+  if (ev.kind === 'source') return engine.at(t, () => {
+    if (!inst.setSource) return warnOnce(`${instDef.name} has no generated sources`);
+    // a source() line only acts when it changed — so a sound picked with the buttons survives re-evaluating
+    const key = `${ev.src}|${ev.seed}|${[].concat(ev.fx || []).join()}`.toLowerCase();
+    if (key === S.srcKey) return;
+    S.srcKey = key;
+    try { const m = inst.setSource(ev.src, ev.seed, ev.fx); if (m) log('◇ ' + m); } catch (e) { warnOnce(e.message); }
+  });
+  const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
+  if (S.brk && BREAK_MUTE.test(tg)) return;
+  if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
+  if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
+  if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
+  if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out
+  if (inst.voices.includes(tg)) return inst.trigger(tg, t, opts);
+  warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT`);
+}
+
+clock.onStep = (step, time, dur) => {
+  const s16 = step % 16;
+  if (s16 === 0) {
+    const bar = step / 16;
+    liveBar(bar, time);
+    if (S.pending || !S.cycle || step - S.cycle.start >= S.cycle.steps) newCycle(bar, step);
+    if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules, S.chaos));
+    if (rendering && rendering.from == null) {
+      if (rendering.skip > 0) rendering.skip--;
+      else startRenderAt(time);
+    }
+    engine.at(time, () => ($('#bar').textContent = String(bar + 1).padStart(3, '0')));
+  }
+  if (step % 4 === 0) fx.CHOP.beat(time, dur * 4);
+  const c = S.cycle;
+  if (c) {
+    const rel = step - c.start;
+    while (c.i < c.events.length && c.events[c.i].pos < rel + 1) {
+      const ev = c.events[c.i++];
+      if (ev.pos < rel) continue;
+      const jitter = engine.drift * Math.random() * 0.012;
+      dispatch(ev, Math.max(engine.now, time + (ev.pos - rel) * dur + jitter), dur);
+    }
+  }
+  engine.at(time, () => stepCells.forEach((cell, i) => cell.classList.toggle('on', i === s16)));
+};
+
+// ───────── transport + top bar ─────────
+const stepCells = Array.from({ length: 16 }, (_, i) => {
+  const d = document.createElement('i'); if (i % 4 === 0) d.className = 'q'; $('#steps').append(d); return d;
+});
+function startTransport() {
+  engine.resume();
+  if (!S.fn && !S.pending) { try { S.fn = compile(editor.value); S.fresh = true; } catch (e) { log('✗ ' + e.message, 'err'); } }
+  S.cycle = null;
+  clock.start();
+}
+function stopTransport() {
+  clock.stop(); S.cycle = null;
+  stepCells.forEach((c) => c.classList.remove('on'));
+  fx.STUT.gate(engine.now, 0);
+  fx.CHOP.reset();
+  pad.hush();
+}
+$('#play').onclick = startTransport;
+$('#stop').onclick = stopTransport;
+clock.onState = () => {
+  $('#play').classList.toggle('on', clock.playing);
+  $('#sync-status').textContent = clock.status || '';
+  $$('[data-sync]').forEach((b) => b.classList.toggle('on', b.dataset.sync === clock.mode));
+  $('#bpm').disabled = clock.mode === 'FOLLOWER';
+};
+const bpmIn = $('#bpm');
+clock.onBpm = (b) => {
+  if (document.activeElement !== bpmIn) bpmIn.value = Math.round(b * 10) / 10;
+  fx.syncBpm(b);
+  $$('[data-bpm]').forEach((x) => x.classList.toggle('on', +x.dataset.bpm === Math.round(b)));
+};
+bpmIn.addEventListener('change', () => clock.setBpm(+bpmIn.value));
+bpmIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') bpmIn.blur(); });
+$$('[data-bpm]').forEach((b) => (b.onclick = () => clock.setBpm(+b.dataset.bpm)));
+$$('[data-sync]').forEach((b) => (b.onclick = () => clock.setMode(b.dataset.sync)));
+
+const drift = $('#drift'), space = $('#space');
+drift.oninput = () => { engine.setDrift(drift.value / 100); $('#drift-v').textContent = drift.value; };
+space.oninput = () => { engine.setSpace(space.value / 100); $('#space-v').textContent = space.value; };
+const auto = $('#auto');
+const setAuto = (on) => { S.auto = on; auto.classList.toggle('on', on); auto.textContent = on ? 'AUTO-MUTATE ●' : 'AUTO-MUTATE ○'; };
+auto.onclick = () => setAuto(!S.auto);
+$('#reset-code').onclick = () => { editor.value = inst.code; if (clock.playing) evaluate(inst.code); };
+$('#mutate-now').onclick = () => { engine.resume(); mutator.apply(DEFAULT_RULES[Math.floor(Math.random() * 3)]); };
+
+// MIDI notes 36.. play voices (once SYNC has opened Web MIDI)
+clock.onNote = (note, vel) => {
+  const v = inst.voices[note - 36];
+  if (v) inst.trigger(v, engine.now + 0.005, { vel });
+};
+
+// ───────── bounce ─────────
+let rec = null;
+const bounceBtn = $('#bounce');
+bounceBtn.onclick = async () => {
+  await engine.ready;
+  if (rendering) return log('! a render is running — wait for it to finish', 'warn');
+  if (!engine.canRecord) return log('✗ bounce needs AudioWorklet support', 'err');
+  if (!rec) {
+    if (!clock.playing) startTransport();
+    engine.startRecording(); rec = performance.now();
+    bounceBtn.classList.add('rec'); log('● recording master — press again to stop');
+  } else {
+    const secs = ((performance.now() - rec) / 1000).toFixed(1); rec = null;
+    bounceBtn.classList.remove('rec'); bounceBtn.textContent = 'BOUNCE WAV';
+    const blob = await engine.stopRecording();
+    const bname = `${($('#now-playing').textContent || 'dris').replace(/[^\w.#-]+/g, '-').toLowerCase()}-take-${stamp().slice(8)}.wav`;
+    download(blob, bname);
+    live.add(blob, bname, +secs);
+    log(`▾ bounced ${secs}s → WAV`, 'ok');
+  }
+};
+const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+// ───────── .DRIS patches ─────────
+function snapshot() {
+  return {
+    format: 'dris', version: 1, saved: new Date().toISOString(),
+    bpm: clock.bpm, drift: engine.drift, space: engine.space, autoMutate: S.auto,
+    instrument: instDef.id, inst: inst.getState(), params: params.snapshot(),
+    graph: graph.serialize(), rot: { ...rot }, code: editor.value,
+  };
+}
+async function restore(p) {
+  if (!p || p.format !== 'dris') throw new Error('not a .dris patch');
+  await loadInstrument(p.instrument, { code: p.code || '' });
+  params.reset();
+  await inst.setState(p.inst);
+  { const so = (p.inst && p.inst.source) || {}; S.srcKey = `${so.kind}|${so.seed || 1}|${(so.fx || []).join()}`.toLowerCase(); }
+  params.restore(p.params);
+  graph.load(p.graph);
+  if (![...graph.cables.values()].some((c) => c.from === 'PAD')) graph.connect('PAD', 'VERB', { quiet: true }), graph.render(); // older patches: give the chords a way out
+  Object.assign(rot, p.rot || {});
+  if (clock.mode !== 'FOLLOWER') clock.setBpm(p.bpm || 138);
+  S.fresh = false; // the patch's saved tempo wins over bpm() in its code
+  drift.value = Math.round((p.drift ?? 0.2) * 100); drift.oninput();
+  space.value = Math.round((p.space ?? 0.25) * 100); space.oninput();
+  setAuto(p.autoMutate !== false);
+  simple.capture(); // macro knobs start from this patch
+}
+$('#save').onclick = () => {
+  download(new Blob([JSON.stringify(snapshot(), null, 1)], { type: 'application/json' }), `patch-${instDef.id}-${stamp()}.dris`);
+  log('▾ saved .dris', 'ok');
+};
+const loadIn = $('#load-file');
+$('#load').onclick = () => loadIn.click();
+loadIn.onchange = async () => {
+  const f = loadIn.files[0]; if (!f) return;
+  try { await restore(JSON.parse(await f.text())); log(`▴ loaded ${f.name}`, 'ok'); }
+  catch (e) { log('✗ ' + e.message, 'err'); }
+  loadIn.value = '';
+};
+// local autosave (code, graph, params, synthesized source — uploaded audio is too big)
+addEventListener('beforeunload', () => {
+  try { const s = snapshot(); if (s.inst && s.inst.sample) s.inst = {}; localStorage.setItem('dris:last', JSON.stringify(s)); } catch (_) {}
+});
+
+// ───────── styles · presets · randomizer ─────────
+const presetBar = $('#presets'), genreBar = $('#genres');
+let genre = localStorage.getItem('dris:genre') || 'AMBIENT';
+async function applyPreset(p, btn) {
+  engine.resume();
+  try {
+    await restore(p);
+    if (p.random) inst.voices.forEach((v) => Math.random() < 0.5 && inst.dig(v)); // dig somewhere new in the source
+    $$('#presets .btn').forEach((b) => b.classList.toggle('on', b === btn));
+    $('#now-playing').textContent = p.name;
+    log(`▸ ${p.name}${p.genre ? ' · ' + p.genre : ''}`, 'ok');
+    if (!clock.playing) startTransport();
+  } catch (e) { log('✗ ' + e.message, 'err'); }
+}
+const randomBtn = document.createElement('button');
+randomBtn.className = 'btn random';
+randomBtn.onclick = () => applyPreset(randomPatch(genre), randomBtn);
+function showGenre(g) {
+  genre = g; localStorage.setItem('dris:genre', g);
+  $$('#genres .btn').forEach((b) => b.classList.toggle('on', b.dataset.genre === g));
+  presetBar.querySelectorAll('.btn').forEach((b) => b !== randomBtn && b.remove());
+  randomBtn.textContent = `⚄ RANDOM ${g}`; randomBtn.title = `write a brand-new ${g.toLowerCase()} piece (key R)`;
+  presetBar.append(randomBtn);
+  PRESETS.filter((p) => p.genre === g).forEach((p) => {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.textContent = p.name; b.title = (p.code.split('\n')[0] || '').replace(/^\/\/\s*/, '');
+    b.onclick = () => applyPreset(p, b);
+    presetBar.append(b);
+  });
+}
+GENRES.forEach((g) => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.id; b.title = g.tip;
+  b.onclick = () => showGenre(g.id);
+  genreBar.append(b);
+});
+showGenre(GENRES.some((g) => g.id === genre) ? genre : 'AMBIENT');
+
+// ───────── help: tour · code guide · line explainer ─────────
+const guide = codeGuide({
+  insert(code, title) {
+    editor.value = editor.value.replace(/\s*$/, '') + `\n\n// + ${title}\n${code}\n`;
+    const ta = $('#editor textarea'); ta.scrollTop = ta.scrollHeight;
+    evaluate(editor.value);
+  },
+});
+$('.pane.code').append(guide.el);
+$('#how').onclick = () => guide.toggle();
+const openHelp = () => helpCard({ onTour: () => tour(), onCode: () => { setView('FULL'); guide.open(); } });
+$('#help').onclick = openHelp;
+const explainEl = $('#explain b');
+const ta = $('#editor textarea');
+const explainNow = () => {
+  const v = ta.value, i = ta.selectionStart, s = v.lastIndexOf('\n', i - 1) + 1, e = v.indexOf('\n', i);
+  explainEl.textContent = explain(v.slice(s, e < 0 ? v.length : e));
+};
+['keyup', 'click', 'input', 'focus'].forEach((ev) => ta.addEventListener(ev, explainNow));
+
+// ───────── SIMPLE view: macros + loop render ─────────
+const simple = createSimple({
+  params,
+  master: {
+    get: () => ({ space: engine.space, drift: engine.drift }),
+    set(o) {
+      if (o.space != null) { space.value = Math.round(o.space * 100); space.oninput(); }
+      if (o.drift != null) { drift.value = Math.round(o.drift * 100); drift.oninput(); }
+    },
+  },
+  onMacro(v) { S.density = v.DENSITY; S.chaos = v.CHAOS * 2; },
+  onRender: (bars) => render(bars),
+});
+$('#inst-body').after(simple.el);
+
+let rendering = null;
+async function render(bars) {
+  if (rendering) return;
+  await engine.ready;
+  if (!engine.canRecord) return log('✗ render needs AudioWorklet support', 'err');
+  if (rec) return log('! stop the BOUNCE recording first', 'warn');
+  engine.resume();
+  // not playing: start now and let one bar play first, so reverb/echo tails are already in the loop
+  rendering = { bars, skip: clock.playing ? 0 : 1, from: null };
+  if (!clock.playing) startTransport();
+  simple.progress(0.001, rendering.skip ? 'warming up one bar…' : 'waiting for the next bar…');
+  $('#render-top').classList.add('rec');
+}
+function startRenderAt(time) {
+  const r = rendering, secs = r.bars * 16 * clock.stepDur;
+  r.from = time;
+  const name = ($('#now-playing').textContent || instDef.id).replace(/[^\w.#-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'dris';
+  const file = `${name}-${Math.round(clock.bpm)}bpm-${r.bars}bars.wav`;
+  log(`● rendering ${r.bars} bars (${secs.toFixed(1)} s) → ${file}`);
+  const tick = setInterval(() => {
+    const p = clamp01((engine.now - time) / secs);
+    simple.progress(Math.max(0.002, p), `recording bar ${Math.min(r.bars, Math.floor(p * r.bars) + 1)} / ${r.bars}`);
+  }, 100);
+  engine.recordWindow(time, secs).then((blob) => {
+    clearInterval(tick);
+    download(blob, file);
+    live.add(blob, file, secs);
+    simple.progress(1, `${file} — in TAPES below (loops seamlessly)`);
+    log(`▾ rendered ${file}`, 'ok');
+    rendering = null; $('#render-top').classList.remove('rec');
+  });
+}
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+$('#render-top').onclick = () => render(simple.bars);
+
+// ───────── LIVE: scenes · break · chain · tapes ─────────
+const BREAK_MUTE = /^(SUB|HIT|KIT|STUT|BROWN|WHITE|READ)$/;
+Object.assign(S, { sceneQ: null, scene: -1, brk: false, brkNext: false, chain: 0, chainBars: 0 });
+const live = createLive({
+  ctx: engine.ctx, log,
+  onSceneSave: () => { const s = snapshot(); s.name = $('#now-playing').textContent || 'moment'; return s; },
+  onSceneLaunch(sc, i) {
+    engine.resume();
+    if (!clock.playing) { applyScene(sc, i); startTransport(); return; }
+    S.sceneQ = { sc, i }; live.setQueued(i);
+  },
+  onBreak() { engine.resume(); S.brkNext = !S.brkNext; live.setBreak(S.brk, S.brkNext); if (!clock.playing) liveBar(0); },
+  onChain(n) { S.chain = n; S.chainBars = 0; log(n ? `▸ CHAIN: next scene every ${n} bars` + (live.filled().length < 2 ? ' — save at least 2 scenes (+ A, + B…)' : '') : '▸ CHAIN off'); },
+  async onUseTape(t) {
+    engine.resume();
+    try {
+      if (instDef.id !== 'archaeology') await loadInstrument('archaeology');
+      await inst.loadFile({ arrayBuffer: () => t.blob.arrayBuffer(), name: t.name.replace(/\.wav$/, '') });
+      S.srcKey = null;
+      log('⟲ recycled: your recording is now the SOURCE — the voices are carving it', 'ok');
+    } catch (e) { log('✗ ' + e.message, 'err'); }
+  },
+});
+simple.el.after(live.el);
+
+// runs on every bar line (and once when idle), before the bar's code cycle
+function liveBar(bar, time) {
+  if (S.chain && clock.playing) {
+    S.chainBars++;
+    const f = live.filled(), left = S.chain - (S.chainBars % S.chain);
+    if (f.length >= 2) {
+      if (left === 4 && !S.brk && !S.brkNext && Math.random() < 0.45) { S.brkNext = true; } // a breath before the change
+      if (S.chainBars % S.chain === 0) { const nx = f[(f.indexOf(S.scene) + 1) % f.length]; S.sceneQ = { sc: live.scenes[nx], i: nx }; if (S.brk) S.brkNext = true; }
+    }
+  }
+  if (S.sceneQ) { const q = S.sceneQ; S.sceneQ = null; applyScene(q.sc, q.i); }
+  if (S.brkNext) {
+    S.brkNext = false; S.brk = !S.brk;
+    if (S.brk) { S.brkSpace = engine.space; space.value = Math.min(100, Math.round((engine.space + 0.15) * 100)); space.oninput(); log('▸ BREAK — drums out', 'mut'); }
+    else { if (S.brkSpace != null) { space.value = Math.round(S.brkSpace * 100); space.oninput(); } log('▸ BACK IN', 'mut'); }
+    live.setBreak(S.brk, false);
+  }
+}
+// switch to a scene in place: no instrument rebuild when it's the same instrument
+function applyScene(sc, i) {
+  if (sc.instrument !== instDef.id) {
+    restore(sc).then(() => { $('#now-playing').textContent = sc.name; S.cycle = null; });
+  } else {
+    const so = sc.inst && sc.inst.source;
+    if (so && so.kind !== 'file') { try { inst.setSource(so.kind, so.seed || 1, so.fx || []); } catch (_) {} }
+    else if (so && so.kind === 'file' && sc.inst.sample && so.name !== inst.source.name) inst.setState(sc.inst);
+    params.restore(sc.params);
+    graph.load(sc.graph);
+    if (![...graph.cables.values()].some((c) => c.from === 'PAD')) graph.connect('PAD', 'VERB', { quiet: true }), graph.render();
+    for (const k in rot) delete rot[k]; Object.assign(rot, sc.rot || {});
+    editor.value = sc.code || '';
+    try { S.fn = compile(editor.value); } catch (e) { log('✗ ' + e.message, 'err'); }
+    S.pending = null; S.fresh = false; S.cycle = null;
+    S.srcKey = so ? `${so.kind}|${so.seed || 1}|${(so.fx || []).join()}`.toLowerCase() : null;
+    if (clock.mode !== 'FOLLOWER' && sc.bpm && Math.abs(sc.bpm - clock.bpm) > 0.01) clock.setBpm(sc.bpm);
+    if (!S.brk) { space.value = Math.round((sc.space ?? 0.25) * 100); space.oninput(); }
+    drift.value = Math.round((sc.drift ?? 0.2) * 100); drift.oninput();
+    $('#now-playing').textContent = sc.name;
+    simple.capture();
+  }
+  S.scene = i; live.setCurrent(i);
+  log(`◆ scene ${'ABCD'[i]} — ${sc.name}`, 'ok');
+}
+
+function setView(v) {
+  const simpleOn = v === 'SIMPLE';
+  document.body.classList.toggle('simple', simpleOn);
+  $$('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  localStorage.setItem('dris:view', v);
+  if (simpleOn) simple.capture();
+  graph.render();
+}
+$$('[data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+setView(localStorage.getItem('dris:view') || 'SIMPLE');
+
+// ───────── keys ─────────
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); $('#save').click(); return; }
+  if (mod && e.key === '.') { e.preventDefault(); stopTransport(); return; }
+  if (e.target.matches('textarea, input, select') || mod || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); clock.playing ? stopTransport() : startTransport(); }
+  else if (/^[1-9]$/.test(e.key)) {
+    const v = inst.voices[+e.key - 1];
+    if (v) { engine.resume(); inst.select && inst.select(v); inst.trigger(v, engine.now + 0.005, { vel: 0.95 }); }
+  } else if (e.key === 'm' || e.key === 'M') $('#mutate-now').click();
+  else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey) randomBtn.click();
+  else if (e.key === '?') openHelp();
+  else if (e.key === 'b' || e.key === 'B') live.el.querySelector('.brk').click();
+  else if (e.key === 'v' || e.key === 'V') setView(document.body.classList.contains('simple') ? 'FULL' : 'SIMPLE');
+  else if (e.key === 'Escape') guide.el.hidden = true;
+  else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }
+});
+document.addEventListener('pointerdown', () => engine.resume(), { capture: true });
+
+// ───────── render loop (scope + instrument canvas + rec timer) ─────────
+const cs = getComputedStyle(document.documentElement);
+const v = (n) => cs.getPropertyValue(n).trim();
+const css = { fg: v('--fg'), dim: v('--dim'), line: v('--line'), wave: v('--wave'), sig: v('--sig'), sigA: v('--sig-a'), selA: v('--sel-a'), dimA: v('--dim-a'), mono: v('--mono') };
+const scope = $('#scope'), sg = scope.getContext('2d'), td = new Uint8Array(engine.analyser.fftSize);
+function frame() {
+  requestAnimationFrame(frame);
+  if (inst && inst.draw) inst.draw(css);
+  const dpr = devicePixelRatio || 1, W = Math.round(scope.clientWidth * dpr), H = Math.round(scope.clientHeight * dpr);
+  if (scope.width !== W || scope.height !== H) { scope.width = W; scope.height = H; }
+  engine.analyser.getByteTimeDomainData(td);
+  let peak = 0; for (const x of td) peak = Math.max(peak, Math.abs(x - 128));
+  sg.clearRect(0, 0, W, H);
+  sg.strokeStyle = peak > 4 ? css.sig : css.dim; sg.lineWidth = dpr; sg.beginPath();
+  for (let i = 0; i < td.length; i += 4) { const x = (i / td.length) * W, y = (td[i] / 255) * H; i ? sg.lineTo(x, y) : sg.moveTo(x, y); }
+  sg.stroke();
+  if (rec) bounceBtn.textContent = `● REC ${((performance.now() - rec) / 1000).toFixed(1)}s`;
+  $('#audio-state').textContent = engine.ctx.state === 'running' ? `${Math.round(engine.ctx.sampleRate / 100) / 10}kHz` : 'AUDIO ASLEEP · CLICK';
+}
+
+// ───────── boot ─────────
+(async () => {
+  await engine.ready;
+  if (!engine.hasWorklet) log('! AudioWorklet unavailable — FOLD/STUT/CRUSH pass through', 'warn');
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem('dris:last') || 'null'); } catch (_) {}
+  try { if (last) await restore(last); else await loadInstrument('archaeology'); }
+  catch (e) { console.warn(e); await loadInstrument('archaeology'); }
+  clock.onBpm(clock.bpm); clock.onState(); setAuto(S.auto);
+  explainNow();
+  frame();
+  if (!localStorage.getItem('dris:seen')) {
+    localStorage.setItem('dris:seen', '1');
+    log('DRIS LAB — pick a STYLE above, then a preset or ⚄ RANDOM · ? = tour');
+    welcome({
+      onPlay: () => { showGenre('AMBIENT'); applyPreset(PRESETS[0], presetBar.querySelectorAll('.btn')[1]); },
+      onTour: () => { engine.resume(); tour(); },
+      onEnter: () => engine.resume(),
+    });
+  } else {
+    log(last ? 'welcome back — your last session is restored · SPACE to play · ? for the tour' : 'DRIS LAB ready — pick a STYLE, then a preset or ⚄ RANDOM · ? = tour');
+  }
+})();
