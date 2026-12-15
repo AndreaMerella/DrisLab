@@ -7,7 +7,7 @@
 //   SUB   looped low segment, pitched down, low-passed + driven
 //   BAND  slice pushed through a resonant band carved at a detected spectral peak
 //   GRAIN windowed micro-grains sprayed around a dig point
-import { rng, normalize, fft, HANN, clamp, driveCurve } from '../dsp.js';
+import { rng, normalize, fft, HANN, clamp, driveCurve, encodeWav } from '../dsp.js';
 import { dragValue, h } from '../ui/drag.js';
 import { chains } from '../chains.js';
 
@@ -493,25 +493,54 @@ class Archaeology {
     return `dig ${voice} @${pos.toFixed(3)}`;
   }
 
-  // ● MIC: four seconds of wherever you are becomes the source
+  // ● TAKE: record from the microphone (press again to stop, max 30 s). The take becomes the
+  // SOURCE — the four voices carve it — and a WAV copy lands in TAPES.
   async recordMic() {
-    if (this._recording) return;
+    if (this._take) { this._take.stop(); return; }   // second press: stop
+    const btn = this.micBtn, say = (t) => { if (btn) btn.textContent = t; };
+    let stream;
     try {
-      if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('this browser cannot record audio');
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      this._recording = true;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder)
+        throw new Error('this browser cannot record audio (it needs https or localhost)');
+      say('● …');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const rec = new MediaRecorder(stream), chunks = [];
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       const done = new Promise((res) => (rec.onstop = res));
-      rec.start();
-      for (let s = 4; s > 0; s--) { if (this.micBtn) this.micBtn.textContent = `● REC ${s}`; await new Promise((r) => setTimeout(r, 1000)); }
-      rec.stop(); await done; stream.getTracks().forEach((t) => t.stop());
-      const blob = new Blob(chunks, { type: rec.mimeType });
-      await this.loadFile({ arrayBuffer: () => blob.arrayBuffer(), name: 'MIC ' + new Date().toTimeString().slice(0, 8) });
+      const t0 = performance.now();
+      this._take = rec;
+      if (btn) btn.classList.add('rec');
+      rec.start(250);
+      this.host.log('● TAKE: recording the microphone — press ● TAKE again to stop (max 30 s)', 'warn');
+      const tick = setInterval(() => {
+        const s = (performance.now() - t0) / 1000;
+        say(`■ STOP ${s.toFixed(1)}s`);
+        if (s >= 30 && rec.state === 'recording') rec.stop();
+      }, 100);
+      await done; clearInterval(tick);
+      const secs = (performance.now() - t0) / 1000;
+      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      if (secs < 0.3 || !blob.size) throw new Error('the take was empty — is the right microphone selected?');
+      // decode once → WAV (for TAPES and .DRIS) → carve it
+      const dec = await this.c.decodeAudioData(await blob.arrayBuffer());
+      const chs = [dec.getChannelData(0), dec.numberOfChannels > 1 ? dec.getChannelData(1) : dec.getChannelData(0)];
+      let pk = 0; for (const v of chs[0]) pk = Math.max(pk, Math.abs(v));
+      if (pk < 1e-4) throw new Error('the take is silent — check the microphone permission / input');
+      const wav = encodeWav(chs, dec.sampleRate);
+      const name = 'TAKE ' + new Date().toTimeString().slice(0, 8);
+      await this.loadFile({ arrayBuffer: () => wav.arrayBuffer(), name });
+      if (this.host.addTape) this.host.addTape(wav, name.replace(/[ :]/g, '-').toLowerCase() + '.wav', +secs.toFixed(1));
+      this.host.log(`● take (${secs.toFixed(1)} s) is now the SOURCE — and it's in TAPES`, 'ok');
+      say('● TAKE');
     } catch (e) {
-      this.host.log('✗ mic: ' + (e.name === 'NotAllowedError' ? 'microphone permission was refused (or this page is sandboxed)' : e.message), 'err');
+      const msg = e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)'
+        : e.name === 'NotFoundError' ? 'no microphone found' : e.message;
+      this.host.log('✗ take: ' + msg, 'err');
+      say('✗ MIC BLOCKED'); setTimeout(() => say('● TAKE'), 2500);
     } finally {
-      this._recording = false; if (this.micBtn) this.micBtn.textContent = '● MIC';
+      this._take = null;
+      if (btn) btn.classList.remove('rec');
+      if (stream) stream.getTracks().forEach((t) => t.stop());
     }
   }
 
@@ -538,7 +567,7 @@ class Archaeology {
       ...GROUPS.map(([g, ks]) => h('span', { class: 'sgrp' }, h('i', {}, g), ...ks.map(srcBtn))),
       h('button', { class: 'btn', title: 'a new variation of this generated sound', onclick: () => this.source.kind !== 'file' && this.synth(this.source.kind, 1 + Math.floor(Math.random() * 9999), this.source.fx) }, '↻ VARIATION'),
       h('button', { class: 'btn', title: 'use your own audio file (or drop one anywhere on this strip)', onclick: () => fileIn.click() }, '⇪ FILE'),
-      this.micBtn = h('button', { class: 'btn', title: 'record 4 seconds from your microphone — the room you are in becomes the instrument', onclick: () => this.recordMic() }, '● MIC'),
+      this.micBtn = h('button', { class: 'btn', title: 'TAKE: record from your microphone — press again to stop (max 30 s). Your voice / room becomes the SOURCE and is kept in TAPES', onclick: () => this.recordMic() }, '● TAKE'),
       fileIn);
     this.toolEls = {};
     const tools = h('div', { class: 'srcbar tools' },

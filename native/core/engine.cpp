@@ -58,6 +58,7 @@ Engine::Engine(bool asyncSources) : async_(asyncSources) {
   P.define("VERB.MIX", &verb_.mix, 0, 1, 0.4f, 0, false, mixVerb);
   P.define("VERB.SIZE", &verb_.size, 0.4f, 8, 2.6f, 0, true, [this](float) { verb_.update(); });
   P.define("VERB.DAMP", &verb_.damp, 0, 1, 0.5f, 0, false, [this](float) { verb_.update(); });
+  mix_.define(P);
 
   ScriptHost h;
   h.checkChord = [](const std::string& c) { try { Pad::check(c); return std::string(); } catch (const std::exception& e) { return std::string(e.what()); } };
@@ -97,6 +98,7 @@ void Engine::prepare(double sr, int maxBlock) {
   arch_.prepare(sr); pad_.prepare(sr);
   for (auto* f : fx_) f->prepare(sr, maxBlock_);
   master_.prepare(sr, maxBlock_);
+  mix_.prepare(sr, maxBlock_);
   for (int i = 0; i < N_COUNT; i++) { busL_[i].assign(maxBlock_, 0.f); busR_[i].assign(maxBlock_, 0.f); }
   for (int v = 0; v < V_COUNT; v++) voiceBus_[v] = busL_[v].data();
   for (auto& k : params_.keys()) params_.set(k, params_.get(k));  // re-arm smoothers at the new rate
@@ -123,11 +125,12 @@ void Engine::warnOnce(const std::string& s) { if (warned_.insert(s).second) log(
 // ───────── transport ─────────
 void Engine::setBpm(double b) {
   b = clampv(b, 20.0, 300.0);
-  bpm = b; filt_.bpm = b; dly_.bpm = b; dly_.sync();
+  bpm = b; filt_.bpm = b; dly_.bpm = b; dly_.sync(); mix_.bpm = b;
 }
 void Engine::start() {
   if (running_) return;
   running_ = true; playing = true; cycle_.reset(); stepPos_ = 0; lastHostPos_ = -1;
+  mix_.snap();
 }
 void Engine::halt() {
   running_ = false; playing = false; cycle_.reset();
@@ -169,6 +172,7 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
     arch_.render(t0, m, voiceBus_);
     for (int v = 0; v < V_COUNT; v++) std::memcpy(busR_[v].data(), busL_[v].data(), m * 4);  // mono voices → both sides
     pad_.render(t0, m, busL_[N_PAD].data(), busR_[N_PAD].data());
+    { float* l[kStrips]; float* r[kStrips]; for (int c = 0; c < kStrips; c++) { l[c] = busL_[c].data(); r[c] = busR_[c].data(); } mix_.strips(l, r, m); }
     // graph: in topological order, each node's input is the sum of its sources' outputs
       for (int id : order_) {
       if (id >= N_FX0 && id < N_OUT) fx_[id - N_FX0]->process(busL_[id].data(), busR_[id].data(), m, t0);
@@ -178,9 +182,11 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
         for (int i = 0; i < m; i++) { dl[i] += sl[i]; dr[i] += sr[i]; }
       }
     }
+    mix_.returns(busL_[N_OUT].data(), busR_[N_OUT].data(), m);
     std::memcpy(L + done, busL_[N_OUT].data(), m * 4);
     std::memcpy(R + done, busR_[N_OUT].data(), m * 4);
     master_.process(L + done, R + done, m);
+    mix_.masterFader(L + done, R + done, m);
     { int w = scopeW.load(std::memory_order_relaxed);
       for (int i = 0; i < m; i++) { scope[w] = 0.5f * (L[done + i] + R[done + i]); w = (w + 1) & (kScope - 1); }
       scopeW.store(w, std::memory_order_relaxed); }
@@ -330,7 +336,7 @@ void Engine::applyRule(const Rule& r, int b) {
     else {
       static const char* skip[] = {".POS", ".PITCH", ".HOLD", ".DIV", ".PEAK", ".SR", ".MODE", ".SIZE", ".DAMP", ".REV", ".VOL", ".OCT", ".STYLE", ".ATTACK", ".RELEASE", ".BITS"};
       for (auto& k : params_.keys()) {
-        bool ok = true;
+        bool ok = k.compare(0, 4, "MIX.") != 0;   // mutation never touches your mix
         for (auto* s : skip) { const size_t n = strlen(s); if (k.size() >= n && k.compare(k.size() - n, n, s) == 0) ok = false; }
         if (ok) keys.push_back(k);
       }

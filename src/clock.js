@@ -171,6 +171,9 @@ export class Clock {
       console.warn('[dris] MIDI unavailable', err);
     }
   }
+  // for MIDI learn: open Web MIDI (asks once), count inputs
+  async enableMIDI() { await this._initMIDI(); return !!this.midi; }
+  midiInputs() { return this.midi ? this.midi.inputs.size : 0; }
   _onMIDI(ev) {
     const [s, d1, d2] = ev.data;
     if (s >= 0xf8) {
@@ -181,6 +184,7 @@ export class Clock {
       else if (s === 0xfc) this._extStop();
       return;
     }
+    if (this.onMidi && this.onMidi(ev.data)) return;   // a MIDI-learn mapping took it
     if ((s & 0xf0) === 0x90 && d2 > 0) this.onNote(d1, d2 / 127);
   }
 }

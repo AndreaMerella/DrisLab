@@ -95,8 +95,40 @@ jobs:
           fi
           cp $(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1) dist/"DRIS LAB"/
           cp native/INSTALL.txt dist/"DRIS LAB"/
+          # zip here, so app bundles keep their symlinks and executable bits
+          cd dist
+          if [ "$RUNNER_OS" = macOS ]; then ditto -c -k --sequesterRsrc --keepParent "DRIS LAB" ../DRIS-LAB-${{ matrix.name }}.zip
+          elif [ "$RUNNER_OS" = Windows ]; then 7z a -tzip ../DRIS-LAB-${{ matrix.name }}.zip "DRIS LAB" >/dev/null
+          else zip -qry ../DRIS-LAB-${{ matrix.name }}.zip "DRIS LAB"; fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: DRIS-LAB-${{ matrix.name }}
-          path: dist
+          path: DRIS-LAB-${{ matrix.name }}.zip
+
+  # Every push to main refreshes one public release, "app-latest", so the website's
+  # GET THE APP buttons always point at the newest build:
+  #   https://github.com/<owner>/<repo>/releases/download/app-latest/DRIS-LAB-<macOS|Windows|Linux>.zip
+  release:
+    name: Publish downloads
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dl, pattern: DRIS-LAB-*, merge-multiple: true }
+      - name: Upload to the app-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          ls -la dl
+          NOTES="DRIS LAB as a plugin (AU · VST3) and a desktop app. Built from ${GITHUB_SHA::7}. Install steps: INSTALL.txt inside each zip."
+          if gh release view app-latest -R "$REPO" >/dev/null 2>&1; then
+            gh release edit app-latest -R "$REPO" --notes "$NOTES"
+          else
+            gh release create app-latest -R "$REPO" --title "DRIS LAB — app + plugin (latest)" --notes "$NOTES" --target "$GITHUB_SHA" --latest
+          fi
+          gh release upload app-latest dl/*.zip -R "$REPO" --clobber

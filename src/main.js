@@ -16,6 +16,9 @@ import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
 import { download } from './dsp.js';
+import { Mixer } from './mixer.js';
+import { createMidiMap } from './ui/midimap.js';
+import { showGetApp, setupInstall } from './ui/getapp.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -27,9 +30,11 @@ const graph = new PatchGraph($('#graph'), params);
 const fx = createFX(engine, params);
 const kit = createKit(engine);
 const pad = createPad(engine, params);
+const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
+const padOut = mixer.strip('PAD', pad.output, 0);
 const rot = {};
 const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1 };
-let inst = null, instDef = null, panners = [];
+let inst = null, instDef = null;
 
 // ───────── console ─────────
 const consoleEl = $('#console');
@@ -45,6 +50,7 @@ const warnOnce = (m) => { if (!S.warned.has(m)) { S.warned.add(m); log('! ' + m,
 
 const host = {
   engine, params, log,
+  addTape: (blob, name, secs) => live.add(blob, name, secs),
   flash: (voice, time) => engine.at(time, () => {
     graph.flashNode(voice);
     const pad = document.querySelector(`.pad[data-voice="${voice}"]`);
@@ -63,7 +69,7 @@ const VOICE_TIPS = { HIT: 'HIT — the transient slice (drums)', SUB: 'SUB — t
 for (const id of FX_ORDER) graph.addNode({ ...fx[id], label: id, tip: FX_TIPS[id] });
 graph.addNode({ ...fx.OUT, tip: 'OUT — to the master (DRIFT · SPACE · glue · limiter)' });
 const PAD_NODE = {
-  id: 'PAD', kind: 'src', output: pad.output, label: 'PAD · chords', tip: 'PAD — the chord engine, played by chords(…) in the code',
+  id: 'PAD', kind: 'src', output: padOut, label: 'PAD · chords', tip: 'PAD — the chord engine, played by chords(…) in the code',
   params: [{ key: 'PAD.style', label: 'style', fmt: (v) => STYLES[Math.round(v)] }, { key: 'PAD.cut', label: 'tone', fmt: (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)) },
     { key: 'PAD.attack', label: 'fade', fmt: (v) => v.toFixed(2) + 's' }, { key: 'PAD.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
 };
@@ -83,17 +89,15 @@ INSTRUMENTS.forEach((d, i) => {
 
 async function loadInstrument(id, { code } = {}) {
   const prevDefault = inst && inst.code;
-  if (inst) { inst.voices.forEach((v) => graph.removeNode(v)); inst.dispose(); panners.forEach((p) => p.disconnect()); panners = []; }
+  if (inst) { inst.voices.forEach((v) => { graph.removeNode(v); mixer.remove(v); }); inst.dispose(); }
   graph.removeNode('KIT'); graph.removeNode('PAD');
   for (const k in rot) delete rot[k];
   instDef = byId(id);
   inst = instDef.create(host);
-  // spread voices across the stereo field (low voices stay centred)
+  // each voice gets a channel strip; default pans spread them across the stereo field (low voices stay centred)
   inst.voices.forEach((v, i) => {
-    const pan = engine.ctx.createStereoPanner();
-    pan.pan.value = /SUB|BROWN|READ/.test(v) ? 0 : [-0.35, 0.3, -0.2, 0.45][i % 4];
-    inst.outputs[v].connect(pan); panners.push(pan);
-    graph.addNode({ id: v, kind: 'src', output: pan, label: v, tip: VOICE_TIPS[v] || v });
+    const out = mixer.strip(v, inst.outputs[v], /SUB|BROWN|READ/.test(v) ? 0 : [-0.35, 0.3, -0.2, 0.45][i % 4]);
+    graph.addNode({ id: v, kind: 'src', output: out, label: v, tip: VOICE_TIPS[v] || v });
   });
   graph.addNode(PAD_NODE);
   graph.addNode({ id: 'KIT', kind: 'src', output: kit.output, label: 'KIT · classic', tip: 'KIT — the classic DrisLab drums: play(\'kick\'), synth(…), noise(…)' });
@@ -235,7 +239,7 @@ clock.onState = () => {
 const bpmIn = $('#bpm');
 clock.onBpm = (b) => {
   if (document.activeElement !== bpmIn) bpmIn.value = Math.round(b * 10) / 10;
-  fx.syncBpm(b);
+  fx.syncBpm(b); mixer.setBpm(b);
   $$('[data-bpm]').forEach((x) => x.classList.toggle('on', +x.dataset.bpm === Math.round(b)));
 };
 bpmIn.addEventListener('change', () => clock.setBpm(+bpmIn.value));
@@ -277,6 +281,19 @@ bounceBtn.onclick = async () => {
     download(blob, bname);
     live.add(blob, bname, +secs);
     log(`▾ bounced ${secs}s → WAV`, 'ok');
+  }
+};
+// ───────── MIC IN: your voice live over the music (BOUNCE records it) ─────────
+const micBtn = $('#mic');
+micBtn.onclick = async () => {
+  await engine.resume();
+  if (engine.micLive) { engine.micOff(); micBtn.classList.remove('on'); log('MIC IN off'); return; }
+  try {
+    await engine.micOn(); micBtn.classList.add('on');
+    log('MIC IN on — you are in the mix (use headphones). BOUNCE WAV records you over the music.', 'ok');
+  } catch (e) {
+    log('✗ MIC IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no microphone found' : e.message), 'err');
+    micBtn.textContent = '✗ MIC BLOCKED'; setTimeout(() => (micBtn.textContent = 'MIC IN'), 2500);
   }
 };
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
@@ -396,6 +413,13 @@ const simple = createSimple({
   onRender: (bars) => render(bars),
 });
 $('#inst-body').after(simple.el);
+
+// ───────── MIDI learn · GET THE APP · INSTALL ─────────
+const midimap = createMidiMap({ clock, params, setMacro: (n, v) => simple.setMacro(n, v), log, button: $('#midi') });
+let markRaf = 0;  // controls come and go (presets, instruments): re-mark the mapped ones
+new MutationObserver(() => { cancelAnimationFrame(markRaf); markRaf = requestAnimationFrame(midimap.mark); }).observe(document.body, { childList: true, subtree: true });
+$('#getapp').onclick = showGetApp;
+setupInstall($('#install'), log);
 
 let rendering = null;
 async function render(bars) {

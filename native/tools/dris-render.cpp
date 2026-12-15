@@ -21,7 +21,7 @@ using namespace dris;
 
 static void usage() {
   puts("dris-render [--list] [--preset NAME|N] [--random GENRE] [--patch FILE.dris] [--code FILE]\n"
-       "            [--sample FILE.wav] [--bars N] [--sr RATE] [--bits 16|24|32] [--macro NAME=0..1]\n"
+       "            [--sample FILE.wav] [--bars N] [--sr RATE] [--bits 16|24|32] [--macro NAME=0..1] [--set PARAM=VALUE]\n"
        "            [--bpm N] [--seed N] [--all] [--stats] [-o OUT.wav]");
 }
 static std::string readFile(const std::string& p) { std::ifstream f(p); std::stringstream s; s << f.rdbuf(); return s.str(); }
@@ -45,6 +45,7 @@ static Stats analyse(const std::vector<float>& L, const std::vector<float>& R, d
   return s;
 }
 
+static std::vector<std::pair<std::string, double>> gSets;  // --set KEY=VALUE (any param, e.g. MIX.HIT.LEVEL=-6)
 static Stats renderOne(Engine& e, const Json& patch, int bars, double sr, const std::vector<std::pair<int, float>>& macros, double bpmOverride,
                        const std::string& code, SampleRef sample, std::vector<float>& L, std::vector<float>& R) {
   e.applyPatchNow(patch);
@@ -52,6 +53,7 @@ static Stats renderOne(Engine& e, const Json& patch, int bars, double sr, const 
   if (bpmOverride > 0) e.setBpm(bpmOverride);
   if (!code.empty()) { const std::string err = e.evaluate(code); if (!err.empty()) fprintf(stderr, "✗ %s\n", err.c_str()); }
   for (auto& [m, v] : macros) e.applyMacro(m, v);
+  for (auto& [k, v] : gSets) if (!e.setParam(k, v)) fprintf(stderr, "unknown param %s\n", k.c_str());
   e.start();
   const double secs = bars * 16 * (60.0 / e.bpm.load() / 4);
   const size_t n = size_t(secs * sr);
@@ -91,6 +93,7 @@ int main(int argc, char** argv) {
     else if (a == "--all") all = true;
     else if (a == "--stats") stats = true;
     else if (a == "-o" || a == "--out") out = next();
+    else if (a == "--set") { const std::string m = next(); const size_t eq = m.find('='); if (eq == std::string::npos) { fprintf(stderr, "bad --set %s\n", m.c_str()); return 2; } gSets.push_back({m.substr(0, eq), atof(m.c_str() + eq + 1)}); }
     else if (a == "--macro") {
       const std::string m = next(); const size_t eq = m.find('=');
       int id = -1; for (int k = 0; k < M_COUNT; k++) if (Params::upper(m.substr(0, eq)) == kMacroNames[k]) id = k;

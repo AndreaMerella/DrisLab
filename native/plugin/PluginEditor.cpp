@@ -89,7 +89,17 @@ void Look::drawComboBox(juce::Graphics& g, int w, int h, bool, int, int, int, in
   g.setColour(DIM); g.fillPath(p);
 }
 
-void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider& s) {
+void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle st, juce::Slider& s) {
+  if (st == juce::Slider::LinearVertical) {  // console fader: thin slot + flat cap
+    const float cx = x + w * 0.5f;
+    g.setColour(juce::Colour(0xff1a1a1a)); g.fillRect(cx - 2.f, float(y), 4.f, float(h));
+    g.setColour(FAINT); g.fillRect(cx - 1.f, pos, 2.f, float(y + h) - pos);
+    const float cw = juce::jmin(float(w) - 4.f, 34.f), ch = 14.f;
+    auto cap = juce::Rectangle<float>(cx - cw / 2, pos - ch / 2, cw, ch);
+    g.setColour(s.isMouseOverOrDragging() ? FG : juce::Colour(0xffcfcfcf)); g.fillRect(cap);
+    g.setColour(BG); g.drawHorizontalLine(int(pos), cap.getX() + 3, cap.getRight() - 3);
+    return;
+  }
   g.setColour(BG); g.fillRect(x, y, w, h);
   g.setColour(juce::Colour(0xff1d1d1d)); g.fillRect(float(x), float(y), pos - x, float(h));
   g.setColour(s.isMouseOverOrDragging() ? DIM : FAINT); g.drawRect(x, y, w, h);
@@ -98,6 +108,18 @@ void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float
 void Look::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) {
   const float size = float(juce::jmin(w, h)) - 8, rad = size / 2, cx = x + w * 0.5f, cy = y + h * 0.5f;
   const float ang = a0 + pos * (a1 - a0), mid = (a0 + a1) / 2;
+  if (juce::jmin(w, h) < 64) {  // small mixer knob: arc + pointer only (pan from the centre, sends from zero)
+    const float r0 = juce::jmax(6.f, float(juce::jmin(w, h)) / 2 - 3);
+    const bool bip = s.getMinimum() < 0;
+    juce::Path tr; tr.addCentredArc(cx, cy, r0, r0, 0, a0, a1, true);
+    g.setColour(LINE); g.strokePath(tr, juce::PathStrokeType(3.f));
+    juce::Path v; const float from = bip ? mid : a0;
+    v.addCentredArc(cx, cy, r0, r0, 0, juce::jmin(from, ang), juce::jmax(from, ang), true);
+    g.setColour(ACC); g.strokePath(v, juce::PathStrokeType(3.f));
+    g.setColour(s.isMouseOverOrDragging() ? FG : DIM);
+    g.drawLine(cx, cy, cx + (r0 - 2) * std::sin(ang), cy - (r0 - 2) * std::cos(ang), 2.f);
+    return;
+  }
   // ticks
   for (int i = 0; i <= 20; i++) {
     const float a = a0 + (a1 - a0) * i / 20.f, r0 = rad + 3, r1 = rad + (i % 5 == 0 ? 9 : 6);
@@ -154,7 +176,31 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   const bool standalone = proc.isStandalone();
 
   // top bar
-  for (auto* b : {&play, &rec, &tapBtn, &view, &open, &save, &audio, &help}) addAndMakeVisible(b);
+  for (auto* b : {&play, &rec, &micIn, &tapBtn, &view, &open, &save, &audio, &help}) addAndMakeVisible(b);
+  micIn.setVisible(proc.hasInput()); take.setVisible(proc.hasInput());
+#if JucePlugin_Build_Standalone
+  // our own MIC IN button decides when the input is heard, so JUCE's "input muted" bar isn't needed
+  if (auto* h = juce::StandalonePluginHolder::getInstance()) h->getMuteInputValue().setValue(false);
+#endif
+  micIn.setTooltip(U("MIC IN — your microphone or instrument plays live over the music, and ● REC records both. Use headphones (speakers + mic = feedback). Pick the input in AUDIO."));
+  micIn.setColour(juce::TextButton::buttonOnColourId, OK);
+  micIn.onClick = [this] {
+    const bool on = !proc.micLive.load();
+    proc.micLive = on;
+    addLog(on ? U("MIC IN on — you're in the mix (headphones!). REC records you over the music.") : U("MIC IN off"), on ? 1 : 3);
+  };
+  take.setTooltip(U("TAKE — record from the input (press again to stop, max 30 s). The take becomes the SOURCE: your voice gets carved into the four voices. A WAV copy lands in Music/DRIS LAB."));
+  take.setColour(juce::TextButton::buttonOnColourId, ACC);
+  take.onClick = [this] {
+    if (proc.isTaking()) {
+      juce::String err;
+      const auto f = proc.stopTake(err);
+      addLog(f == juce::File() ? U("✗ ") + err : U("● take saved as ") + f.getFileName() + U(" — it's now the SOURCE"), f == juce::File() ? 2 : 1);
+    } else if (proc.startTake()) {
+      addLog(U("● TAKE: recording the input — press TAKE again to stop"), 2);
+    }
+  };
+  addAndMakeVisible(take);
   play.setVisible(standalone); tapBtn.setVisible(standalone);
 #if JucePlugin_Build_Standalone
   audio.setVisible(standalone);
@@ -236,14 +282,14 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   renderBars.addItem("4 bars", 4); renderBars.addItem("8 bars", 8); renderBars.addItem("16 bars", 16); renderBars.addItem("32 bars", 32);
   renderBars.setSelectedId(8, juce::dontSendNotification);
   addAndMakeVisible(renderBars);
-  render.setTooltip(U("RENDER — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/DRIS LAB. Doesn't stop the music."));
+  render.setTooltip(U("EXPORT LOOP — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/DRIS LAB. Doesn't stop the music."));
   render.onClick = [this] {
     const int bars = renderBars.getSelectedId();
     juce::String name = juce::String::fromUTF8(proc.engine.presetName().c_str()).replaceCharacters(" ./#", "--_-") + "-" + juce::String(int(proc.engine.bpm.load())) + "bpm-" + juce::String(bars) + "bars";
     auto f = DrisProcessor::userFolder().getNonexistentChildFile(name, ".wav");
-    render.setEnabled(false); render.setButtonText(U("RENDERING…"));
+    render.setEnabled(false); render.setButtonText(U("EXPORTING…"));
     proc.renderToFile(bars, f, [this, f](bool ok, juce::String) {
-      render.setEnabled(true); render.setButtonText("RENDER");
+      render.setEnabled(true); render.setButtonText("EXPORT LOOP");
       addLog(ok ? "rendered " + f.getFileName() + U(" — click here to show it") : U("✗ could not write ") + f.getFullPathName(), ok ? 1 : 2);
     });
   };
@@ -308,6 +354,16 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   setResizable(true, true);
   setResizeLimits(1000, 640, 2600, 1800);
   setSize(1240, 820);
+  // PATCH / MIXER: the right-hand panel shows the cables (the inserts) or the mixing desk
+  mixer = std::make_unique<MixerPanel>(proc.engine);
+  mixer->font = [this](float h, bool b) { return look.mono(h, b); };
+  addChildComponent(*mixer);
+  for (auto* b : {&patchTab, &mixTab}) { b->setColour(juce::TextButton::buttonOnColourId, FG); addAndMakeVisible(b); }
+  patchTab.setTooltip(U("PATCH — the cables: which voice goes through which effect (the inserts)"));
+  mixTab.setTooltip(U("MIXER — a channel strip per voice: level, pan, mute, solo, sends to ROOM and ECHO, and the master fader  (M)"));
+  patchTab.onClick = [this] { setDesk(false); };
+  mixTab.onClick = [this] { setDesk(true); };
+  setDesk(appData().getChildFile("mixer").existsAsFile());
   setView(juce::File(appData().getChildFile("full")).existsAsFile());
   setWantsKeyboardFocus(true);
   startTimerHz(30);
@@ -412,22 +468,33 @@ void DrisEditor::setView(bool full) {
   resized(); repaint();
 }
 
+void DrisEditor::setDesk(bool m) {
+  desk_ = m;
+  mixer->setVisible(m);
+  resized();
+  patchTab.setToggleState(!m, juce::dontSendNotification);
+  mixTab.setToggleState(m, juce::dontSendNotification);
+  auto flag = appData().getChildFile("mixer");
+  if (m) flag.create(); else flag.deleteFile();
+  repaint();
+}
+
 void DrisEditor::showOverlay(bool welcome) {
   overlay = std::make_unique<Overlay>();
   overlay->title = welcome ? "WELCOME TO DRIS LAB" : "HOW DRIS LAB WORKS";
   overlay->lines = {
       "DRIS LAB turns one sound (rain, birds, surf, a piano, your own recording) into a whole piece of music that keeps moving.",
       "#1  CHOOSE",
-      "Pick a STYLE, then a preset. Or press RANDOM for something nobody has heard before.",
+      "Pick a STYLE, then a preset. Or press RANDOMIZE for something nobody has heard before.",
       "#2  SHAPE",
       U("Turn MOOD · DENSITY · SPACE · CHAOS. The middle is the sound as designed; double-click a knob to go back."),
       "#3  PERFORM",
       U("Click an empty scene (A–D) to save the moment, click it again later to return on the next bar. CHAIN plays your scenes for you. BREAK drops the drums."),
       "#4  KEEP IT",
-      U("● REC records everything you hear. RENDER makes a perfect loop of 4–32 bars. Both land in Music/DRIS LAB. SAVE keeps the whole thing as a .dris file."),
+      U("● REC records everything you hear (with MIC IN: your voice too). EXPORT LOOP makes a perfect loop of 4–32 bars. TAKE turns your voice into the sound. All land in Music/DRIS LAB. SAVE keeps the whole thing as a .dris file."),
       "#5  GO DEEPER",
       "FULL shows the code: the score of the piece, in plain lines like seq('HIT', 'x . x .'). Change a line and press Ctrl/Cmd+Enter.",
-      U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · Ctrl+S save · Ctrl+O open · ? this card"),
+      U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer · Ctrl+S save · Ctrl+O open · ? this card"),
   };
   overlay->close.setButtonText(welcome ? "LET'S GO" : "CLOSE");
   overlay->onClose = [this] { overlay.reset(); grabKeyboardFocus(); };
@@ -449,6 +516,7 @@ bool DrisEditor::keyPressed(const juce::KeyPress& k) {
   if (c == 'r' || c == 'R') { random.triggerClick(); return true; }
   if (c == 'b' || c == 'B') { brk.triggerClick(); return true; }
   if (c == 'v' || c == 'V') { setView(!full_); return true; }
+  if (c == 'm' || c == 'M') { setDesk(!desk_); return true; }
   if (c == '?' || c == '/') { showOverlay(false); return true; }
   if (c >= '1' && c <= '4') { sceneAction(c - '1', mods.isShiftDown()); return true; }
   return false;
@@ -479,6 +547,17 @@ void DrisEditor::timerCallback() {
   rec.setToggleState(r, juce::dontSendNotification);
   if (r) { const int s = int(proc.recordedSeconds()); rec.setButtonText("REC " + juce::String(s / 60) + ":" + juce::String(s % 60).paddedLeft('0', 2)); }
   else rec.setButtonText("REC");
+  micIn.setToggleState(proc.micLive.load(), juce::dontSendNotification);
+  {
+    const float lv = proc.micLevel.load();
+    micIn.setButtonText(proc.micLive.load() ? (lv > 0.9f ? "MIC IN !" : "MIC IN") : "MIC IN");
+  }
+  if (proc.isTaking()) {
+    const double s = proc.takeSeconds();
+    take.setToggleState(true, juce::dontSendNotification);
+    take.setButtonText("TAKE " + juce::String(s, 1) + "s");
+    if (s >= 29.9) take.triggerClick();
+  } else { take.setToggleState(false, juce::dontSendNotification); take.setButtonText("TAKE"); }
   if (!bpm.isMouseButtonDown()) bpm.setValue(e.bpm.load(), juce::dontSendNotification);
   const int ch = e.chainBars.load();
   chain.setButtonText(ch ? "CHAIN " + juce::String(ch) : "CHAIN OFF");
@@ -496,6 +575,7 @@ void DrisEditor::timerCallback() {
     const uint32_t f = e.flash[i];
     if (f != lastFlash_[i]) { lastFlash_[i] = f; flashLvl_[i] = 1; } else flashLvl_[i] *= 0.8f;
   }
+  if (desk_) mixer->refresh();
   repaint(topArea); repaint(scopeArea); repaint(graphArea); repaint(statusArea); repaint(performArea); repaint(soundArea);
 }
 
@@ -590,9 +670,12 @@ void DrisEditor::paint(juce::Graphics& g) {
     g.drawText(st, stepsArea.getRight() + 10, stepsArea.getY(), 220, stepsArea.getHeight(), juce::Justification::centredLeft);
   }
   // sections
-  section(g, styleArea, "STYLE", "pick a style, then a preset — or RANDOM");
-  section(g, soundArea, "SOUND", "the middle is the sound as designed · double-click to reset");
-  section(g, performArea, "PERFORM", "scenes switch on the next bar · right-click clears");
+  section(g, styleArea, "STYLE", "pick a style, then a preset — or RANDOMIZE");
+  if (desk_) section(g, soundArea.withHeight(20), "MIXER", "level · pan · mute/solo · sends to ROOM and ECHO · the cables are the inserts");
+  else {
+    section(g, soundArea, "SOUND", "the middle is the sound as designed · double-click to reset");
+    section(g, performArea, "PERFORM", "scenes switch on the next bar · right-click clears");
+  }
   section(g, sourceArea, "SOURCE", "the one sound every voice is carved from");
   {
     auto nowR = styleArea.withHeight(18).withTrimmedLeft(styleArea.getWidth() / 2);
@@ -607,20 +690,19 @@ void DrisEditor::paint(juce::Graphics& g) {
     g.setColour(DIM); g.setFont(look.mono(11.f));
     g.drawText(U(kRanges[m]), kb.getX(), kb.getBottom() + 13, kb.getWidth(), 14, juce::Justification::centred);
   }
-  {  // a short how-to in the free space under RENDER
+  {  // a short how-to in the free space under EXPORT LOOP
     auto h = performArea.withTrimmedTop(26 + 50 + 10 + 34 + 18);
     if (h.getHeight() > 60) {
       g.setFont(look.mono(12.f));
       const char* hints[] = {"click an empty scene to save the moment", "click a saved one: it comes back on the next bar",
-                            "CHAIN plays your scenes for you, with breaths", "RENDER: a perfect loop  ·  REC: everything you play"};
+                            "CHAIN plays your scenes for you, with breaths", "EXPORT LOOP: a perfect loop  ·  REC: everything you play"};
       for (auto* t : hints) {
         if (h.getHeight() < 18) break;
         g.setColour(DIM); g.drawText(U(t), h.removeFromTop(20), juce::Justification::centredLeft);
       }
     }
   }
-  paintScope(g, scopeArea);
-  paintGraph(g, graphArea);
+  if (!desk_) { paintScope(g, scopeArea); paintGraph(g, graphArea); }
   if (full_) section(g, codeArea, "CODE", "the score — change a line, then Ctrl/Cmd+Enter · it swaps on the next bar");
   // status line
   g.setColour(PANEL); g.fillRect(statusArea);
@@ -638,7 +720,8 @@ void DrisEditor::resized() {
     auto t = topArea.reduced(14, 10);
     t.removeFromLeft(150);
     play.setBounds(t.removeFromLeft(play.isVisible() ? 96 : 0)); if (play.isVisible()) t.removeFromLeft(6);
-    rec.setBounds(t.removeFromLeft(104)); t.removeFromLeft(14);
+    rec.setBounds(t.removeFromLeft(104)); t.removeFromLeft(6);
+    if (micIn.isVisible()) { micIn.setBounds(t.removeFromLeft(86)); } t.removeFromLeft(14);
     bpm.setBounds(t.removeFromLeft(120)); t.removeFromLeft(4);
     tapBtn.setBounds(t.removeFromLeft(tapBtn.isVisible() ? 54 : 0)); t.removeFromLeft(18);
     help.setBounds(t.removeFromRight(34)); t.removeFromRight(6);
@@ -665,6 +748,7 @@ void DrisEditor::resized() {
   // body: left = sound + perform, right = scope + patch
   const int bodyH = full_ ? 330 : juce::jmax(330, r.getHeight() - 90);
   auto body = r.removeFromTop(bodyH);
+  const auto fullBody = body;
   auto left = body.removeFromLeft(juce::jmin(620, body.getWidth() / 2 + 40));
   body.removeFromLeft(16);
   const int knobH = full_ ? 150 : juce::jlimit(150, 240, bodyH - 190);
@@ -688,6 +772,14 @@ void DrisEditor::resized() {
     render.setBounds(row.removeFromLeft(150)); row.removeFromLeft(6);
     renderBars.setBounds(row.removeFromLeft(110));
   }
+  tabArea = body.removeFromTop(28);
+  {
+    auto t = tabArea.withTrimmedBottom(4);
+    patchTab.setBounds(t.removeFromLeft(96)); t.removeFromLeft(4);
+    mixTab.setBounds(t.removeFromLeft(96));
+  }
+  deskArea = body;
+  if (mixer) mixer->setBounds(fullBody.withTrimmedTop(28));  // the console takes the whole width
   scopeArea = body.removeFromTop(juce::jmin(150, body.getHeight() / 3));
   body.removeFromTop(10);
   graphArea = body;
@@ -696,8 +788,9 @@ void DrisEditor::resized() {
   sourceArea = r.removeFromTop(64);
   {
     auto s = sourceArea.withTrimmedTop(24).removeFromTop(32);
-    auto tail = s.removeFromRight(276);
+    auto tail = s.removeFromRight(take.isVisible() ? 362 : 276);
     variation.setBounds(tail.removeFromLeft(120)); tail.removeFromLeft(6);
+    if (take.isVisible()) { take.setBounds(tail.removeFromLeft(80)); tail.removeFromLeft(6); }
     loadFile.setBounds(tail);
     s.removeFromRight(10);
     const float w = s.getWidth() / float(juce::jmax(1, srcBtns.size()));

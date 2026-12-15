@@ -71,6 +71,17 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Hosting on GitHub Pages works as-is.
 
+### Install it (PWA)
+
+The site is a progressive web app: Chrome / Edge show **⤓ INSTALL** (on iPhone: Share → Add to Home
+Screen). You get an icon, full screen, and it works offline after the first visit (`sw.js`).
+
+### MIDI learn
+
+**MIDI** in the top bar → click any knob, number or button → move a knob / fader or hit a pad on your
+controller. Knobs follow a CC across their range; buttons fire on a note or a CC above 63. Right-click
+a mapped control while learning to forget it. Mappings are kept in the browser.
+
 ### Native edition (optional): plugin + app
 
 The browser version needs no install. If you want more, [`native/`](native/README.md) has
@@ -80,6 +91,8 @@ can be automated, MIDI plays it, and RENDER drops WAVs straight into your projec
 The plugin runs this repo's own `lang.js` and `presets.js`, so code and presets work the same
 in both. Builds for macOS, Windows and Linux come from the **native** GitHub Actions workflow.
 Install steps: [`native/INSTALL.txt`](native/INSTALL.txt).
+**GET THE APP** on the site links to the public downloads: every push to `main` refreshes the
+[`app-latest` release](https://github.com/AndreaMerella/DrisLab/releases/tag/app-latest).
 
 ## Keys
 

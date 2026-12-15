@@ -84,6 +84,28 @@ export class Engine {
     });
   }
 
+  // --- MIC IN: your voice / instrument live in the mix (so BOUNCE records it over the music) ---
+  async micOn() {
+    if (this.mic) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('this browser cannot open the microphone (it needs https or localhost)');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const c = this.ctx, src = c.createMediaStreamSource(stream);
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; hp.Q.value = 0.7; // rumble / handling noise
+    const g = c.createGain(); g.gain.value = 0.9;
+    const room = c.createGain(); room.gain.value = 0.5;   // a bit of the SPACE room, so the voice sits in the music
+    src.connect(hp).connect(g);
+    g.connect(this.glue);                // dry, after DRIFT, into glue + limiter → heard and recorded
+    g.connect(room).connect(this.spaceSend);
+    this.mic = { stream, src, hp, g, room };
+  }
+  micOff() {
+    const m = this.mic; if (!m) return;
+    m.stream.getTracks().forEach((t) => t.stop());
+    for (const n of [m.src, m.hp, m.g, m.room]) n.disconnect();
+    this.mic = null;
+  }
+  get micLive() { return !!this.mic; }
+
   // --- BOUNCE WAV (realtime capture of the master) ---
   get canRecord() { return !!this.rec; }
   startRecording() { this._chunks = [[], []]; this.rec.port.postMessage('start'); }

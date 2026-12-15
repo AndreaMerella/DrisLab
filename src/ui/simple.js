@@ -49,7 +49,7 @@ export function createSimple({ params, master, onMacro, onRender }) {
     const arc = (a0, a1) => { const p = (a) => [32 + 26 * Math.cos(a), 32 + 26 * Math.sin(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0},${y0} A26,26 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1},${y1}`; };
     const A0 = Math.PI * 0.75, A1 = Math.PI * 2.25;
     svg.innerHTML = `<path class="k-track" d="${arc(A0, A1)}"/><path class="k-val"/><line class="k-ptr" x1="32" y1="32" x2="32" y2="10"/><circle class="k-mid" cx="32" cy="5" r="1.5"/>`;
-    const val = h('b', {}), el = h('div', { class: 'knob', title: `${tip} · drag up/down · double-click = back to the preset` }, svg, h('span', { class: 'k-name' }, name), val, h('span', { class: 'k-range' }, range));
+    const val = h('b', {}), el = h('div', { class: 'knob', 'data-macro': name, title: `${tip} · drag up/down · double-click = back to the preset` }, svg, h('span', { class: 'k-name' }, name), val, h('span', { class: 'k-range' }, range));
     draw[name] = () => {
       const v = vals[name], a = A0 + (A1 - A0) * v;
       svg.querySelector('.k-val').setAttribute('d', v > 0.5 ? arc(A0 + (A1 - A0) / 2, a) : arc(a, A0 + (A1 - A0) / 2 + 0.0001));
@@ -75,16 +75,17 @@ export function createSimple({ params, master, onMacro, onRender }) {
   const barBtns = [4, 8, 16, 32].map((n) => h('button', { class: 'btn', 'data-bars': n, onclick: () => { bars = n; localStorage.setItem('dris:renderBars', n); mark(); } }, String(n)));
   const mark = () => barBtns.forEach((b) => b.classList.toggle('on', +b.dataset.bars === bars));
   const fill = h('i'), status = h('span', { class: 'r-status' }, 'records the next bars of what is playing into a WAV that loops perfectly → it lands in TAPES');
-  const go = h('button', { class: 'btn big sig', title: 'waits for the next bar line, records exactly the chosen number of bars, saves a WAV and adds it to TAPES', onclick: () => onRender(bars) }, '⤓ RENDER LOOP');
+  const go = h('button', { class: 'btn big sig', title: 'waits for the next bar line, records exactly the chosen number of bars, saves a WAV and adds it to TAPES', onclick: () => onRender(bars) }, '⤓ EXPORT LOOP');
   const el = h('div', { class: 'macros' },
     h('div', { class: 'knobs' }, ...KNOBS.map(knob)),
     h('div', { class: 'render' },
-      h('div', { class: 'row' }, h('span', { class: 'lbl step' }, 'RENDER'), ...barBtns, h('span', { class: 'lbl' }, 'BARS')),
+      h('div', { class: 'row' }, h('span', { class: 'lbl step' }, 'EXPORT'), ...barBtns, h('span', { class: 'lbl' }, 'BARS')),
       h('div', { class: 'row' }, go),
       h('div', { class: 'r-bar' }, fill), status));
   mark();
   return {
     el, capture, vals,
+    setMacro(name, v) { if (draw[name]) { vals[name] = clamp(v, 0, 1); draw[name](); apply(name); } },
     get bars() { return bars; },
     progress(p, msg) { fill.style.width = `${Math.round(p * 100)}%`; if (msg) status.textContent = msg; go.disabled = p > 0 && p < 1; el.classList.toggle('rendering', p > 0 && p < 1); },
   };

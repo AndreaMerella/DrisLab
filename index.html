@@ -6,7 +6,14 @@
 <title>DRIS LAB — experimental audio platform</title>
 <meta name="claude:search" content="A dark, brutalist browser instrument for ambient, IDM, breakcore, glitch and vaporwave built from environmental sound. One generated or recorded sound (rain, surf, forest, electric piano, microphone) is carved into four playable voices, run through a patchable effects graph, layered with a chord engine and played by live code that mutates while it plays. Includes style presets, a randomizer, a guided tour and a plain-language coding guide.">
 <meta name="description" content="Ambient, IDM, breakcore, glitch and vaporwave from environmental sound: one source, four voices, chords, a self-mutating patch and live code.">
-<meta name="theme-color" content="#0a0a0c">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DRIS LAB">
 <link rel="stylesheet" href="css/dris.css">
 </head>
 <body>
@@ -51,10 +58,14 @@
   </div>
 
   <div class="grp right">
-    <button id="render-top" class="btn sig" title="render a seamless loop (length set in the SIMPLE panel) as a WAV">⤓ RENDER</button>
+    <button id="render-top" class="btn sig" title="render a seamless loop (length set in the SIMPLE panel) as a WAV">⤓ EXPORT LOOP</button>
+    <button id="mic" class="btn" title="MIC IN — your microphone / instrument plays live over the music, and BOUNCE WAV records both. Use headphones (speakers + mic = feedback)">MIC IN</button>
     <button id="bounce" class="btn" title="record exactly what you hear to a WAV file — press again to stop">BOUNCE WAV</button>
     <button id="save" class="btn" title="save everything (sound, patch, code) to a .dris file · Ctrl/Cmd+S">SAVE .DRIS</button>
     <button id="load" class="btn" title="open a .dris file">LOAD .DRIS</button>
+    <button id="midi" class="btn" title="MIDI: connect a controller, then click any knob or button and move a control to map it (MIDI learn)">MIDI</button>
+    <button id="install" class="btn" hidden title="install DRIS LAB as an app on this device: its own icon, full screen, works offline">⤓ INSTALL</button>
+    <button id="getapp" class="btn sig" title="DRIS LAB as a plugin for Logic, Ableton… and a desktop app — free download">GET THE APP</button>
     <button id="help" class="btn help" title="take the tour (key ?)">? HELP</button>
     <input id="load-file" type="file" accept=".dris,application/json" hidden>
     <canvas id="scope" aria-hidden="true"></canvas>

@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "MixerPanel.h"
 #include "PluginProcessor.h"
 
 // The DRIS LAB app window (also the plugin editor).
@@ -66,6 +67,7 @@ class DrisEditor : public juce::AudioProcessorEditor, private juce::Timer, priva
   void addLog(const juce::String& s, int kind);
   void pickSource(const juce::String& kind, int seed);
   void setView(bool full);
+  void setDesk(bool mixer);
   void toggleRec();
   void togglePlay();
   void openFile();
@@ -80,8 +82,10 @@ class DrisEditor : public juce::AudioProcessorEditor, private juce::Timer, priva
   DrisProcessor& proc;
   drisui::Look look;
   juce::TooltipWindow tips{this, 600};
-  juce::TextButton play{"PLAY"}, rec{"REC"}, tapBtn{"TAP"}, view{"FULL"}, open{"OPEN"}, save{"SAVE"}, audio{"AUDIO"}, help{"?"};
-  juce::TextButton random{"RANDOM"}, eval{"RUN CODE  Ctrl+Enter"}, render{"RENDER"}, brk{"BREAK"}, chain{"CHAIN OFF"}, variation{"VARIATION"}, loadFile{"OWN SOUND..."};
+  juce::TextButton play{"PLAY"}, rec{"REC"}, micIn{"MIC IN"}, take{"TAKE"}, tapBtn{"TAP"}, view{"FULL"}, open{"OPEN"}, save{"SAVE"}, audio{"AUDIO"}, help{"?"};
+  juce::TextButton patchTab{"PATCH"}, mixTab{"MIXER"};
+  std::unique_ptr<MixerPanel> mixer;
+  juce::TextButton random{"RANDOMIZE"}, eval{"RUN CODE  Ctrl+Enter"}, render{"EXPORT LOOP"}, brk{"BREAK"}, chain{"CHAIN OFF"}, variation{"VARIATION"}, loadFile{"OWN SOUND..."};
   juce::Slider bpm{juce::Slider::LinearBar, juce::Slider::TextBoxLeft};
   juce::OwnedArray<juce::TextButton> genreBtns, presetBtns, srcBtns;
   juce::OwnedArray<drisui::SceneButton> scenes;
@@ -97,10 +101,10 @@ class DrisEditor : public juce::AudioProcessorEditor, private juce::Timer, priva
   std::unique_ptr<juce::FileChooser> chooser;
   juce::String genre = "AMBIENT", lastPreset, status;
   int statusKind = 0;
-  bool edited_ = false, full_ = false, focused_ = false;
+  bool edited_ = false, full_ = false, focused_ = false, desk_ = false;
   std::vector<double> taps_;
   float flashLvl_[dris::N_COUNT] = {};
   uint32_t lastFlash_[dris::N_COUNT] = {};
-  juce::Rectangle<int> topArea, styleArea, soundArea, performArea, scopeArea, graphArea, sourceArea, codeArea, meterArea, stepsArea, statusArea, knobLabelArea;
+  juce::Rectangle<int> topArea, styleArea, soundArea, performArea, scopeArea, graphArea, deskArea, tabArea, sourceArea, codeArea, meterArea, stepsArea, statusArea, knobLabelArea;
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DrisEditor)
 };

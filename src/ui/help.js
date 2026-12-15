@@ -24,10 +24,10 @@ export function welcome({ onPlay, onTour, onEnter }) {
 
 // ───────────── tour ─────────────
 const STEPS = [
-  ['.grp.view', '1 · TWO VIEWS', '<b>SIMPLE</b> = style, sound, four knobs, the patch and RENDER — everything you need to make a loop. <b>FULL</b> adds the four voices, sample tools and the code. Switch any time (key <kbd>V</kbd>).'],
+  ['.grp.view', '1 · TWO VIEWS', '<b>SIMPLE</b> = style, sound, four knobs, the patch and EXPORT LOOP — everything you need to make a loop. <b>FULL</b> adds the four voices, sample tools and the code. Switch any time (key <kbd>V</kbd>).'],
   ['#soundbar', '2 · PICK A STYLE', 'Each style has hand-made presets. <b>⚄ RANDOM</b> writes a brand-new piece in that style — press it (or the <kbd>R</kbd> key) until you hear something you love.'],
   ['.srcbar.main', '3 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, forest, waves…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
-  ['.macros', '4 · FOUR KNOBS + RENDER', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ RENDER LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for Sound Lab or any DAW.'],
+  ['.macros', '4 · FOUR KNOBS + EXPORT LOOP', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ EXPORT LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for Sound Lab or any DAW.'],
   ['.liverow', '5 · LIVE + TAPES', '<b>+ A … + D</b> save moments as scenes; click one and it takes over <b>on the next bar</b>. <b>BREAK</b> drops the drums for a pause, <b>CHAIN</b> walks through your scenes by itself. Every render and recording lands in <b>TAPES</b>: play it, save it, or <b>⟲ SOURCE</b> to recycle it into a new sound.'],
   ['.srcbar.tools', '6 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
   ['.pads', '7 · FOUR VOICES', 'HIT, SUB, BAND and GRAIN play the same sample four ways. Click a pad (or keys <kbd>1</kbd>–<kbd>4</kbd>) to hear it. <b>Drag any number up/down</b>, double-click to reset. <b>◀ REV</b> plays that voice backwards. Drag on the waveform to choose <i>where</i> a voice digs.'],
@@ -91,6 +91,10 @@ const RECIPES = [
   ['Play the snare backwards', `set('HIT.rev', 1)`],
   ['Slowly sweep a filter forever', `rule('nudge', { every: 1, target: 'FILT.cut', range: [400, 6000] })`],
   ['Rotate the grain pattern every 2 bars', `rule('shift', { every: 2, voice: 'GRAIN' })`],
+  ['Melt the melody into echoes over 4 bars', `mix('BAND', { echo: [0, 0.7] }, { over: 4 })`],
+  ['Drop the drums every 8th bar', `every(8, () => mix('HIT', { mute: true }))`],
+  ['Put the chords far away in a huge room', `mix('PAD', { level: -4, room: 0.6 }); mix('ROOM', { size: 6 })`],
+  ['A slow auto-pan on the grains', `mix('GRAIN', { pan: sine(4, -0.8, 0.8) })`],
 ];
 
 const GUIDE = `
@@ -146,6 +150,11 @@ Chords move smoothly by themselves (automatic voice-leading).</p>
 </table>
 <p><code>source('rain', 3)</code> swaps the whole sound (3 = which variation). Add tools: <code>source('rhodes', 2, ['vapor', 'rev'])</code>.
 Sounds: rain forest waves fan hum · chord rhodes choir glass · break glitch metal.</p></section>
+
+<section><h3>Mixing from the code</h3>
+<p><code>mix('BAND', { level: -6, pan: 0.3, room: 0.4, echo: 0.2 })</code> works the desk: level in dB (0 = as designed), pan −1…1, and how much goes to the <b>ROOM</b> reverb and the <b>ECHO</b>. <code>mute: true</code> · <code>solo: true</code>.</p>
+<p>Write a value as <code>[from, to]</code> and it glides: <code>mix('PAD', { level: [-30, 0] }, { over: 8 })</code> fades the chords in over 8 bars. The returns: <code>mix('ROOM', { size: 6 })</code> · <code>mix('ECHO', { fb: 0.6 })</code> · <code>mix('MASTER', { level: -3 })</code>.</p>
+<p>This is what makes the mix part of the piece: <code>every(8, () =&gt; mix('HIT', { mute: true }))</code> drops the drums on every 8th bar, by itself.</p></section>
 
 <section><h3>Making it move</h3>
 <p><code>every(4, () => …)</code> — do something only every 4th bar. <code>choose([a, b, c])</code> picks one at random each bar. <code>rand(0.2, 0.8)</code> a random number.</p>
@@ -226,11 +235,12 @@ export function explain(line) {
     if (m[1] === 'shift') return `${when}: rotate ${v ? v[1] : 'a voice'}'s pattern so it lands differently`;
     if (m[1] === 'rewire') return `${when}: move one cable in the patch`;
   }
+  if ((m = /^mix\(\s*['"](\w+)['"]/.exec(l))) return /\[[^\]]*,[^\]]*\]/.test(l) ? `the mixer: ${m[1]} glides to a new setting (over: how many bars)` : `the mixer: sets ${m[1]}'s level / pan / sends — the same controls as the MIXER`;
   if (/^rule\(/.test(l)) return 'a mutation rule — changes the piece over time while AUTO-MUTATE is on';
   if (/^(play|synth|tone|noise)\(/.test(l)) return 'a classic KIT sound from the original DrisLab, played where the cursor is (beat()/wait() move the cursor)';
   if (/^(beat|wait)\(/.test(l)) return 'moves the time cursor forward — the next play()/synth()/hit() happens later in the bar';
   if (/^(loop)\(/.test(l)) return 'repeats what is inside a number of times';
-  return 'JavaScript — anything goes, as long as it ends up calling seq(), chords(), set()…';
+  return 'JavaScript — anything goes, as long as it ends up calling seq(), chords(), mix(), set()…';
 }
 
 // ───────────── HELP card: workflows + entry points ─────────────
@@ -238,7 +248,7 @@ const FLOWS = [
   ['MAKE A LOOP FOR A TRACK', 'for Sound Lab, Ableton, any DAW', [
     'Pick a <b>STYLE</b>, then a preset or <b>⚄ RANDOM</b> until something grabs you.',
     'Shape it with the four knobs: <b>MOOD · DENSITY · SPACE · CHAOS</b>. Try other <b>SOURCE</b> sounds.',
-    'Choose a length (8 or 16 bars) and press <b>⤓ RENDER LOOP</b>. It records the next bars exactly, so the WAV loops without a click.',
+    'Choose a length (8 or 16 bars) and press <b>⤓ EXPORT LOOP</b>. It records the next bars exactly, so the WAV loops without a click.',
     'The loop appears in <b>TAPES</b>: ▶ listen, ⤓ save, then drop the WAV into Sound Lab (Break Core / arranger) or your DAW.']],
   ['PLAY IT LIVE', 'an endless set with pauses and moments', [
     'Find a sound you like and click <b>+ A</b> to save that moment as a scene. Change things (knobs, preset, source) and save <b>+ B</b>, <b>+ C</b>, <b>+ D</b>: e.g. intro, groove, peak, outro.',
