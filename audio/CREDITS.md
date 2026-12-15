@@ -1,0 +1,13 @@
+# radio-bank — the spoken lines behind RADIO, `radio()` and INTERCEPT
+
+22 short fictional radio lines, 8 kHz µ-law mono (`radio-bank.ulaw`; offsets, lengths
+and text in `radio-bank.json`). They were synthesized offline with the Piper TTS engine
+(https://github.com/rhasspy/piper). Rebuild with `native/scripts/radio-bank.md`.
+
+Voices used:
+- **LibriTTS "high" Piper voice**, speakers 400, 60, 20, 7, 12. Trained on LibriTTS
+  (Zen et al., 2019, http://www.openslr.org/60/), licensed **CC BY 4.0**.
+- **Kathleen** Piper voice (the numbers station), trained on
+  https://github.com/rhasspy/dataset-voice-kathleen, licensed **CC0**.
+
+The script (the words) is original to DRIS LAB.

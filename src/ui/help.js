@@ -95,6 +95,9 @@ const RECIPES = [
   ['Drop the drums every 8th bar', `every(8, () => mix('HIT', { mute: true }))`],
   ['Put the chords far away in a huge room', `mix('PAD', { level: -4, room: 0.6 }); mix('ROOM', { size: 6 })`],
   ['A slow auto-pan on the grains', `mix('GRAIN', { pan: sine(4, -0.8, 0.8) })`],
+  ['Intercepted radio: the next line every 2 bars', `every(2, () => radio())`],
+  ['A numbers station, quietly', `radio('numbers', { vol: 0.6 })`],
+  ['Radio lines without the radio (clean voice, lower)', `radio('tower', { clean: true, pitch: -3 })`],
 ];
 
 const GUIDE = `
@@ -155,6 +158,9 @@ Sounds: rain forest waves fan hum · chord rhodes choir glass · break glitch me
 <p><code>mix('BAND', { level: -6, pan: 0.3, room: 0.4, echo: 0.2 })</code> works the desk: level in dB (0 = as designed), pan −1…1, and how much goes to the <b>ROOM</b> reverb and the <b>ECHO</b>. <code>mute: true</code> · <code>solo: true</code>.</p>
 <p>Write a value as <code>[from, to]</code> and it glides: <code>mix('PAD', { level: [-30, 0] }, { over: 8 })</code> fades the chords in over 8 bars. The returns: <code>mix('ROOM', { size: 6 })</code> · <code>mix('ECHO', { fb: 0.6 })</code> · <code>mix('MASTER', { level: -3 })</code>.</p>
 <p>This is what makes the mix part of the piece: <code>every(8, () =&gt; mix('HIT', { mute: true }))</code> drops the drums on every 8th bar, by itself.</p></section>
+<section><h3>Radio voices</h3>
+<p><code>radio()</code> puts the next line of an intercepted conversation on air — squelch, static, a telephone-thin voice. It walks the conversation in order. <code>radio('numbers')</code> picks a scene: <b>nightjar</b> (lights over the water), <b>numbers</b> (a numbers station), <b>tower</b> (a pilot in trouble), <b>all</b> (the frequency closes). <code>radio(3)</code> is line 3 (0–21), <code>radio('random')</code> any line.</p>
+<p>Options: <code>{ vol: 0.7 }</code> · <code>{ pitch: -3 }</code> in semitones · <code>{ clean: true }</code> without the radio. The <b>RADIO</b> source has the same voices in it, so GRAIN and BAND chop the words. Your own words: <b>MIC IN</b> + <b>RADIO VOICE</b>, or <b>● TAKE</b>.</p></section>
 
 <section><h3>Making it move</h3>
 <p><code>every(4, () => …)</code> — do something only every 4th bar. <code>choose([a, b, c])</code> picks one at random each bar. <code>rand(0.2, 0.8)</code> a random number.</p>
@@ -235,12 +241,13 @@ export function explain(line) {
     if (m[1] === 'shift') return `${when}: rotate ${v ? v[1] : 'a voice'}'s pattern so it lands differently`;
     if (m[1] === 'rewire') return `${when}: move one cable in the patch`;
   }
+  if (/^radio\(/.test(l)) return 'radio: puts a spoken line on air — squelch, static, a voice through a radio band (radio() = the next line)';
   if ((m = /^mix\(\s*['"](\w+)['"]/.exec(l))) return /\[[^\]]*,[^\]]*\]/.test(l) ? `the mixer: ${m[1]} glides to a new setting (over: how many bars)` : `the mixer: sets ${m[1]}'s level / pan / sends — the same controls as the MIXER`;
   if (/^rule\(/.test(l)) return 'a mutation rule — changes the piece over time while AUTO-MUTATE is on';
   if (/^(play|synth|tone|noise)\(/.test(l)) return 'a classic KIT sound from the original DrisLab, played where the cursor is (beat()/wait() move the cursor)';
   if (/^(beat|wait)\(/.test(l)) return 'moves the time cursor forward — the next play()/synth()/hit() happens later in the bar';
   if (/^(loop)\(/.test(l)) return 'repeats what is inside a number of times';
-  return 'JavaScript — anything goes, as long as it ends up calling seq(), chords(), mix(), set()…';
+  return 'JavaScript — anything goes, as long as it ends up calling seq(), chords(), mix(), radio(), set()…';
 }
 
 // ───────────── HELP card: workflows + entry points ─────────────

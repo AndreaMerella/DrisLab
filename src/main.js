@@ -16,6 +16,7 @@ import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
 import { download, encodeWav } from './dsp.js';
+import { RadioVoice, loadRadioBank } from './radio.js';
 import { Mixer } from './mixer.js';
 import { createMidiMap } from './ui/midimap.js';
 import { showGetApp, setupInstall } from './ui/getapp.js';
@@ -29,6 +30,8 @@ const clock = new Clock(engine);
 const graph = new PatchGraph($('#graph'), params);
 const fx = createFX(engine, params);
 const kit = createKit(engine);
+const radio = new RadioVoice(engine);   // radio(): intercepted transmissions
+loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'radio' && inst.refreshRadio) inst.refreshRadio(); }).catch(() => {});
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
 const padOut = mixer.strip('PAD', pad.output, 0);
@@ -112,6 +115,7 @@ async function loadInstrument(id, { code } = {}) {
   // the program now targets this instrument: arm it for the next bar line
   S.pending = null; S.cycle = null;
   try { S.fn = compile(editor.value); S.fresh = true; } catch (e) { S.fn = null; log('✗ ' + e.message, 'err'); }
+  radio.cursors = {};   // a new program starts its conversation from the top
 }
 
 // ───────── code → cycles ─────────
@@ -177,11 +181,12 @@ function dispatch(ev, t, dur) {
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
   if (S.brk && BREAK_MUTE.test(tg)) return;
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
+  if (tg === 'RADIO') { try { const l = radio.trigger(t, ev.opts); if (l) engine.at(t, () => log('📻 ' + l.text)); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
   if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out
   if (inst.voices.includes(tg)) return inst.trigger(tg, t, opts);
-  warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT`);
+  warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT RADIO`);
 }
 
 clock.onStep = (step, time, dur) => {
@@ -217,6 +222,7 @@ const stepCells = Array.from({ length: 16 }, (_, i) => {
 });
 function startTransport() {
   engine.resume();
+  if (!clock.playing) radio.cursors = {};
   if (!S.fn && !S.pending) { try { S.fn = compile(editor.value); S.fresh = true; } catch (e) { log('✗ ' + e.message, 'err'); } }
   S.cycle = null;
   clock.start();
@@ -227,6 +233,7 @@ function stopTransport() {
   fx.STUT.gate(engine.now, 0);
   fx.CHOP.reset();
   pad.hush();
+  radio.stop();
 }
 $('#play').onclick = startTransport;
 $('#stop').onclick = stopTransport;

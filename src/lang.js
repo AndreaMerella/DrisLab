@@ -24,10 +24,12 @@
 //   A value written [from, to] glides across `over` bars (default 1):
 //     mix('BAND', { echo: [0, 0.7] }, { over: 4 })     // the melody slowly melts into echoes
 //     every(8, () => mix('HIT', { mute: true }))        // drums drop out every 8th bar
+// radio(line?, { vol, pitch, clean }) — a spoken line from an intercepted radio conversation:
+//     radio() next line · radio(3) line 3 · radio('numbers') a scene (nightjar numbers tower all)
 
 export const VERBS = [
   'seq', 'p', 'hit', 'chords', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
-  'noise', 'play', 'synth', 'tone',
+  'noise', 'play', 'synth', 'tone', 'radio',
   'bpm', 'tempo', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
 ];
@@ -133,6 +135,11 @@ export function runCycle(fn, env) {
       const o = typeof type === 'object' ? { ...type } : { type: type || 'pink' };
       Object.assign(o, opts || {});
       events.push({ pos: cur, target: 'KIT', opts: { kind: 'noise', ...o } });
+    },
+    // radio() next line · radio(3) a line · radio('numbers') a scene · radio(x, { vol, clean, pitch })
+    radio(line, opts = {}) {
+      if (line && typeof line === 'object') { opts = line; line = undefined; }
+      events.push({ pos: cur, target: 'RADIO', opts: { ...opts, line } });
     },
     play(name) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'drum', name } }); },
     synth(type, note, vel = 1) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'synth', type, note, vel } }); },

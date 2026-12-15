@@ -149,7 +149,7 @@ The master bus also helps: a −4.5 dB shelf above 8.5 kHz, a 16 kHz low-pass an
 | MUSIC | `chord` (minor-9 pad) · `rhodes` (electric piano) · `choir` (formant voices) · `glass` (music box) |
 | RHYTHM | `break` (swung breakbeat) · `glitch` · `metal` |
 | yours | **⇪ FILE** (or drop audio on the strip) · **● MIC** (records 4 s; the room becomes the instrument) |
-| radio | **RADIO**: intercepted transmissions — static, squelch, garbled formant voices, a drifting whistle, morse. Preset **INTERCEPT** (AMBIENT) |
+| radio | **RADIO**: intercepted transmissions — static, squelch and real spoken lines (a field unit and Control, a numbers station, a pilot and a tower), plus morse. Preset **INTERCEPT** (AMBIENT). In the code, `radio()` puts the next line on air: `radio('numbers')`, `radio(3)`, `radio('random')`, `{ vol, pitch, clean }`. The 22 lines were synthesized offline with Piper TTS (CC BY 4.0 / CC0 voices) — credits in [`audio/CREDITS.md`](audio/CREDITS.md) |
 
 All sources are generated offline from a seed: **↻ VARIATION** re-rolls it, and code uses `source('rain', 3)`.
 

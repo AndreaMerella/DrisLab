@@ -84,26 +84,26 @@ rule('nudge', { every: 4, target: 'FILT.cut', range: [900, 5000] })
       'FILT.cut': 420, 'CHOP.div': 2, 'CHOP.depth': 0.25, 'CHOP.drop': 0.15, 'CHOP.duty': 0.8,
       'GRAIN.size': 0.24, 'GRAIN.dens': 2, 'GRAIN.spray': 0.6, 'GRAIN.vol': 0.9, 'BAND.q': 30, 'BAND.len': 0.9, 'BAND.vol': 0.7, 'SUB.len': 1.6, 'SUB.vol': 0.6,
       'PAD.style': 4, 'PAD.cut': 1400, 'PAD.attack': 1.8, 'PAD.release': 3.5, 'PAD.vol': 0.45 },
-    code: `// INTERCEPT — voices caught on a scanner at night: squelch, static, morse
-// The source is RADIO: garbled transmissions in a 400 Hz–2.8 kHz band.
-// Turn on MIC IN and your own voice goes out on the same radio.
+    code: `// INTERCEPT — a scanner at night: two voices over the water, a numbers station, static
+// radio() puts the next line of the conversation on air. radio('numbers') switches
+// to the numbers station · radio(3) plays line 3 · radio('random') any line.
+// Turn on MIC IN and you go out on the same radio (RADIO VOICE).
 bpm(88)
 
 // a slow, low choir far behind the static, chopped like a fading signal
 chords('Dm9 Bbmaj7 Gm9 A7sus4', { style: 'choir', bars: 2, vel: 0.55 })
 
-// GRAIN = fragments of the voices, echoed and lost again
+// the SOURCE is RADIO too: GRAIN sprays fragments of words, echoed and lost again
 seq('GRAIN', 'x . . . | . . x?0.5 . | . x . . | . . . x?0.4', { bars: 2 })
-
-// HIT = the squelch clicks, crushed
-seq('HIT',   '. . . . | x . . . | . . . . | . . x?0.5 .')
-
-// BAND sings the carrier whistle; SUB is a distant engine
+seq('HIT',   '. . . . | x . . . | . . . . | . . x?0.5 .')   // the squelch clicks, crushed
 seq('BAND',  '. . . . | . . . . | 0 . . . | . . . .', { bars: 2 })
 seq('SUB',   'X . . . | . . . . | . . . . | . . . .', { bars: 2 })
 
-rule('dig',   { every: 2, voice: 'GRAIN' })                       // tune into another voice
+rule('dig',   { every: 2, voice: 'GRAIN' })                       // tune into another word
 rule('nudge', { every: 4, target: 'DLY.fb', range: [0.35, 0.65] })
+
+// on air: a line every 2 bars (beat(8) = 2 bars on); the numbers station takes the last slot
+loop(4, (i) => { radio(i === 3 ? 'numbers' : 'nightjar'); beat(8) })
 `,
   }),
   // ───────────── IDM ─────────────
