@@ -15,7 +15,7 @@ import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
-import { download } from './dsp.js';
+import { download, encodeWav } from './dsp.js';
 import { Mixer } from './mixer.js';
 import { createMidiMap } from './ui/midimap.js';
 import { showGetApp, setupInstall } from './ui/getapp.js';
@@ -283,19 +283,37 @@ bounceBtn.onclick = async () => {
     log(`▾ bounced ${secs}s → WAV`, 'ok');
   }
 };
-// ───────── MIC IN: your voice live over the music (BOUNCE records it) ─────────
-const micBtn = $('#mic');
+// ───────── MIC IN: your voice live over the music; the take lands in TAPES ─────────
+const micBtn = $('#mic'), micRadio = $('#mic-radio');
+const showRadio = () => { micRadio.hidden = !engine.micLive; micRadio.classList.toggle('on', engine.micRadio); };
+let micTick = null;
 micBtn.onclick = async () => {
   await engine.resume();
-  if (engine.micLive) { engine.micOff(); micBtn.classList.remove('on'); log('MIC IN off'); return; }
+  if (engine.micLive) {
+    clearInterval(micTick); micBtn.classList.remove('on'); micBtn.textContent = 'MIC IN';
+    const take = await engine.micOff(); showRadio();
+    if (!take) { log('MIC IN off'); return; }
+    try {
+      const dec = await engine.ctx.decodeAudioData(await take.blob.arrayBuffer());
+      const chs = [dec.getChannelData(0), dec.numberOfChannels > 1 ? dec.getChannelData(1) : dec.getChannelData(0)];
+      const name = `mic-${stamp().slice(8)}.wav`;
+      live.add(encodeWav(chs, dec.sampleRate), name, +take.secs.toFixed(1));
+      log(`MIC IN off — your ${take.secs.toFixed(1)} s take is in TAPES (play it, save it, or ⟲ make it the SOURCE)`, 'ok');
+    } catch (e) { log('MIC IN off (could not keep the take: ' + e.message + ')', 'warn'); }
+    return;
+  }
   try {
-    await engine.micOn(); micBtn.classList.add('on');
-    log('MIC IN on — you are in the mix (use headphones). BOUNCE WAV records you over the music.', 'ok');
+    const radio = inst && inst.source && inst.source.kind === 'radio';
+    await engine.micOn({ radio }); micBtn.classList.add('on'); showRadio();
+    const t0 = performance.now();
+    micTick = setInterval(() => (micBtn.textContent = `● MIC ${((performance.now() - t0) / 1000).toFixed(0)}s`), 500);
+    log(`MIC IN on — you're in the mix and being recorded${radio ? ' · RADIO VOICE' : ''}. Press again to stop: the take goes to TAPES.`, 'ok');
   } catch (e) {
     log('✗ MIC IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no microphone found' : e.message), 'err');
     micBtn.textContent = '✗ MIC BLOCKED'; setTimeout(() => (micBtn.textContent = 'MIC IN'), 2500);
   }
 };
+micRadio.onclick = () => { engine.setMicRadio(!engine.micRadio); showRadio(); log(engine.micRadio ? 'RADIO VOICE on — you are the intercepted transmission' : 'RADIO VOICE off — clean mic', 'ok'); };
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
 
 // ───────── .DRIS patches ─────────

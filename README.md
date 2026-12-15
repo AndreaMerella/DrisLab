@@ -49,6 +49,7 @@ How the knobs behave:
    - **BREAK** (key `B`) drops the drums for a pause and opens up the room; press again to bring them back.
    - **CHAIN 8 / 16** walks through the scenes by itself, sometimes with a break before a change, so the set keeps going.
    - **BOUNCE WAV** records the whole performance.
+   - **MIC IN** puts your voice live in the mix (echo cancellation on, so phone and laptop speakers don't feed back). Everything you send is recorded: press MIC IN again and the take lands in TAPES. **RADIO VOICE** (shown while the mic is on, and on by default with the RADIO source) makes you sound like an intercepted transmission.
 3. **Recycle.** Every render and bounce is kept in **TAPES** (the last 12, stored in IndexedDB). **⟲ SOURCE** loads a tape as the new source so the voices carve your own output again.
 4. **Visuals in VNGRD.** Load the bounced WAV in VNGRD VJ with **♪ MUSIC**. To play live, route the browser audio through a virtual cable (BlackHole / VB-Cable) into VJ's **SOUND IN**.
 
@@ -148,6 +149,7 @@ The master bus also helps: a −4.5 dB shelf above 8.5 kHz, a 16 kHz low-pass an
 | MUSIC | `chord` (minor-9 pad) · `rhodes` (electric piano) · `choir` (formant voices) · `glass` (music box) |
 | RHYTHM | `break` (swung breakbeat) · `glitch` · `metal` |
 | yours | **⇪ FILE** (or drop audio on the strip) · **● MIC** (records 4 s; the room becomes the instrument) |
+| radio | **RADIO**: intercepted transmissions — static, squelch, garbled formant voices, a drifting whistle, morse. Preset **INTERCEPT** (AMBIENT) |
 
 All sources are generated offline from a seed: **↻ VARIATION** re-rolls it, and code uses `source('rain', 3)`.
 

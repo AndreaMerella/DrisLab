@@ -228,9 +228,60 @@ void glass(Rng& r, Buf& d) {
   }
 }
 
+void radio(Rng& r, Buf& d) {  // intercepted radio: static, squelch, garbled voices, whistle, morse
+  const long N = long(d.size());
+  double hp = 0, lp1 = 0;
+  for (long i = 0; i < N; i++) {
+    const double t = i / SR, n = r.bi();
+    hp += 0.06 * (n - hp); lp1 += 0.35 * ((n - hp) - lp1);
+    d[i] = float(lp1 * 0.09 + std::sin(TAU * (900 + 600 * std::sin(TAU * 0.37 * t)) * t) * 0.018);
+  }
+  static const double VOW[6][2] = {{800, 1200}, {500, 1900}, {300, 2300}, {500, 900}, {350, 800}, {650, 1700}};
+  auto reso = [](double F, double BW, double& c1, double& c2) { const double rr = std::exp(-PI * BW / SR); c1 = 2 * rr * std::cos(TAU * F / SR); c2 = -rr * rr; };
+  const int tx = 2 + int(r() * 2);
+  long at = long(std::floor(r() * 0.25 * SR));
+  for (int k = 0; k < tx && at < N - SR * 0.5; k++) {
+    const long len = long(std::floor((0.7 + r() * 0.7) * SR)), end = std::min(N - 6000, at + len);
+    for (int j = 0; j < 600; j++) d[at + j] += float(r.bi() * 0.5 * (1 - j / 600.0));
+    const double f0 = 95 + r() * 90; long pos = at + 600;
+    double ph = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, h1 = 0, l1 = 0, l2 = 0;
+    while (pos < end) {
+      const long sl = long(std::floor((0.06 + r() * 0.13) * SR));
+      const double* v = VOW[int(r() * 6)]; const bool fric = r() < 0.35, gap = r() < 0.2;
+      double a1, a2, b1, b2; reso(v[0], 90, a1, a2); reso(v[1], 140, b1, b2);
+      for (long j = 0; j < sl && pos + j < end; j++) {
+        const double x = double(j) / sl; const long i = pos + j; const double t = double(i - at) / len;
+        const double pitch = f0 * (1.15 - 0.3 * t) * (1 + 0.04 * std::sin(TAU * 5 * j / SR));
+        ph += pitch / SR; double src = 0; if (ph >= 1) { ph -= 1; src = 1; }
+        src += r.bi() * 0.03;
+        const double ya = src + a1 * y1 + a2 * y2; y2 = y1; y1 = ya;
+        const double yb = src + b1 * z1 + b2 * z2; z2 = z1; z1 = yb;
+        double s = (ya * 0.06 + yb * 0.045) * std::pow(std::sin(PI * x), 0.6);
+        if (fric && x < 0.3) s += r.bi() * 0.25 * (1 - x / 0.3);
+        if (gap) s *= 0.08;
+        h1 += 0.055 * (s - h1); s -= h1;
+        l1 += 0.33 * (s - l1); l2 += 0.33 * (l1 - l2);
+        s = std::tanh(l2 * 5) * 0.55 * (0.78 + 0.22 * std::sin(TAU * 3.1 * (i / SR)));
+        d[i] = float(d[i] * 0.35 + s);
+      }
+      pos += sl;
+    }
+    for (int j = 0; j < 5000; j++) d[end + j] += float(r.bi() * 0.45 * std::exp(-j / 1600.0));
+    at = end + 5000 + long(std::floor((0.15 + r() * 0.35) * SR));
+  }
+  if (at < N - SR * 0.4) {
+    long p = at;
+    while (p < N - 9000) {
+      const long L = long(std::floor((r() < 0.5 ? 0.06 : 0.18) * SR));
+      for (long j = 0; j < L; j++) d[p + j] += float(std::sin(TAU * 620 * j / SR) * 0.22 * std::min({1.0, j / 80.0, (L - j) / 80.0}));
+      p += L + long(std::floor(0.06 * SR));
+    }
+  }
+}
+
 const std::map<std::string, SrcFn>& table() {
   static const std::map<std::string, SrcFn> t = {
-      {"rain", rain}, {"forest", forest}, {"waves", waves}, {"fan", fan}, {"hum", hum}, {"chord", chord},
+      {"rain", rain}, {"forest", forest}, {"waves", waves}, {"fan", fan}, {"hum", hum}, {"radio", radio}, {"chord", chord},
       {"rhodes", rhodes}, {"choir", choir}, {"glass", glass}, {"break", brk}, {"glitch", glitch}, {"metal", metal}};
   return t;
 }
@@ -362,7 +413,7 @@ std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
 }  // namespace
 
 const std::vector<std::string>& sourceKinds() {
-  static const std::vector<std::string> k = {"rain", "forest", "waves", "fan", "hum", "chord", "rhodes", "choir", "glass", "break", "glitch", "metal"};
+  static const std::vector<std::string> k = {"rain", "forest", "waves", "fan", "hum", "radio", "chord", "rhodes", "choir", "glass", "break", "glitch", "metal"};
   return k;
 }
 const std::vector<std::string>& toolNames() {
