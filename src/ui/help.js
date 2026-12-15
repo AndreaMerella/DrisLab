@@ -155,7 +155,7 @@ Chords move smoothly by themselves (automatic voice-leading).</p>
 <tr><td><code>VERB.mix</code> <code>DLY.fb</code></td><td>reverb amount · how long echoes repeat</td></tr>
 </table>
 <p><code>source('rain', 3)</code> swaps the whole sound (3 = which variation). Add tools: <code>source('rhodes', 2, ['vapor', 'rev'])</code>.
-Sounds: rain forest waves fan hum · chord rhodes choir glass · break glitch metal.</p></section>
+Sounds: rain forest waves fan hum radio · chord rhodes choir glass · break jungle glitch metal.</p></section>
 
 <section><h3>Mixing from the code</h3>
 <p><code>mix('BAND', { level: -6, pan: 0.3, room: 0.4, echo: 0.2 })</code> works the desk: level in dB (0 = as designed), pan −1…1, and how much goes to the <b>ROOM</b> reverb and the <b>ECHO</b>. <code>mute: true</code> · <code>solo: true</code>.</p>

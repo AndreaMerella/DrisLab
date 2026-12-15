@@ -265,7 +265,9 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   random.onClick = [this] { loadPatch(proc.engine.randomPatch(genre.toStdString())); };
   addAndMakeVisible(random);
   for (auto& g : proc.engine.genres()) {
-    auto* b = genreBtns.add(new juce::TextButton(g));
+    auto* b = genreBtns.add(new juce::TextButton(juce::String::fromUTF8(proc.engine.genreLabel(g).c_str())));
+    b->setComponentID(g);
+    b->setTooltip(juce::String::fromUTF8(proc.engine.genreTip(g).c_str()));
     b->onClick = [this, g] { showGenre(g); };
     addAndMakeVisible(b);
   }
@@ -396,7 +398,7 @@ DrisEditor::~DrisEditor() { doc.removeListener(this); setLookAndFeel(nullptr); }
 // ───────── actions ─────────
 void DrisEditor::showGenre(const juce::String& g) {
   genre = g;
-  for (auto* b : genreBtns) b->setToggleState(b->getButtonText() == g, juce::dontSendNotification);
+  for (auto* b : genreBtns) b->setToggleState(b->getComponentID() == g, juce::dontSendNotification);
   presetBtns.clear();
   const auto& ps = proc.engine.presets();
   for (size_t i = 0; i < ps.size(); i++) {
@@ -763,7 +765,8 @@ void DrisEditor::resized() {
   {
     auto s = styleArea.withTrimmedTop(24);
     auto row = s.removeFromTop(34);
-    for (auto* b : genreBtns) { b->setBounds(row.removeFromLeft(128)); row.removeFromLeft(6); }
+    const int n = juce::jmax(1, genreBtns.size()), gw = juce::jlimit(84, 128, (row.getWidth() - 138 - 6 * n) / n);
+    for (auto* b : genreBtns) { b->setBounds(row.removeFromLeft(gw)); row.removeFromLeft(6); }
     row.removeFromLeft(10);
     random.setBounds(row.removeFromLeft(128));
     s.removeFromTop(6);

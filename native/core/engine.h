@@ -68,6 +68,8 @@ class Engine {
   // presets/random are read on the calling (UI) thread
   const std::vector<Json>& presets();
   std::vector<std::string> genres();
+  std::string genreLabel(const std::string& id);
+  std::string genreTip(const std::string& id);  // e.g. DRILLNBASS -> DRILL'N'BASS
   Json randomPatch(const std::string& genre);
   void loadPatch(const Json& patch);  // queued; builds the source off the audio thread
 

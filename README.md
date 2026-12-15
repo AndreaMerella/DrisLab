@@ -22,7 +22,7 @@
 NOKT takes one sound (rain, surf, a forest, an electric piano, a choir, a breakbeat, a radio, your own
 file or your microphone) and carves it into four playable voices. Chords play on top, a patch of
 effects reshapes it while it plays, intercepted radio voices drift through, and a few lines of live
-code are the score. Styles: **ambient, IDM, breakcore, glitch, vaporwave**.
+code are the score. Styles: **ambient, IDM, jungle, drill'n'bass, breakcore, glitch, vaporwave**.
 
 **What makes it different**
 
@@ -34,7 +34,7 @@ code are the score. Styles: **ambient, IDM, breakcore, glitch, vaporwave**.
 
 ```
 ┌ TOP BAR ── PLAY/STOP · BPM · DRIFT · SPACE · AUTO-MUTATE · SYNC · MIC/MIDI · EXPORT/BOUNCE · SAVE/OPEN ┐
-├ STYLE ── AMBIENT · IDM · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM <style> · presets · NOW            ┤
+├ STYLE ── AMBIENT · IDM · JUNGLE · DRILL'N'BASS · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM · presets   ┤
 ├ INSTRUMENT ── SPECTRAL ARCHAEOLOGY · NOISE · BYTES                                                     ┤
 ├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● TAKE                                     ┤
 ├ EDIT SAMPLE ── REV · SLOW · VAPOR · WARM · SHUF · OCT · RESET                                          ┤
@@ -143,13 +143,17 @@ Install steps: [`native/INSTALL.txt`](native/INSTALL.txt).
 
 Pick a **STYLE**, then one of its presets or **⚄ RANDOM** (key `R`).
 
-| style | presets |
-|---|---|
-| AMBIENT | RAIN ON GLASS · TIDE CHOIR · DUST PLATE |
-| IDM | BIRD MACHINE · TRIPLET MACHINE · CLOCKWORK GARDEN |
-| BREAKCORE | LULLABY CORE · BREAK SURGERY · SUB PRESSURE |
-| GLITCH | GLITCH CHOIR · BROKEN TAPE · DATA RAIN · STATIC GARDEN |
-| VAPORWAVE | MALL AT 3AM · SUNSET.EXE · POOL LOBBY |
+| style | what it is | presets |
+|---|---|---|
+| AMBIENT | slow and wide: places, pads, long reverbs | RAIN ON GLASS · TIDE CHOIR · DUST PLATE · INTERCEPT |
+| IDM | cold metallic grids, euclidean rhythms that rotate and rewire (Autechre-leaning) | BIRD MACHINE · TRIPLET MACHINE · CLOCKWORK GARDEN · ROTOR |
+| JUNGLE | a syncopated break re-cut every bar, ghost snares, rolls, a walking sub (160–175) | NIGHT BUS 170 · DUB SIREN · SUB PRESSURE |
+| DRILL'N'BASS | hyper-edited breaks and machine-gun rolls under a sweet, naive melody (Aphex-style) | SUGAR DRILL · BEDROOM MACHINE |
+| BREAKCORE | louder and messier: shuffled, shredded breaks under sad, huge chords (175–200) | LULLABY CORE · BREAK SURGERY · HYMN SHREDDER |
+| GLITCH | clicks and cuts: microsound stutters and broken machines | GLITCH CHOIR · BROKEN TAPE · DATA RAIN · STATIC GARDEN |
+| VAPORWAVE | slowed, warm, wobbling electric piano | MALL AT 3AM · SUNSET.EXE · POOL LOBBY |
+
+The jungle styles use the `jungle` source: a two-bar break in the amen tradition (kick, tuned snare with ghost notes, rolls, ride), synthesised from scratch, so there is no sampled recording in it.
 
 RANDOM writes a new piece in the current style, as commented code you can keep editing. It chooses:
 
@@ -174,7 +178,7 @@ The master bus also helps: a −4.5 dB shelf above 8.5 kHz, a 16 kHz low-pass an
 |---|---|
 | PLACES | `rain` · `forest` (wind + birdsong) · `waves` · `fan` · `hum` |
 | MUSIC | `chord` (minor-9 pad) · `rhodes` (electric piano) · `choir` (formant voices) · `glass` (music box) |
-| RHYTHM | `break` (swung breakbeat) · `glitch` · `metal` |
+| RHYTHM | `break` (swung breakbeat) · `jungle` (syncopated jungle break, synthesised) · `glitch` · `metal` |
 | yours | **⇪ FILE** (or drop audio on the strip) · **● MIC** (records 4 s; the room becomes the instrument) |
 | radio | **RADIO**: intercepted transmissions — static, squelch and real spoken lines (a field unit and Control, a numbers station, a pilot and a tower), plus morse. Preset **INTERCEPT** (AMBIENT). In the code, `radio()` puts the next line on air: `radio('numbers')`, `radio(3)`, `radio('random')`, `{ vol, pitch, clean }`. The 22 lines were synthesized offline with Piper TTS (CC BY 4.0 / CC0 voices) — credits in [`audio/CREDITS.md`](audio/CREDITS.md) |
 | live voices | Any words, spoken: `radio('Bravo six, hold position.', { as: 'bravo' })` on the radio, `say('…')` clean. Piper TTS runs in a worker in the browser (onnxruntime-web + piper-phonemize from jsDelivr, the LibriTTS-R voice from Hugging Face `rhasspy/piper-voices`, CC BY 4.0, 904 speakers). About 105 MB once, then cached for offline use. Browser only for now |

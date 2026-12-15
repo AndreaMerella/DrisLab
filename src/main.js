@@ -392,7 +392,8 @@ function showGenre(g) {
   genre = g; localStorage.setItem('dris:genre', g);
   $$('#genres .btn').forEach((b) => b.classList.toggle('on', b.dataset.genre === g));
   presetBar.querySelectorAll('.btn').forEach((b) => b !== randomBtn && b.remove());
-  randomBtn.textContent = `⚄ RANDOM ${g}`; randomBtn.title = `write a brand-new ${g.toLowerCase()} piece (key R)`;
+  const label = GENRES.find((x) => x.id === g)?.label || g;
+  randomBtn.textContent = `⚄ RANDOM ${label}`; randomBtn.title = `write a brand-new ${label.toLowerCase()} piece (key R)`;
   presetBar.append(randomBtn);
   PRESETS.filter((p) => p.genre === g).forEach((p) => {
     const b = document.createElement('button');
@@ -403,7 +404,7 @@ function showGenre(g) {
 }
 GENRES.forEach((g) => {
   const b = document.createElement('button');
-  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.id; b.title = g.tip;
+  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.label || g.id; b.title = g.tip;
   b.onclick = () => showGenre(g.id);
   genreBar.append(b);
 });
