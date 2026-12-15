@@ -45,6 +45,7 @@ const warnOnce = (m) => { if (!S.warned.has(m)) { S.warned.add(m); log('! ' + m,
 
 const host = {
   engine, params, log,
+  addTape: (blob, name, secs) => live.add(blob, name, secs),
   flash: (voice, time) => engine.at(time, () => {
     graph.flashNode(voice);
     const pad = document.querySelector(`.pad[data-voice="${voice}"]`);
@@ -277,6 +278,19 @@ bounceBtn.onclick = async () => {
     download(blob, bname);
     live.add(blob, bname, +secs);
     log(`▾ bounced ${secs}s → WAV`, 'ok');
+  }
+};
+// ───────── MIC IN: your voice live over the music (BOUNCE records it) ─────────
+const micBtn = $('#mic');
+micBtn.onclick = async () => {
+  await engine.resume();
+  if (engine.micLive) { engine.micOff(); micBtn.classList.remove('on'); log('MIC IN off'); return; }
+  try {
+    await engine.micOn(); micBtn.classList.add('on');
+    log('MIC IN on — you are in the mix (use headphones). BOUNCE WAV records you over the music.', 'ok');
+  } catch (e) {
+    log('✗ MIC IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no microphone found' : e.message), 'err');
+    micBtn.textContent = '✗ MIC BLOCKED'; setTimeout(() => (micBtn.textContent = 'MIC IN'), 2500);
   }
 };
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);

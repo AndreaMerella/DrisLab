@@ -24,10 +24,12 @@ INSTALL — Windows
 THE APP (no DAW needed)
   · First launch shows a short welcome card; press ? any time to see it again.
   · AUDIO picks your speakers / interface / MIDI keyboard.
-  · STYLE → preset, or RANDOM. Turn MOOD · DENSITY · SPACE · CHAOS.
+  · STYLE → preset, or RANDOMIZE. Turn MOOD · DENSITY · SPACE · CHAOS.
   · Scenes A–D: click an empty one to save the moment, click it later to return on the next bar.
     Shift-click saves over it, right-click clears it. CHAIN 8 / 16 plays your scenes for you.
-  · REC records everything to Music/DRIS LAB. RENDER makes a perfect N-bar loop.
+  · REC records everything to Music/DRIS LAB. EXPORT LOOP makes a perfect N-bar loop.
+  · MIC IN puts your microphone / instrument live over the music (use headphones) — REC records both.
+    TAKE records the input (press again to stop) and turns it into the SOURCE. Pick the input in AUDIO.
   · SAVE / OPEN .dris files (scenes included). The app also reopens where you left off.
   · FULL shows the code. Keys: Space play · R random · B break · 1–4 scenes · V simple/full
     · Ctrl/Cmd+S save · Ctrl/Cmd+O open · Ctrl/Cmd+Enter run code.

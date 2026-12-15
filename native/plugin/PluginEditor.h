@@ -80,8 +80,8 @@ class DrisEditor : public juce::AudioProcessorEditor, private juce::Timer, priva
   DrisProcessor& proc;
   drisui::Look look;
   juce::TooltipWindow tips{this, 600};
-  juce::TextButton play{"PLAY"}, rec{"REC"}, tapBtn{"TAP"}, view{"FULL"}, open{"OPEN"}, save{"SAVE"}, audio{"AUDIO"}, help{"?"};
-  juce::TextButton random{"RANDOM"}, eval{"RUN CODE  Ctrl+Enter"}, render{"RENDER"}, brk{"BREAK"}, chain{"CHAIN OFF"}, variation{"VARIATION"}, loadFile{"OWN SOUND..."};
+  juce::TextButton play{"PLAY"}, rec{"REC"}, micIn{"MIC IN"}, take{"TAKE"}, tapBtn{"TAP"}, view{"FULL"}, open{"OPEN"}, save{"SAVE"}, audio{"AUDIO"}, help{"?"};
+  juce::TextButton random{"RANDOMIZE"}, eval{"RUN CODE  Ctrl+Enter"}, render{"EXPORT LOOP"}, brk{"BREAK"}, chain{"CHAIN OFF"}, variation{"VARIATION"}, loadFile{"OWN SOUND..."};
   juce::Slider bpm{juce::Slider::LinearBar, juce::Slider::TextBoxLeft};
   juce::OwnedArray<juce::TextButton> genreBtns, presetBtns, srcBtns;
   juce::OwnedArray<drisui::SceneButton> scenes;

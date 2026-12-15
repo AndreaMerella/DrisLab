@@ -154,7 +154,31 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   const bool standalone = proc.isStandalone();
 
   // top bar
-  for (auto* b : {&play, &rec, &tapBtn, &view, &open, &save, &audio, &help}) addAndMakeVisible(b);
+  for (auto* b : {&play, &rec, &micIn, &tapBtn, &view, &open, &save, &audio, &help}) addAndMakeVisible(b);
+  micIn.setVisible(proc.hasInput()); take.setVisible(proc.hasInput());
+#if JucePlugin_Build_Standalone
+  // our own MIC IN button decides when the input is heard, so JUCE's "input muted" bar isn't needed
+  if (auto* h = juce::StandalonePluginHolder::getInstance()) h->getMuteInputValue().setValue(false);
+#endif
+  micIn.setTooltip(U("MIC IN — your microphone or instrument plays live over the music, and ● REC records both. Use headphones (speakers + mic = feedback). Pick the input in AUDIO."));
+  micIn.setColour(juce::TextButton::buttonOnColourId, OK);
+  micIn.onClick = [this] {
+    const bool on = !proc.micLive.load();
+    proc.micLive = on;
+    addLog(on ? U("MIC IN on — you're in the mix (headphones!). REC records you over the music.") : U("MIC IN off"), on ? 1 : 3);
+  };
+  take.setTooltip(U("TAKE — record from the input (press again to stop, max 30 s). The take becomes the SOURCE: your voice gets carved into the four voices. A WAV copy lands in Music/DRIS LAB."));
+  take.setColour(juce::TextButton::buttonOnColourId, ACC);
+  take.onClick = [this] {
+    if (proc.isTaking()) {
+      juce::String err;
+      const auto f = proc.stopTake(err);
+      addLog(f == juce::File() ? U("✗ ") + err : U("● take saved as ") + f.getFileName() + U(" — it's now the SOURCE"), f == juce::File() ? 2 : 1);
+    } else if (proc.startTake()) {
+      addLog(U("● TAKE: recording the input — press TAKE again to stop"), 2);
+    }
+  };
+  addAndMakeVisible(take);
   play.setVisible(standalone); tapBtn.setVisible(standalone);
 #if JucePlugin_Build_Standalone
   audio.setVisible(standalone);
@@ -236,14 +260,14 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   renderBars.addItem("4 bars", 4); renderBars.addItem("8 bars", 8); renderBars.addItem("16 bars", 16); renderBars.addItem("32 bars", 32);
   renderBars.setSelectedId(8, juce::dontSendNotification);
   addAndMakeVisible(renderBars);
-  render.setTooltip(U("RENDER — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/DRIS LAB. Doesn't stop the music."));
+  render.setTooltip(U("EXPORT LOOP — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/DRIS LAB. Doesn't stop the music."));
   render.onClick = [this] {
     const int bars = renderBars.getSelectedId();
     juce::String name = juce::String::fromUTF8(proc.engine.presetName().c_str()).replaceCharacters(" ./#", "--_-") + "-" + juce::String(int(proc.engine.bpm.load())) + "bpm-" + juce::String(bars) + "bars";
     auto f = DrisProcessor::userFolder().getNonexistentChildFile(name, ".wav");
-    render.setEnabled(false); render.setButtonText(U("RENDERING…"));
+    render.setEnabled(false); render.setButtonText(U("EXPORTING…"));
     proc.renderToFile(bars, f, [this, f](bool ok, juce::String) {
-      render.setEnabled(true); render.setButtonText("RENDER");
+      render.setEnabled(true); render.setButtonText("EXPORT LOOP");
       addLog(ok ? "rendered " + f.getFileName() + U(" — click here to show it") : U("✗ could not write ") + f.getFullPathName(), ok ? 1 : 2);
     });
   };
@@ -418,13 +442,13 @@ void DrisEditor::showOverlay(bool welcome) {
   overlay->lines = {
       "DRIS LAB turns one sound (rain, birds, surf, a piano, your own recording) into a whole piece of music that keeps moving.",
       "#1  CHOOSE",
-      "Pick a STYLE, then a preset. Or press RANDOM for something nobody has heard before.",
+      "Pick a STYLE, then a preset. Or press RANDOMIZE for something nobody has heard before.",
       "#2  SHAPE",
       U("Turn MOOD · DENSITY · SPACE · CHAOS. The middle is the sound as designed; double-click a knob to go back."),
       "#3  PERFORM",
       U("Click an empty scene (A–D) to save the moment, click it again later to return on the next bar. CHAIN plays your scenes for you. BREAK drops the drums."),
       "#4  KEEP IT",
-      U("● REC records everything you hear. RENDER makes a perfect loop of 4–32 bars. Both land in Music/DRIS LAB. SAVE keeps the whole thing as a .dris file."),
+      U("● REC records everything you hear (with MIC IN: your voice too). EXPORT LOOP makes a perfect loop of 4–32 bars. TAKE turns your voice into the sound. All land in Music/DRIS LAB. SAVE keeps the whole thing as a .dris file."),
       "#5  GO DEEPER",
       "FULL shows the code: the score of the piece, in plain lines like seq('HIT', 'x . x .'). Change a line and press Ctrl/Cmd+Enter.",
       U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · Ctrl+S save · Ctrl+O open · ? this card"),
@@ -479,6 +503,17 @@ void DrisEditor::timerCallback() {
   rec.setToggleState(r, juce::dontSendNotification);
   if (r) { const int s = int(proc.recordedSeconds()); rec.setButtonText("REC " + juce::String(s / 60) + ":" + juce::String(s % 60).paddedLeft('0', 2)); }
   else rec.setButtonText("REC");
+  micIn.setToggleState(proc.micLive.load(), juce::dontSendNotification);
+  {
+    const float lv = proc.micLevel.load();
+    micIn.setButtonText(proc.micLive.load() ? (lv > 0.9f ? "MIC IN !" : "MIC IN") : "MIC IN");
+  }
+  if (proc.isTaking()) {
+    const double s = proc.takeSeconds();
+    take.setToggleState(true, juce::dontSendNotification);
+    take.setButtonText("TAKE " + juce::String(s, 1) + "s");
+    if (s >= 29.9) take.triggerClick();
+  } else { take.setToggleState(false, juce::dontSendNotification); take.setButtonText("TAKE"); }
   if (!bpm.isMouseButtonDown()) bpm.setValue(e.bpm.load(), juce::dontSendNotification);
   const int ch = e.chainBars.load();
   chain.setButtonText(ch ? "CHAIN " + juce::String(ch) : "CHAIN OFF");
@@ -590,7 +625,7 @@ void DrisEditor::paint(juce::Graphics& g) {
     g.drawText(st, stepsArea.getRight() + 10, stepsArea.getY(), 220, stepsArea.getHeight(), juce::Justification::centredLeft);
   }
   // sections
-  section(g, styleArea, "STYLE", "pick a style, then a preset — or RANDOM");
+  section(g, styleArea, "STYLE", "pick a style, then a preset — or RANDOMIZE");
   section(g, soundArea, "SOUND", "the middle is the sound as designed · double-click to reset");
   section(g, performArea, "PERFORM", "scenes switch on the next bar · right-click clears");
   section(g, sourceArea, "SOURCE", "the one sound every voice is carved from");
@@ -607,12 +642,12 @@ void DrisEditor::paint(juce::Graphics& g) {
     g.setColour(DIM); g.setFont(look.mono(11.f));
     g.drawText(U(kRanges[m]), kb.getX(), kb.getBottom() + 13, kb.getWidth(), 14, juce::Justification::centred);
   }
-  {  // a short how-to in the free space under RENDER
+  {  // a short how-to in the free space under EXPORT LOOP
     auto h = performArea.withTrimmedTop(26 + 50 + 10 + 34 + 18);
     if (h.getHeight() > 60) {
       g.setFont(look.mono(12.f));
       const char* hints[] = {"click an empty scene to save the moment", "click a saved one: it comes back on the next bar",
-                            "CHAIN plays your scenes for you, with breaths", "RENDER: a perfect loop  ·  REC: everything you play"};
+                            "CHAIN plays your scenes for you, with breaths", "EXPORT LOOP: a perfect loop  ·  REC: everything you play"};
       for (auto* t : hints) {
         if (h.getHeight() < 18) break;
         g.setColour(DIM); g.drawText(U(t), h.removeFromTop(20), juce::Justification::centredLeft);
@@ -638,7 +673,8 @@ void DrisEditor::resized() {
     auto t = topArea.reduced(14, 10);
     t.removeFromLeft(150);
     play.setBounds(t.removeFromLeft(play.isVisible() ? 96 : 0)); if (play.isVisible()) t.removeFromLeft(6);
-    rec.setBounds(t.removeFromLeft(104)); t.removeFromLeft(14);
+    rec.setBounds(t.removeFromLeft(104)); t.removeFromLeft(6);
+    if (micIn.isVisible()) { micIn.setBounds(t.removeFromLeft(86)); } t.removeFromLeft(14);
     bpm.setBounds(t.removeFromLeft(120)); t.removeFromLeft(4);
     tapBtn.setBounds(t.removeFromLeft(tapBtn.isVisible() ? 54 : 0)); t.removeFromLeft(18);
     help.setBounds(t.removeFromRight(34)); t.removeFromRight(6);
@@ -696,8 +732,9 @@ void DrisEditor::resized() {
   sourceArea = r.removeFromTop(64);
   {
     auto s = sourceArea.withTrimmedTop(24).removeFromTop(32);
-    auto tail = s.removeFromRight(276);
+    auto tail = s.removeFromRight(take.isVisible() ? 362 : 276);
     variation.setBounds(tail.removeFromLeft(120)); tail.removeFromLeft(6);
+    if (take.isVisible()) { take.setBounds(tail.removeFromLeft(80)); tail.removeFromLeft(6); }
     loadFile.setBounds(tail);
     s.removeFromRight(10);
     const float w = s.getWidth() / float(juce::jmax(1, srcBtns.size()));

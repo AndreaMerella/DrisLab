@@ -5,6 +5,13 @@
 
 using namespace dris;
 
+// the app gets an audio input (MIC IN / TAKE); the plugin stays a plain instrument so every DAW treats it as one
+juce::AudioProcessor::BusesProperties DrisProcessor::busLayout() {
+  auto b = BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true);
+  if (juce::PluginHostType::getPluginLoadedAs() == wrapperType_Standalone) b = b.withInput("Input", juce::AudioChannelSet::stereo(), true);
+  return b;
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout DrisProcessor::layout() {
   std::vector<std::unique_ptr<juce::RangedAudioParameter>> ps;
   const char* tips[M_COUNT] = {"dark - bright", "sparse - busy", "dry - huge", "calm - broken"};
@@ -16,7 +23,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout DrisProcessor::layout() {
 }
 
 DrisProcessor::DrisProcessor()
-    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor(busLayout()),
       engine(true),
       apvts(*this, nullptr, "DRIS", layout()) {
   for (int m = 0; m < M_COUNT; m++) apvts.addParameterListener(kMacroNames[m], this);
@@ -41,14 +48,66 @@ void DrisProcessor::parameterChanged(const juce::String& id, float v) {
 }
 
 bool DrisProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
-  return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+  const auto in = l.getMainInputChannelSet();
+  return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo() &&
+         (in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo());
 }
 
-void DrisProcessor::prepareToPlay(double sr, int block) { engine.prepare(sr, std::max(32, std::min(block, 1024))); }
+void DrisProcessor::prepareToPlay(double sr, int block) {
+  engine.prepare(sr, std::max(32, std::min(block, 1024)));
+  if (!taking_) take_.assign(size_t(sr * 30.0), 0.f);
+}
+
+bool DrisProcessor::startTake() {
+  if (!hasInput() || taking_) return false;
+  if (take_.size() < size_t(getSampleRate() * 30.0)) take_.assign(size_t(std::max(44100.0, getSampleRate()) * 30.0), 0.f);
+  takeW_ = 0;
+  taking_ = true;
+  return true;
+}
+
+juce::File DrisProcessor::stopTake(juce::String& err) {
+  taking_ = false;
+  const size_t n = takeW_.load();
+  const double sr = getSampleRate() > 0 ? getSampleRate() : 48000.0;
+  if (n < size_t(sr * 0.3)) { err = "the take is too short (or no input) — check AUDIO settings"; return {}; }
+  std::vector<float> mono(take_.begin(), take_.begin() + long(n));
+  float pk = 0; for (float v : mono) pk = std::max(pk, std::abs(v));
+  if (pk < 1e-4f) { err = "the take is silent — pick your microphone in AUDIO"; return {}; }
+  // keep a copy as a WAV, then carve it
+  auto f = userFolder().getNonexistentChildFile("TAKE-" + juce::Time::getCurrentTime().formatted("%Y-%m-%d-%H%M%S"), ".wav");
+  if (auto os = std::unique_ptr<juce::OutputStream>(f.createOutputStream())) {
+    juce::WavAudioFormat wav;
+    if (auto w = std::unique_ptr<juce::AudioFormatWriter>(wav.createWriterFor(os.get(), sr, 1, 24, {}, 0))) {
+      os.release();
+      const float* ch[1] = {mono.data()};
+      w->writeFromFloatArrays(ch, 1, int(n));
+    }
+  }
+  auto smp = dris::makeFromAudio(mono, sr, f.getFileNameWithoutExtension().toStdString());
+  engine.post([smp](dris::Engine& e) { e.setSample(smp); });
+  return f;
+}
 
 void DrisProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi) {
   juce::ScopedNoDenormals noDenormals;
   const int n = buf.getNumSamples();
+  // the input (standalone only): sum to mono for TAKE, keep it for MIC IN — it lives in the same buffer the engine writes
+  const int nin = getTotalNumInputChannels();
+  float inPk = 0.f;
+  const bool live = micLive.load() && nin > 0, tk = taking_.load() && nin > 0;
+  if (nin > 0) {
+    const float k = 1.f / float(nin);
+    for (int i = 0; i < n; i++) {
+      float m = 0.f;
+      for (int c = 0; c < nin; c++) m += buf.getSample(c, i);
+      m *= k;
+      inPk = std::max(inPk, std::abs(m));
+      if (tk) { const size_t w = takeW_.load(std::memory_order_relaxed); if (w < take_.size()) { take_[w] = m; takeW_.store(w + 1, std::memory_order_relaxed); } }
+      monoIn_[size_t(std::min(i, int(monoIn_.size()) - 1))] = m;
+    }
+    micLevel = std::max(inPk, micLevel.load() * 0.9f);
+  }
   buf.clear();
   HostTime ht; bool haveHost = false;
   if (!isStandalone())
@@ -71,6 +130,15 @@ void DrisProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
   float* L = buf.getWritePointer(0);
   float* R = buf.getNumChannels() > 1 ? buf.getWritePointer(1) : L;
   engine.process(L, R, n, haveHost ? &ht : nullptr);
+  if (live) {
+    const float g = micGain.load();
+    auto soft = [](float x) { const float a = std::abs(x); return a <= 0.95f ? x : std::copysign(0.95f + 0.05f * std::tanh((a - 0.95f) / 0.05f), x); };
+    for (int i = 0; i < n && i < int(monoIn_.size()); i++) {
+      const float v = monoIn_[size_t(i)] * g;
+      L[i] = soft(L[i] + v);
+      if (R != L) R[i] = soft(R[i] + v);
+    }
+  }
   if (recording_) {
     const juce::ScopedTryLock sl(recLock_);
     if (sl.isLocked() && recWriter_) { const float* ch[2] = {L, R}; recWriter_->write(ch, n); recSamples_ += n; }

@@ -42,6 +42,8 @@ kbd { font: inherit; color: var(--dim); border: 1px solid var(--line-2); padding
 .btn.mini { padding: 0 6px; font-size: 9px; margin-left: 8px; }
 .btn.big { padding: 4px 10px; font-weight: 700; }
 #play.on { background: var(--sig); border-color: var(--sig); color: #000; }
+#mic.on { background: var(--fg); border-color: var(--fg); color: #000; }
+.srcbar .btn.rec { border-color: var(--mut); color: var(--mut); animation: blink 1s steps(2) infinite; }
 #bounce.rec { border-color: var(--mut); color: var(--mut); animation: blink 1s steps(2) infinite; }
 #auto.on { background: transparent; color: var(--mut); border-color: var(--mut); }
 @keyframes blink { 50% { opacity: 0.45; } }

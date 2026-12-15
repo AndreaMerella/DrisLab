@@ -42,6 +42,15 @@ class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorV
   bool startRecording(const juce::File& f);
   juce::File stopRecording();
   bool isRecording() const { return recording_.load(); }
+  // MIC IN (standalone): the audio input goes straight into the mix, so REC captures your voice over the music
+  bool hasInput() const { return getTotalNumInputChannels() > 0; }
+  std::atomic<bool> micLive{false};
+  std::atomic<float> micGain{0.9f}, micLevel{0.f};
+  // ● TAKE: record the input (up to 30 s); stopTake() turns it into the SOURCE and saves a WAV
+  bool startTake();
+  bool isTaking() const { return taking_.load(); }
+  double takeSeconds() const { return takeW_.load() / std::max(1.0, getSampleRate()); }
+  juce::File stopTake(juce::String& err);
   double recordedSeconds() const { return recSamples_.load() / std::max(1.0, getSampleRate()); }
   // .dris files (same format as the web app)
   bool openPatchFile(const juce::File& f, juce::String& err);
@@ -63,7 +72,12 @@ class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorV
   std::atomic<bool> recording_{false};
   std::atomic<juce::int64> recSamples_{0};
   juce::File recFile_;
+  std::vector<float> take_;                 // preallocated: 30 s at the current rate
+  std::atomic<size_t> takeW_{0};
+  std::atomic<bool> taking_{false};
   static juce::AudioProcessorValueTreeState::ParameterLayout layout();
+  static BusesProperties busLayout();
+  std::vector<float> monoIn_ = std::vector<float>(16384, 0.f);
   int program_ = 0;
   juce::ThreadPool renderPool_{1};
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DrisProcessor)
