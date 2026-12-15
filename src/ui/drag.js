@@ -2,6 +2,7 @@
 // Drag vertically (shift = fine), wheel to nudge, double-click to reset.
 export function dragValue(node, params, key, fmt = (v) => v.toFixed(2)) {
   node.classList.add('dv');
+  node.dataset.param = key;   // MIDI learn finds it by this
   node.tabIndex = 0;
   if (!node.title) node.title = `${key} — drag up/down (shift = fine) · double-click resets · in code: set('${key}', …)`;
   const draw = () => { const v = params.get(key); node.textContent = v == null ? '—' : fmt(v); };

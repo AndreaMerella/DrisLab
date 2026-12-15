@@ -17,6 +17,8 @@ import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
 import { download } from './dsp.js';
 import { Mixer } from './mixer.js';
+import { createMidiMap } from './ui/midimap.js';
+import { showGetApp, setupInstall } from './ui/getapp.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -411,6 +413,13 @@ const simple = createSimple({
   onRender: (bars) => render(bars),
 });
 $('#inst-body').after(simple.el);
+
+// ───────── MIDI learn · GET THE APP · INSTALL ─────────
+const midimap = createMidiMap({ clock, params, setMacro: (n, v) => simple.setMacro(n, v), log, button: $('#midi') });
+let markRaf = 0;  // controls come and go (presets, instruments): re-mark the mapped ones
+new MutationObserver(() => { cancelAnimationFrame(markRaf); markRaf = requestAnimationFrame(midimap.mark); }).observe(document.body, { childList: true, subtree: true });
+$('#getapp').onclick = showGetApp;
+setupInstall($('#install'), log);
 
 let rendering = null;
 async function render(bars) {
