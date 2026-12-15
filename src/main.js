@@ -17,6 +17,7 @@ import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
 import { download, encodeWav } from './dsp.js';
 import { RadioVoice, loadRadioBank } from './radio.js';
+import { LiveVoices } from './tts.js';
 import { Mixer } from './mixer.js';
 import { createMidiMap } from './ui/midimap.js';
 import { showGetApp, setupInstall } from './ui/getapp.js';
@@ -30,7 +31,9 @@ const clock = new Clock(engine);
 const graph = new PatchGraph($('#graph'), params);
 const fx = createFX(engine, params);
 const kit = createKit(engine);
-const radio = new RadioVoice(engine);   // radio(): intercepted transmissions
+const voices = new LiveVoices((m, k) => log(m, k));   // say('…') / radio('…'): any line, spoken (Piper, in a worker)
+const radio = new RadioVoice(engine, voices);   // radio(): intercepted transmissions
+const prepVoices = (evs) => { for (const e of evs) if (e.target === 'RADIO' && radio.isText(e.opts)) voices.prepare(radio.textOf(e.opts), radio.whoOf(e.opts)); };
 loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'radio' && inst.refreshRadio) inst.refreshRadio(); }).catch(() => {});
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
@@ -136,7 +139,8 @@ function evaluate(code) {
   let fn;
   try {
     fn = compile(code);
-    runCycle(fn, env(Math.floor(clock.step / 16) + 1, true)); // dry run: catch runtime + pattern errors now
+    const dry = runCycle(fn, env(Math.floor(clock.step / 16) + 1, true)); // dry run: catch runtime + pattern errors now
+    prepVoices(dry.events);  // live voices start speaking their lines now, before the bar comes
   } catch (e) {
     log('✗ ' + e.message, 'err'); editor.flash('err'); return;
   }
@@ -163,6 +167,7 @@ function newCycle(bar, step) {
     }
     if (swapping && res && S.pending) { S.fn = S.pending; S.pending = null; editor.flash('ok'); log(`▸ swapped @ bar ${bar}`, 'ok'); }
   }
+  if (res) prepVoices(res.events);
   S.cycle = { events: res ? res.events : [], steps: res ? res.steps : 16, start: step, i: 0 };
   S.rules = res ? res.rules : S.rules;
 }
@@ -181,7 +186,7 @@ function dispatch(ev, t, dur) {
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
   if (S.brk && BREAK_MUTE.test(tg)) return;
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
-  if (tg === 'RADIO') { try { const l = radio.trigger(t, ev.opts); if (l) engine.at(t, () => log('📻 ' + l.text)); } catch (e) { warnOnce(e.message); } return; }
+  if (tg === 'RADIO') { try { const l = radio.trigger(t, ev.opts); if (l) engine.at(t, () => log((l.pending ? '📻 tuning in… ' : '📻 ') + l.text, l.pending ? '' : undefined)); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
   if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out

@@ -33,6 +33,8 @@ const char* radioTag(int i) { return radiobank::kLines[i].tag; }
 
 int RadioVoice::pick(const Json& o, std::string& err) {
   const int N = radioCount();
+  static const char* kLive = "live voices — say('…') and radio('your own words') — run in the browser version for now; the app plays the 22 built-in radio lines";
+  if (o.has("text")) { err = kLive; return -1; }
   const Json* a = o.get("line");
   if (a && a->type == Json::NUM) { const int k = int(std::lround(a->n)); return ((k % N) + N) % N; }
   std::string tag = a && a->type == Json::STR ? a->s : "";
@@ -40,7 +42,7 @@ int RadioVoice::pick(const Json& o, std::string& err) {
   if (tag == "random") return int(rng_() * N) % N;
   std::vector<int> pool;
   for (int i = 0; i < N; i++) if (tag.empty() || tag == radioTag(i)) pool.push_back(i);
-  if (pool.empty()) { err = "radio: no scene \"" + tag + "\" — try nightjar numbers tower all, a line number 0–" + std::to_string(N - 1) + ", or 'random'"; return -1; }
+  if (pool.empty()) { err = kLive; return -1; }
   const int k = cursors_[tag]++;
   return pool[size_t(k) % pool.size()];
 }

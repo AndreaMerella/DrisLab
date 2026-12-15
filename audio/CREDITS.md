@@ -11,3 +11,11 @@ Voices used:
   https://github.com/rhasspy/dataset-voice-kathleen, licensed **CC0**.
 
 The script (the words) is original to DRIS LAB.
+
+## Live voices (`say()`, `radio('your words')`, browser)
+
+Downloaded on first use, not stored in this repository:
+- Voice: **LibriTTS-R medium** from https://huggingface.co/rhasspy/piper-voices — trained on
+  LibriTTS-R (Koizumi et al., 2023), **CC BY 4.0**.
+- Engine: Piper (https://github.com/rhasspy/piper) via onnxruntime-web (MIT) and
+  @diffusionstudio/piper-wasm (piper-phonemize + espeak-ng data) from jsDelivr.

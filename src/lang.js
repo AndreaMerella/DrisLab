@@ -26,10 +26,12 @@
 //     every(8, () => mix('HIT', { mute: true }))        // drums drop out every 8th bar
 // radio(line?, { vol, pitch, clean }) — a spoken line from an intercepted radio conversation:
 //     radio() next line · radio(3) line 3 · radio('numbers') a scene (nightjar numbers tower all)
+//     radio('Bravo six, hold position', { as: 'bravo' }) — any words, spoken live (browser)
+// say('any words', { as: 'name', vol, pitch, radio: false }) — a live voice, clean by default
 
 export const VERBS = [
   'seq', 'p', 'hit', 'chords', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
-  'noise', 'play', 'synth', 'tone', 'radio',
+  'noise', 'play', 'synth', 'tone', 'radio', 'say',
   'bpm', 'tempo', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
 ];
@@ -141,6 +143,11 @@ export function runCycle(fn, env) {
       if (line && typeof line === 'object') { opts = line; line = undefined; }
       events.push({ pos: cur, target: 'RADIO', opts: { ...opts, line } });
     },
+    // say('any words', { as: 'nightjar', vol, pitch, radio: true }) — a live voice (browser)
+    say(text, opts = {}) {
+      const { radio: onAir = false, ...rest } = opts;
+      events.push({ pos: cur, target: 'RADIO', opts: { clean: !onAir, ...rest, text: String(text) } });
+    },
     play(name) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'drum', name } }); },
     synth(type, note, vel = 1) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'synth', type, note, vel } }); },
     tone(freq, dur = 0.3) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'tone', freq, dur } }); },
@@ -161,6 +168,7 @@ export function runCycle(fn, env) {
   // cycle length: whole bars covering the cursor and the longest seq
   let bars = Math.max(1, Math.ceil(Math.max(cur, chordEnd, rampEnd - 1e-6) / 16 - 1e-9));
   for (const s of seqs) bars = Math.max(bars, s.opts.bars || 1);
+  for (const e of events) if (e.kind !== 'set') bars = Math.max(bars, Math.floor(e.pos / 16 + 1e-9) + 1); // a line placed right at the end still sounds
   for (const s of seqs) {
     const n = s.steps.length; if (!n) continue;
     const span = (s.opts.bars || 1) * 16, len = span / n;

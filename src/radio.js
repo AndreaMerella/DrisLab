@@ -48,8 +48,11 @@ export function pickLine(arg, cursors) {
   return pool[k % pool.length];
 }
 
+const SCENES = new Set(['nightjar', 'numbers', 'tower', 'all', 'random']);
+
 export class RadioVoice {
-  constructor(engine) {
+  constructor(engine, voices = null) {
+    this.voices = voices;
     this.e = engine; const c = (this.c = engine.ctx);
     this.out = c.createGain(); this.out.gain.value = 0.9;
     this.out.connect(engine.bus);
@@ -63,12 +66,27 @@ export class RadioVoice {
     if (!this.bufs.has(i)) { const d = bank.lines[i].data, b = this.c.createBuffer(1, d.length, RADIO_SR); b.copyToChannel(d, 0); this.bufs.set(i, b); }
     return this.bufs.get(i);
   }
-  // play line `which` at audio time t; returns the line (for the log) or null
+  // live text: say('…') or radio('words that are not a scene name')
+  isText(o = {}) { return o.text != null || (typeof o.line === 'string' && !SCENES.has(o.line.toLowerCase().trim())); }
+  textOf(o = {}) { return String(o.text ?? o.line).trim(); }
+  whoOf(o = {}) { return o.as ?? o.who ?? o.voice ?? 'control'; }
+  // play a line at audio time t; returns { text } for the log, { text, pending } while a live voice is made, or null
   trigger(t, opts = {}) {
-    if (!bank.lines.length) { loadRadioBank(); return null; }
-    const i = pickLine(opts.line, this.cursors); if (i < 0) return null;
     const c = this.c, vol = opts.vol ?? opts.vel ?? 0.9, clean = !!opts.clean;
-    const src = c.createBufferSource(); src.buffer = this.buf(i);
+    const src = c.createBufferSource();
+    let line;
+    if (this.isText(opts)) {
+      const text = this.textOf(opts); if (!text) return null;
+      if (!this.voices) throw new Error('live voices are not available here');
+      const v = this.voices.get(text, this.whoOf(opts));
+      if (!v) return this.voices.state === 'failed' ? null : { text, pending: true };
+      const b = c.createBuffer(1, v.audio.length, v.sr); b.copyToChannel(v.audio, 0);
+      src.buffer = b; line = { text };
+    } else {
+      if (!bank.lines.length) { loadRadioBank(); return null; }
+      const i = pickLine(opts.line, this.cursors); if (i < 0) return null;
+      src.buffer = this.buf(i); line = bank.lines[i];
+    }
     if (opts.pitch) src.playbackRate.value = Math.pow(2, opts.pitch / 12);
     const len = src.buffer.duration / src.playbackRate.value;
     const g = c.createGain(); g.gain.value = vol;
@@ -92,7 +110,7 @@ export class RadioVoice {
     g.connect(this.out);
     const v = { g, src }; this.live.add(v); src.onended = () => { this.live.delete(v); setTimeout(() => g.disconnect(), 700); };
     src.start(t + (clean ? 0 : 0.07));
-    return bank.lines[i];
+    return line;
   }
   // STOP: cut what's on air and start the conversation from the top next time
   stop() {
