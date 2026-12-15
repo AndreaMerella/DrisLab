@@ -23,6 +23,7 @@
 
 #include "fx.h"
 #include "json.h"
+#include "mixer.h"
 #include "params.h"
 #include "script.h"
 #include "sources.h"
@@ -121,6 +122,7 @@ class Engine {
   bool hostSync = false;            // a host drives the tempo (bpm() in code is ignored)
   bool autoMutate = true;
   Params& params() { return params_; }
+  Mixer& mixer() { return mix_; }   // meters only from other threads; set its params through post()/setParam
   double sampleRate() const { return sr_; }
 
  private:
@@ -168,6 +170,7 @@ class Engine {
   Chop chop_; Filt filt_; Dly dly_; Verb verb_;
   Fx* fx_[FX_COUNT] = {};
   Master master_;
+  Mixer mix_;
   Drift drift_;
   bool edge_[N_COUNT][N_COUNT] = {};
   std::vector<int> order_;

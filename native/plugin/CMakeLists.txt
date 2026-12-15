@@ -22,7 +22,7 @@ juce_add_plugin(DrisLab
 
 juce_add_binary_data(DrisAssets SOURCES assets/JetBrainsMono-Regular.ttf assets/JetBrainsMono-Bold.ttf assets/icon.png)
 
-target_sources(DrisLab PRIVATE PluginProcessor.cpp PluginEditor.cpp)
+target_sources(DrisLab PRIVATE PluginProcessor.cpp PluginEditor.cpp MixerPanel.cpp)
 target_compile_definitions(DrisLab PUBLIC
   JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
   JUCE_DISPLAY_SPLASH_SCREEN=0)

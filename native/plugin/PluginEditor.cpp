@@ -89,7 +89,17 @@ void Look::drawComboBox(juce::Graphics& g, int w, int h, bool, int, int, int, in
   g.setColour(DIM); g.fillPath(p);
 }
 
-void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider& s) {
+void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle st, juce::Slider& s) {
+  if (st == juce::Slider::LinearVertical) {  // console fader: thin slot + flat cap
+    const float cx = x + w * 0.5f;
+    g.setColour(juce::Colour(0xff1a1a1a)); g.fillRect(cx - 2.f, float(y), 4.f, float(h));
+    g.setColour(FAINT); g.fillRect(cx - 1.f, pos, 2.f, float(y + h) - pos);
+    const float cw = juce::jmin(float(w) - 4.f, 34.f), ch = 14.f;
+    auto cap = juce::Rectangle<float>(cx - cw / 2, pos - ch / 2, cw, ch);
+    g.setColour(s.isMouseOverOrDragging() ? FG : juce::Colour(0xffcfcfcf)); g.fillRect(cap);
+    g.setColour(BG); g.drawHorizontalLine(int(pos), cap.getX() + 3, cap.getRight() - 3);
+    return;
+  }
   g.setColour(BG); g.fillRect(x, y, w, h);
   g.setColour(juce::Colour(0xff1d1d1d)); g.fillRect(float(x), float(y), pos - x, float(h));
   g.setColour(s.isMouseOverOrDragging() ? DIM : FAINT); g.drawRect(x, y, w, h);
@@ -98,6 +108,18 @@ void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float
 void Look::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) {
   const float size = float(juce::jmin(w, h)) - 8, rad = size / 2, cx = x + w * 0.5f, cy = y + h * 0.5f;
   const float ang = a0 + pos * (a1 - a0), mid = (a0 + a1) / 2;
+  if (juce::jmin(w, h) < 64) {  // small mixer knob: arc + pointer only (pan from the centre, sends from zero)
+    const float r0 = juce::jmax(6.f, float(juce::jmin(w, h)) / 2 - 3);
+    const bool bip = s.getMinimum() < 0;
+    juce::Path tr; tr.addCentredArc(cx, cy, r0, r0, 0, a0, a1, true);
+    g.setColour(LINE); g.strokePath(tr, juce::PathStrokeType(3.f));
+    juce::Path v; const float from = bip ? mid : a0;
+    v.addCentredArc(cx, cy, r0, r0, 0, juce::jmin(from, ang), juce::jmax(from, ang), true);
+    g.setColour(ACC); g.strokePath(v, juce::PathStrokeType(3.f));
+    g.setColour(s.isMouseOverOrDragging() ? FG : DIM);
+    g.drawLine(cx, cy, cx + (r0 - 2) * std::sin(ang), cy - (r0 - 2) * std::cos(ang), 2.f);
+    return;
+  }
   // ticks
   for (int i = 0; i <= 20; i++) {
     const float a = a0 + (a1 - a0) * i / 20.f, r0 = rad + 3, r1 = rad + (i % 5 == 0 ? 9 : 6);
@@ -332,6 +354,16 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   setResizable(true, true);
   setResizeLimits(1000, 640, 2600, 1800);
   setSize(1240, 820);
+  // PATCH / MIXER: the right-hand panel shows the cables (the inserts) or the mixing desk
+  mixer = std::make_unique<MixerPanel>(proc.engine);
+  mixer->font = [this](float h, bool b) { return look.mono(h, b); };
+  addChildComponent(*mixer);
+  for (auto* b : {&patchTab, &mixTab}) { b->setColour(juce::TextButton::buttonOnColourId, FG); addAndMakeVisible(b); }
+  patchTab.setTooltip(U("PATCH — the cables: which voice goes through which effect (the inserts)"));
+  mixTab.setTooltip(U("MIXER — a channel strip per voice: level, pan, mute, solo, sends to ROOM and ECHO, and the master fader  (M)"));
+  patchTab.onClick = [this] { setDesk(false); };
+  mixTab.onClick = [this] { setDesk(true); };
+  setDesk(appData().getChildFile("mixer").existsAsFile());
   setView(juce::File(appData().getChildFile("full")).existsAsFile());
   setWantsKeyboardFocus(true);
   startTimerHz(30);
@@ -436,6 +468,17 @@ void DrisEditor::setView(bool full) {
   resized(); repaint();
 }
 
+void DrisEditor::setDesk(bool m) {
+  desk_ = m;
+  mixer->setVisible(m);
+  resized();
+  patchTab.setToggleState(!m, juce::dontSendNotification);
+  mixTab.setToggleState(m, juce::dontSendNotification);
+  auto flag = appData().getChildFile("mixer");
+  if (m) flag.create(); else flag.deleteFile();
+  repaint();
+}
+
 void DrisEditor::showOverlay(bool welcome) {
   overlay = std::make_unique<Overlay>();
   overlay->title = welcome ? "WELCOME TO DRIS LAB" : "HOW DRIS LAB WORKS";
@@ -451,7 +494,7 @@ void DrisEditor::showOverlay(bool welcome) {
       U("● REC records everything you hear (with MIC IN: your voice too). EXPORT LOOP makes a perfect loop of 4–32 bars. TAKE turns your voice into the sound. All land in Music/DRIS LAB. SAVE keeps the whole thing as a .dris file."),
       "#5  GO DEEPER",
       "FULL shows the code: the score of the piece, in plain lines like seq('HIT', 'x . x .'). Change a line and press Ctrl/Cmd+Enter.",
-      U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · Ctrl+S save · Ctrl+O open · ? this card"),
+      U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer · Ctrl+S save · Ctrl+O open · ? this card"),
   };
   overlay->close.setButtonText(welcome ? "LET'S GO" : "CLOSE");
   overlay->onClose = [this] { overlay.reset(); grabKeyboardFocus(); };
@@ -473,6 +516,7 @@ bool DrisEditor::keyPressed(const juce::KeyPress& k) {
   if (c == 'r' || c == 'R') { random.triggerClick(); return true; }
   if (c == 'b' || c == 'B') { brk.triggerClick(); return true; }
   if (c == 'v' || c == 'V') { setView(!full_); return true; }
+  if (c == 'm' || c == 'M') { setDesk(!desk_); return true; }
   if (c == '?' || c == '/') { showOverlay(false); return true; }
   if (c >= '1' && c <= '4') { sceneAction(c - '1', mods.isShiftDown()); return true; }
   return false;
@@ -531,6 +575,7 @@ void DrisEditor::timerCallback() {
     const uint32_t f = e.flash[i];
     if (f != lastFlash_[i]) { lastFlash_[i] = f; flashLvl_[i] = 1; } else flashLvl_[i] *= 0.8f;
   }
+  if (desk_) mixer->refresh();
   repaint(topArea); repaint(scopeArea); repaint(graphArea); repaint(statusArea); repaint(performArea); repaint(soundArea);
 }
 
@@ -626,8 +671,11 @@ void DrisEditor::paint(juce::Graphics& g) {
   }
   // sections
   section(g, styleArea, "STYLE", "pick a style, then a preset — or RANDOMIZE");
-  section(g, soundArea, "SOUND", "the middle is the sound as designed · double-click to reset");
-  section(g, performArea, "PERFORM", "scenes switch on the next bar · right-click clears");
+  if (desk_) section(g, soundArea.withHeight(20), "MIXER", "level · pan · mute/solo · sends to ROOM and ECHO · the cables are the inserts");
+  else {
+    section(g, soundArea, "SOUND", "the middle is the sound as designed · double-click to reset");
+    section(g, performArea, "PERFORM", "scenes switch on the next bar · right-click clears");
+  }
   section(g, sourceArea, "SOURCE", "the one sound every voice is carved from");
   {
     auto nowR = styleArea.withHeight(18).withTrimmedLeft(styleArea.getWidth() / 2);
@@ -654,8 +702,7 @@ void DrisEditor::paint(juce::Graphics& g) {
       }
     }
   }
-  paintScope(g, scopeArea);
-  paintGraph(g, graphArea);
+  if (!desk_) { paintScope(g, scopeArea); paintGraph(g, graphArea); }
   if (full_) section(g, codeArea, "CODE", "the score — change a line, then Ctrl/Cmd+Enter · it swaps on the next bar");
   // status line
   g.setColour(PANEL); g.fillRect(statusArea);
@@ -701,6 +748,7 @@ void DrisEditor::resized() {
   // body: left = sound + perform, right = scope + patch
   const int bodyH = full_ ? 330 : juce::jmax(330, r.getHeight() - 90);
   auto body = r.removeFromTop(bodyH);
+  const auto fullBody = body;
   auto left = body.removeFromLeft(juce::jmin(620, body.getWidth() / 2 + 40));
   body.removeFromLeft(16);
   const int knobH = full_ ? 150 : juce::jlimit(150, 240, bodyH - 190);
@@ -724,6 +772,14 @@ void DrisEditor::resized() {
     render.setBounds(row.removeFromLeft(150)); row.removeFromLeft(6);
     renderBars.setBounds(row.removeFromLeft(110));
   }
+  tabArea = body.removeFromTop(28);
+  {
+    auto t = tabArea.withTrimmedBottom(4);
+    patchTab.setBounds(t.removeFromLeft(96)); t.removeFromLeft(4);
+    mixTab.setBounds(t.removeFromLeft(96));
+  }
+  deskArea = body;
+  if (mixer) mixer->setBounds(fullBody.withTrimmedTop(28));  // the console takes the whole width
   scopeArea = body.removeFromTop(juce::jmin(150, body.getHeight() / 3));
   body.removeFromTop(10);
   graphArea = body;

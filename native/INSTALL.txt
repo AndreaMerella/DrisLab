@@ -31,7 +31,9 @@ THE APP (no DAW needed)
   · MIC IN puts your microphone / instrument live over the music (use headphones) — REC records both.
     TAKE records the input (press again to stop) and turns it into the SOURCE. Pick the input in AUDIO.
   · SAVE / OPEN .dris files (scenes included). The app also reopens where you left off.
-  · FULL shows the code. Keys: Space play · R random · B break · 1–4 scenes · V simple/full
+  · MIXER (next to PATCH, key M): a console — per voice level, pan, mute, solo, sends to ROOM
+    (reverb) and ECHO (ping-pong delay), the two returns and a master fader. PATCH = the inserts.
+  · FULL shows the code. Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer
     · Ctrl/Cmd+S save · Ctrl/Cmd+O open · Ctrl/Cmd+Enter run code.
 
 IN THE DAW
