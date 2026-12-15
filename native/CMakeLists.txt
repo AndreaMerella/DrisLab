@@ -48,7 +48,7 @@ target_link_libraries(dris_qjs PUBLIC Threads::Threads)
 
 # ─── dris-core: the engine (no framework code) ───
 add_library(dris_core STATIC
-  core/sources.cpp core/voices.cpp core/fx.cpp core/mixer.cpp core/json.cpp core/script.cpp core/engine.cpp core/wav.cpp)
+  core/sources.cpp core/voices.cpp core/fx.cpp core/mixer.cpp core/radio.cpp core/json.cpp core/script.cpp core/engine.cpp core/wav.cpp)
 target_include_directories(dris_core PUBLIC core)
 target_link_libraries(dris_core PUBLIC dris_qjs)
 if(NOT MSVC)

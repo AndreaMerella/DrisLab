@@ -10,6 +10,7 @@
 import { rng, normalize, fft, HANN, clamp, driveCurve, encodeWav } from '../dsp.js';
 import { dragValue, h } from '../ui/drag.js';
 import { chains } from '../chains.js';
+import { bank, RADIO_SR } from '../radio.js';
 
 const SR = 44100, LEN_S = 4;
 const VOICES = ['HIT', 'SUB', 'BAND', 'GRAIN'];
@@ -100,6 +101,76 @@ const SOURCES = {
       for (let j = 0; j < SR * 1.2 && at + j < d.length; j++) {
         const t = j / SR, e = Math.exp(-t * dec);
         d[at + j] += Math.sin(TAU * f * t + idx * e * Math.sin(TAU * f * ratio * t)) * e * g;
+      }
+    }
+  },
+  radio(r, d) { // intercepted radio: band-limited static, squelch, garbled voices, a whistle, morse
+    const N = d.length;
+    let hp = 0, lp1 = 0, lp2 = 0, n1 = 0;
+    for (let i = 0; i < N; i++) { // the noise floor between transmissions
+      const t = i / SR, n = r() * 2 - 1;
+      hp += 0.06 * (n - hp); lp1 += 0.35 * ((n - hp) - lp1); n1 = lp1;
+      d[i] = n1 * 0.09 + Math.sin(TAU * (900 + 600 * Math.sin(TAU * 0.37 * t)) * t) * 0.018;
+    }
+    let at;
+    if (bank.lines.length) { // real words: lines from the radio bank, squelch between them
+      const L = bank.lines, first = Math.floor(r() * L.length);
+      at = Math.floor((0.12 + r() * 0.1) * SR);
+      for (let k = 0; k < L.length; k++) {
+        const src = L[(first + k) % L.length].data, len = Math.floor(src.length * SR / RADIO_SR);
+        if (k > 0 && at + 600 + len + 5000 > N) break;
+        for (let j = 0; j < 600 && at + j < N; j++) d[at + j] += (r() * 2 - 1) * 0.5 * (1 - j / 600);
+        let h1 = 0, l1 = 0, l2 = 0; const b = at + 600;
+        for (let j = 0; j < len && b + j < N; j++) {
+          const x = j * RADIO_SR / SR, i0 = Math.floor(x), f = x - i0;
+          let v = (src[i0] || 0) * (1 - f) + (src[i0 + 1] || 0) * f;
+          h1 += 0.055 * (v - h1); v -= h1; l1 += 0.33 * (v - l1); l2 += 0.33 * (l1 - l2);
+          d[b + j] = d[b + j] * 0.35 + Math.tanh(l2 * 3) * 0.6 * (0.8 + 0.2 * Math.sin(TAU * 3.1 * ((b + j) / SR)));
+        }
+        const end = Math.min(N - 5000, b + len);
+        for (let j = 0; j < 5000; j++) d[end + j] += (r() * 2 - 1) * 0.45 * Math.exp(-j / 1600);
+        at = end + 5000 + Math.floor((0.12 + r() * 0.18) * SR);
+      }
+    } else { // bank not loaded yet: garbled formant voices stand in
+      const VOW = [[800, 1200], [500, 1900], [300, 2300], [500, 900], [350, 800], [650, 1700]];
+      const reso = (F, BW) => { const rr = Math.exp(-Math.PI * BW / SR); return [2 * rr * Math.cos(TAU * F / SR), -rr * rr]; };
+      const tx = 2 + Math.floor(r() * 2);
+      at = Math.floor(r() * 0.25 * SR);
+      for (let k = 0; k < tx && at < N - SR * 0.5; k++) {
+        const len = Math.floor((0.7 + r() * 0.7) * SR), end = Math.min(N - 6000, at + len);
+        for (let j = 0; j < 600; j++) d[at + j] += (r() * 2 - 1) * 0.5 * (1 - j / 600); // squelch opens
+        // a voice: glottal pulses through two moving formants, syllable by syllable
+        const f0 = 95 + r() * 90; let pos = at + 600, ph = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, h1 = 0, l1 = 0, l2 = 0;
+        while (pos < end) {
+          const sl = Math.floor((0.06 + r() * 0.13) * SR), v = VOW[Math.floor(r() * VOW.length)], fric = r() < 0.35, gap = r() < 0.2;
+          const [a1, a2] = reso(v[0], 90), [b1, b2] = reso(v[1], 140);
+          for (let j = 0; j < sl && pos + j < end; j++) {
+            const x = j / sl, i = pos + j, t = (i - at) / len;
+            const pitch = f0 * (1.15 - 0.3 * t) * (1 + 0.04 * Math.sin(TAU * 5 * j / SR));
+            ph += pitch / SR; let src = 0; if (ph >= 1) { ph -= 1; src = 1; }
+            src += (r() * 2 - 1) * 0.03;
+            const ya = src + a1 * y1 + a2 * y2; y2 = y1; y1 = ya;
+            const yb = src + b1 * z1 + b2 * z2; z2 = z1; z1 = yb;
+            let s = (ya * 0.06 + yb * 0.045) * Math.pow(Math.sin(Math.PI * x), 0.6);
+            if (fric && x < 0.3) s += (r() * 2 - 1) * 0.25 * (1 - x / 0.3);
+            if (gap) s *= 0.08;
+            h1 += 0.055 * (s - h1); s -= h1;                 // radio band: ~400 Hz…
+            l1 += 0.33 * (s - l1); l2 += 0.33 * (l1 - l2);  // …to ~2.8 kHz
+            s = Math.tanh(l2 * 5) * 0.55 * (0.78 + 0.22 * Math.sin(TAU * 3.1 * (i / SR)));
+            d[i] = d[i] * 0.35 + s;                           // the carrier quiets the static
+          }
+          pos += sl;
+        }
+        for (let j = 0; j < 5000; j++) d[end + j] += (r() * 2 - 1) * 0.45 * Math.exp(-j / 1600); // squelch tail
+        at = end + 5000 + Math.floor((0.15 + r() * 0.35) * SR);
+      }
+    }
+    if (at < N - SR * 0.4) { // morse in the last gap
+      let p = at;
+      while (p < N - 9000) {
+        const L = Math.floor((r() < 0.5 ? 0.06 : 0.18) * SR);
+        for (let j = 0; j < L; j++) d[p + j] += Math.sin(TAU * 620 * j / SR) * 0.22 * Math.min(1, j / 80, (L - j) / 80);
+        p += L + Math.floor(0.06 * SR);
       }
     }
   },
@@ -207,9 +278,9 @@ const SOURCES = {
 };
 
 // source picker groups (UI)
-const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'glitch', 'metal']]];
+const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'glitch', 'metal']]];
 const SRC_TIPS = {
-  rain: 'rain on leaves and glass', forest: 'wind in trees + birdsong', waves: 'surf breaking on a shore', fan: 'an old desk fan', hum: 'mains hum + relay clicks',
+  rain: 'rain on leaves and glass', forest: 'wind in trees + birdsong', waves: 'surf breaking on a shore', fan: 'an old desk fan', hum: 'mains hum + relay clicks', radio: 'intercepted radio: squelch, static, garbled voices, morse',
   chord: 'a dark minor-9 synth chord', rhodes: 'two electric-piano chords', choir: 'a small vowel choir', glass: 'music-box bells',
   break: 'a swung breakbeat', glitch: 'digital failure, clicks, chirps', metal: 'FM clangs and bells',
 };
@@ -353,6 +424,7 @@ class Archaeology {
   }
 
   // ---------- sources ----------
+  refreshRadio() { if (this.source.kind === 'radio') this.synth('radio', this.source.seed, this.source.fx); }
   synth(kind, seed, fx = []) {
     const d = new Float32Array(SR * LEN_S);
     SOURCES[kind](rng(seed), d);
@@ -503,7 +575,7 @@ class Archaeology {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder)
         throw new Error('this browser cannot record audio (it needs https or localhost)');
       say('● …');
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); // AEC: the speakers don't leak into the take
       const rec = new MediaRecorder(stream), chunks = [];
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       const done = new Promise((res) => (rec.onstop = res));

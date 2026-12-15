@@ -99,6 +99,7 @@ void Engine::prepare(double sr, int maxBlock) {
   for (auto* f : fx_) f->prepare(sr, maxBlock_);
   master_.prepare(sr, maxBlock_);
   mix_.prepare(sr, maxBlock_);
+  radio_.prepare(sr);
   for (int i = 0; i < N_COUNT; i++) { busL_[i].assign(maxBlock_, 0.f); busR_[i].assign(maxBlock_, 0.f); }
   for (int v = 0; v < V_COUNT; v++) voiceBus_[v] = busL_[v].data();
   for (auto& k : params_.keys()) params_.set(k, params_.get(k));  // re-arm smoothers at the new rate
@@ -134,7 +135,7 @@ void Engine::start() {
 }
 void Engine::halt() {
   running_ = false; playing = false; cycle_.reset();
-  stut_.gate(now_, now_); chop_.reset(); pad_.hush(now_);
+  stut_.gate(now_, now_); chop_.reset(); pad_.hush(now_); radio_.reset();
   audioJs_->stop();
 }
 
@@ -183,6 +184,7 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
       }
     }
     mix_.returns(busL_[N_OUT].data(), busR_[N_OUT].data(), m);
+    radio_.render(t0, m, busL_[N_OUT].data(), busR_[N_OUT].data());
     std::memcpy(L + done, busL_[N_OUT].data(), m * 4);
     std::memcpy(R + done, busR_[N_OUT].data(), m * 4);
     master_.process(L + done, R + done, m);
@@ -302,6 +304,11 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
     try { pad_.trigger(at, p, drift_); flash[N_PAD]++; } catch (const std::exception& e) { warnOnce(e.what()); }
     return;
   }
+  if (tg == "RADIO") {
+    std::string err; const int i = radio_.trigger(at, o, err);
+    if (i < 0) warnOnce(err); else log(std::string("\xF0\x9F\x93\xBB ") + radioText(i));
+    return;
+  }
   if (tg == "STUT") { stut_.gate(at, at + int64_t(std::max(0.02, d) * sr_)); flash[N_FX0 + FX_STUT]++; return; }
   const int v = voiceIndex(tg);
   if (v >= 0) {
@@ -309,7 +316,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
     arch_.trigger(v, at, t, drift_); flash[v]++;
     return;
   }
-  warnOnce("no voice \"" + tg + "\" — try HIT SUB BAND GRAIN PAD STUT");
+  warnOnce("no voice \"" + tg + "\" — try HIT SUB BAND GRAIN PAD STUT RADIO");
 }
 
 void Engine::triggerNow(const std::string& target, int offset, float vel, float pitch) {

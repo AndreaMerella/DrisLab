@@ -15,7 +15,9 @@ import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
-import { download } from './dsp.js';
+import { download, encodeWav } from './dsp.js';
+import { RadioVoice, loadRadioBank } from './radio.js';
+import { LiveVoices } from './tts.js';
 import { Mixer } from './mixer.js';
 import { createMidiMap } from './ui/midimap.js';
 import { showGetApp, setupInstall } from './ui/getapp.js';
@@ -29,6 +31,10 @@ const clock = new Clock(engine);
 const graph = new PatchGraph($('#graph'), params);
 const fx = createFX(engine, params);
 const kit = createKit(engine);
+const voices = new LiveVoices((m, k) => log(m, k));   // say('…') / radio('…'): any line, spoken (Piper, in a worker)
+const radio = new RadioVoice(engine, voices);   // radio(): intercepted transmissions
+const prepVoices = (evs) => { for (const e of evs) if (e.target === 'RADIO' && radio.isText(e.opts)) voices.prepare(radio.textOf(e.opts), radio.whoOf(e.opts)); };
+loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'radio' && inst.refreshRadio) inst.refreshRadio(); }).catch(() => {});
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
 const padOut = mixer.strip('PAD', pad.output, 0);
@@ -112,6 +118,7 @@ async function loadInstrument(id, { code } = {}) {
   // the program now targets this instrument: arm it for the next bar line
   S.pending = null; S.cycle = null;
   try { S.fn = compile(editor.value); S.fresh = true; } catch (e) { S.fn = null; log('✗ ' + e.message, 'err'); }
+  radio.cursors = {};   // a new program starts its conversation from the top
 }
 
 // ───────── code → cycles ─────────
@@ -132,7 +139,8 @@ function evaluate(code) {
   let fn;
   try {
     fn = compile(code);
-    runCycle(fn, env(Math.floor(clock.step / 16) + 1, true)); // dry run: catch runtime + pattern errors now
+    const dry = runCycle(fn, env(Math.floor(clock.step / 16) + 1, true)); // dry run: catch runtime + pattern errors now
+    prepVoices(dry.events);  // live voices start speaking their lines now, before the bar comes
   } catch (e) {
     log('✗ ' + e.message, 'err'); editor.flash('err'); return;
   }
@@ -159,6 +167,7 @@ function newCycle(bar, step) {
     }
     if (swapping && res && S.pending) { S.fn = S.pending; S.pending = null; editor.flash('ok'); log(`▸ swapped @ bar ${bar}`, 'ok'); }
   }
+  if (res) prepVoices(res.events);
   S.cycle = { events: res ? res.events : [], steps: res ? res.steps : 16, start: step, i: 0 };
   S.rules = res ? res.rules : S.rules;
 }
@@ -177,11 +186,12 @@ function dispatch(ev, t, dur) {
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
   if (S.brk && BREAK_MUTE.test(tg)) return;
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
+  if (tg === 'RADIO') { try { const l = radio.trigger(t, ev.opts); if (l) engine.at(t, () => log((l.pending ? '📻 tuning in… ' : '📻 ') + l.text, l.pending ? '' : undefined)); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
   if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out
   if (inst.voices.includes(tg)) return inst.trigger(tg, t, opts);
-  warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT`);
+  warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT RADIO`);
 }
 
 clock.onStep = (step, time, dur) => {
@@ -217,6 +227,7 @@ const stepCells = Array.from({ length: 16 }, (_, i) => {
 });
 function startTransport() {
   engine.resume();
+  if (!clock.playing) radio.cursors = {};
   if (!S.fn && !S.pending) { try { S.fn = compile(editor.value); S.fresh = true; } catch (e) { log('✗ ' + e.message, 'err'); } }
   S.cycle = null;
   clock.start();
@@ -227,6 +238,7 @@ function stopTransport() {
   fx.STUT.gate(engine.now, 0);
   fx.CHOP.reset();
   pad.hush();
+  radio.stop();
 }
 $('#play').onclick = startTransport;
 $('#stop').onclick = stopTransport;
@@ -283,19 +295,37 @@ bounceBtn.onclick = async () => {
     log(`▾ bounced ${secs}s → WAV`, 'ok');
   }
 };
-// ───────── MIC IN: your voice live over the music (BOUNCE records it) ─────────
-const micBtn = $('#mic');
+// ───────── MIC IN: your voice live over the music; the take lands in TAPES ─────────
+const micBtn = $('#mic'), micRadio = $('#mic-radio');
+const showRadio = () => { micRadio.hidden = !engine.micLive; micRadio.classList.toggle('on', engine.micRadio); };
+let micTick = null;
 micBtn.onclick = async () => {
   await engine.resume();
-  if (engine.micLive) { engine.micOff(); micBtn.classList.remove('on'); log('MIC IN off'); return; }
+  if (engine.micLive) {
+    clearInterval(micTick); micBtn.classList.remove('on'); micBtn.textContent = 'MIC IN';
+    const take = await engine.micOff(); showRadio();
+    if (!take) { log('MIC IN off'); return; }
+    try {
+      const dec = await engine.ctx.decodeAudioData(await take.blob.arrayBuffer());
+      const chs = [dec.getChannelData(0), dec.numberOfChannels > 1 ? dec.getChannelData(1) : dec.getChannelData(0)];
+      const name = `mic-${stamp().slice(8)}.wav`;
+      live.add(encodeWav(chs, dec.sampleRate), name, +take.secs.toFixed(1));
+      log(`MIC IN off — your ${take.secs.toFixed(1)} s take is in TAPES (play it, save it, or ⟲ make it the SOURCE)`, 'ok');
+    } catch (e) { log('MIC IN off (could not keep the take: ' + e.message + ')', 'warn'); }
+    return;
+  }
   try {
-    await engine.micOn(); micBtn.classList.add('on');
-    log('MIC IN on — you are in the mix (use headphones). BOUNCE WAV records you over the music.', 'ok');
+    const radio = inst && inst.source && inst.source.kind === 'radio';
+    await engine.micOn({ radio }); micBtn.classList.add('on'); showRadio();
+    const t0 = performance.now();
+    micTick = setInterval(() => (micBtn.textContent = `● MIC ${((performance.now() - t0) / 1000).toFixed(0)}s`), 500);
+    log(`MIC IN on — you're in the mix and being recorded${radio ? ' · RADIO VOICE' : ''}. Press again to stop: the take goes to TAPES.`, 'ok');
   } catch (e) {
     log('✗ MIC IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no microphone found' : e.message), 'err');
     micBtn.textContent = '✗ MIC BLOCKED'; setTimeout(() => (micBtn.textContent = 'MIC IN'), 2500);
   }
 };
+micRadio.onclick = () => { engine.setMicRadio(!engine.micRadio); showRadio(); log(engine.micRadio ? 'RADIO VOICE on — you are the intercepted transmission' : 'RADIO VOICE off — clean mic', 'ok'); };
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
 
 // ───────── .DRIS patches ─────────

@@ -77,6 +77,35 @@ rule('dig',   { every: 8, voice: 'GRAIN' })
 rule('nudge', { every: 4, target: 'FILT.cut', range: [900, 5000] })
 `,
   }),
+  P({
+    name: 'INTERCEPT', genre: 'AMBIENT', instrument: 'archaeology', inst: { source: { kind: 'radio', seed: 7 } }, bpm: 88, space: 0.3, drift: 0.3,
+    chains: { SUB: ['FILT'], HIT: ['CRUSH', 'VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['DLY', 'VERB'], PAD: ['CHOP', 'VERB'] },
+    params: { 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.55, 'DLY.wet': 0.4, 'CRUSH.bits': 8, 'CRUSH.sr': 3, 'CRUSH.mix': 0.5,
+      'FILT.cut': 420, 'CHOP.div': 2, 'CHOP.depth': 0.25, 'CHOP.drop': 0.15, 'CHOP.duty': 0.8,
+      'GRAIN.size': 0.24, 'GRAIN.dens': 2, 'GRAIN.spray': 0.6, 'GRAIN.vol': 0.9, 'BAND.q': 30, 'BAND.len': 0.9, 'BAND.vol': 0.7, 'SUB.len': 1.6, 'SUB.vol': 0.6,
+      'PAD.style': 4, 'PAD.cut': 1400, 'PAD.attack': 1.8, 'PAD.release': 3.5, 'PAD.vol': 0.45 },
+    code: `// INTERCEPT — a scanner at night: two voices over the water, a numbers station, static
+// radio() puts the next line of the conversation on air. radio('numbers') switches
+// to the numbers station · radio(3) plays line 3 · radio('random') any line.
+// Turn on MIC IN and you go out on the same radio (RADIO VOICE).
+bpm(88)
+
+// a slow, low choir far behind the static, chopped like a fading signal
+chords('Dm9 Bbmaj7 Gm9 A7sus4', { style: 'choir', bars: 2, vel: 0.55 })
+
+// the SOURCE is RADIO too: GRAIN sprays fragments of words, echoed and lost again
+seq('GRAIN', 'x . . . | . . x?0.5 . | . x . . | . . . x?0.4', { bars: 2 })
+seq('HIT',   '. . . . | x . . . | . . . . | . . x?0.5 .')   // the squelch clicks, crushed
+seq('BAND',  '. . . . | . . . . | 0 . . . | . . . .', { bars: 2 })
+seq('SUB',   'X . . . | . . . . | . . . . | . . . .', { bars: 2 })
+
+rule('dig',   { every: 2, voice: 'GRAIN' })                       // tune into another word
+rule('nudge', { every: 4, target: 'DLY.fb', range: [0.35, 0.65] })
+
+// on air: a line every 2 bars (beat(8) = 2 bars on); the numbers station takes the last slot
+loop(4, (i) => { radio(i === 3 ? 'numbers' : 'nightjar'); beat(8) })
+`,
+  }),
   // ───────────── IDM ─────────────
   P({
     name: 'BIRD MACHINE', genre: 'IDM', instrument: 'archaeology', inst: { source: { kind: 'forest', seed: 11 } }, bpm: 122, space: 0.2, drift: 0.12,
@@ -320,7 +349,7 @@ const SCALES = { minor: [0, 3, 5, 7, 10, 12], dorian: [0, 2, 3, 7, 9, 12], penta
 // style recipes — every range here was chosen to stay musical and never hiss or scream
 const G = {
   AMBIENT: {
-    bpm: [70, 72, 76, 80, 84], sources: ['rain', 'waves', 'forest', 'chord', 'choir', 'glass', 'rain', 'waves'], tools: [[], [], ['slow'], ['warm']],
+    bpm: [70, 72, 76, 80, 84], sources: ['rain', 'waves', 'forest', 'chord', 'choir', 'glass', 'rain', 'waves', 'radio'], tools: [[], [], ['slow'], ['warm']],
     styles: [['pad', 0], ['choir', 4], ['glass', 3], ['pad', 0]], bars: [2, 2, 1], drift: [0.15, 0.4], space: [0.25, 0.38],
     kick: ['X . . . | . . . . | . . . . | . . . .', 'X . . . | . . . . | . . X? . | . . . .'], kickBars: 2,
     snare: [null, null, '. . . . | . . . . | . . . . | . . . x?0.3'],
@@ -360,7 +389,7 @@ const G = {
     nudges: [['FILT.cut', 400, 2400], ['CHOP.drop', 0, 0.3]],
   },
   GLITCH: {
-    bpm: [96, 110, 120, 132, 140], sources: ['glitch', 'hum', 'fan', 'metal', 'break', 'rhodes'], tools: [['warm'], ['warm'], ['rev', 'warm'], ['shuf', 'warm']],
+    bpm: [96, 110, 120, 132, 140], sources: ['glitch', 'hum', 'fan', 'metal', 'break', 'rhodes', 'radio'], tools: [['warm'], ['warm'], ['rev', 'warm'], ['shuf', 'warm']],
     styles: [['glass', 3], ['choir', 4], ['keys', 1]], chordChance: 0.6, drift: [0.1, 0.4], space: [0.15, 0.28],
     kick: ['X . . . | . . . . | X . . . | . . . .', 'X . . . | . . x? . | . . X . | . . . .', 'euclidean(16, 3)'],
     snare: ['. . x . | . . . . | . . x*3 . | . . . .', '. . . . | X . . x?0.3 | . . . . | X . . .', 'euclidean(16, 5)'],

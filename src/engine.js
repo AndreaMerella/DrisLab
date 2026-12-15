@@ -1,6 +1,6 @@
 // Audio engine: context, master bus (DRIFT / SPACE), worklet loading, bounce recorder.
 import { WORKLET_SRC } from './worklet.js';
-import { encodeWav, makeIR } from './dsp.js';
+import { encodeWav, makeIR, driveCurve } from './dsp.js';
 
 export class Engine {
   constructor() {
@@ -85,24 +85,66 @@ export class Engine {
   }
 
   // --- MIC IN: your voice / instrument live in the mix (so BOUNCE records it over the music) ---
-  async micOn() {
+  // MIC IN. Echo cancellation stays ON: without it the mic hears the speakers
+  // a few ms late and feeds them back = the "everything is flanged" comb sound.
+  // While it's on, what you send is recorded; micOff() resolves to that take.
+  async micOn({ radio = false } = {}) {
     if (this.mic) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('this browser cannot open the microphone (it needs https or localhost)');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
     const c = this.ctx, src = c.createMediaStreamSource(stream);
     const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; hp.Q.value = 0.7; // rumble / handling noise
+    const clean = c.createGain();
+    // RADIO VOICE: a 450 Hz–2.7 kHz band, driven, with a bed of static
+    const rHP = c.createBiquadFilter(); rHP.type = 'highpass'; rHP.frequency.value = 450; rHP.Q.value = 0.9;
+    const rLP = c.createBiquadFilter(); rLP.type = 'lowpass'; rLP.frequency.value = 2700; rLP.Q.value = 1.4;
+    const rSh = c.createWaveShaper(); rSh.curve = driveCurve(0.55); rSh.oversample = '2x';
+    const rade = c.createGain();
+    const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const hiss = c.createBufferSource(); hiss.buffer = nb; hiss.loop = true;
+    const hBP = c.createBiquadFilter(); hBP.type = 'bandpass'; hBP.frequency.value = 1600; hBP.Q.value = 0.6;
+    const hG = c.createGain();
     const g = c.createGain(); g.gain.value = 0.9;
     const room = c.createGain(); room.gain.value = 0.5;   // a bit of the SPACE room, so the voice sits in the music
-    src.connect(hp).connect(g);
-    g.connect(this.glue);                // dry, after DRIFT, into glue + limiter → heard and recorded
+    src.connect(hp);
+    hp.connect(clean).connect(g);
+    hp.connect(rHP).connect(rLP).connect(rSh).connect(rade).connect(g);
+    hiss.connect(hBP).connect(hG).connect(g); hiss.start();
+    g.connect(this.glue);                // after DRIFT, into glue + limiter → heard and in BOUNCE
     g.connect(room).connect(this.spaceSend);
-    this.mic = { stream, src, hp, g, room };
+    // record what you send (clean or radio) → TAPES when MIC IN goes off
+    let rec = null; const chunks = [];
+    if (window.MediaRecorder) {
+      const dest = c.createMediaStreamDestination(); g.connect(dest);
+      try { rec = new MediaRecorder(dest.stream); rec.ondataavailable = (e) => e.data.size && chunks.push(e.data); rec.start(250); } catch { rec = null; }
+    }
+    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, room], clean, rade, hG, rec, chunks, t0: performance.now() };
+    this.setMicRadio(radio);
   }
-  micOff() {
+  setMicRadio(on) {
     const m = this.mic; if (!m) return;
-    m.stream.getTracks().forEach((t) => t.stop());
-    for (const n of [m.src, m.hp, m.g, m.room]) n.disconnect();
+    const t = this.ctx.currentTime;
+    m.radio = !!on;
+    m.clean.gain.setTargetAtTime(on ? 0 : 1, t, 0.03);
+    m.rade.gain.setTargetAtTime(on ? 1.3 : 0, t, 0.03);
+    m.hG.gain.setTargetAtTime(on ? 0.035 : 0, t, 0.03);
+  }
+  get micRadio() { return !!(this.mic && this.mic.radio); }
+  // stops the mic; resolves to { blob, secs } of what was sent (null if nothing)
+  async micOff() {
+    const m = this.mic; if (!m) return null;
     this.mic = null;
+    const secs = (performance.now() - m.t0) / 1000;
+    let blob = null;
+    if (m.rec && m.rec.state !== 'inactive') {
+      const done = new Promise((res) => (m.rec.onstop = res));
+      m.rec.stop(); await done;
+      if (m.chunks.length) blob = new Blob(m.chunks, { type: m.rec.mimeType || 'audio/webm' });
+    }
+    m.stream.getTracks().forEach((t) => t.stop());
+    for (const n of m.nodes) { try { if (n.stop) n.stop(); } catch {} n.disconnect(); }
+    return blob && secs > 0.5 ? { blob, secs } : null;
   }
   get micLive() { return !!this.mic; }
 
