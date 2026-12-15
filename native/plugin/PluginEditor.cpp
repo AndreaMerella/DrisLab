@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 
 #include "BinaryData.h"
+#include "Brand.h"
 
 #if JucePlugin_Build_Standalone
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
@@ -24,7 +25,7 @@ const char* kKnobTips[M_COUNT] = {
     "SPACE — reverb, echoes and how long the chords ring",
     "CHAOS — chops, glitches, tape wobble and how often the patch changes itself"};
 juce::String U(const char* s) { return juce::String::fromUTF8(s); }
-juce::File appData() { auto d = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("DRIS LAB"); d.createDirectory(); return d; }
+juce::File appData() { auto d = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("NOKT"); d.createDirectory(); return d; }
 }  // namespace
 
 // ───────────────────────── look ─────────────────────────
@@ -210,7 +211,7 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
     proc.micLive = on;
     addLog(on ? U("MIC IN on — you're in the mix (headphones!). REC records you over the music.") : U("MIC IN off"), on ? 1 : 3);
   };
-  take.setTooltip(U("TAKE — record from the input (press again to stop, max 30 s). The take becomes the SOURCE: your voice gets carved into the four voices. A WAV copy lands in Music/DRIS LAB."));
+  take.setTooltip(U("TAKE — record from the input (press again to stop, max 30 s). The take becomes the SOURCE: your voice gets carved into the four voices. A WAV copy lands in Music/NOKT."));
   take.setColour(juce::TextButton::buttonOnColourId, ACC);
   take.onClick = [this] {
     if (proc.isTaking()) {
@@ -230,7 +231,7 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
 #endif
   play.setTooltip("play / stop  (Space)");
   play.onClick = [this] { togglePlay(); };
-  rec.setTooltip(U("record everything you hear to a WAV in Music/DRIS LAB — press again to stop"));
+  rec.setTooltip(U("record everything you hear to a WAV in Music/NOKT — press again to stop"));
   rec.setColour(juce::TextButton::buttonOnColourId, ACC);
   rec.onClick = [this] { toggleRec(); };
   tapBtn.setTooltip("tap the tempo: click 4 times on the beat");
@@ -303,7 +304,7 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   renderBars.addItem("4 bars", 4); renderBars.addItem("8 bars", 8); renderBars.addItem("16 bars", 16); renderBars.addItem("32 bars", 32);
   renderBars.setSelectedId(8, juce::dontSendNotification);
   addAndMakeVisible(renderBars);
-  render.setTooltip(U("EXPORT LOOP — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/DRIS LAB. Doesn't stop the music."));
+  render.setTooltip(U("EXPORT LOOP — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/NOKT. Doesn't stop the music."));
   render.onClick = [this] {
     const int bars = renderBars.getSelectedId();
     juce::String name = juce::String::fromUTF8(proc.engine.presetName().c_str()).replaceCharacters(" ./#", "--_-") + "-" + juce::String(int(proc.engine.bpm.load())) + "bpm-" + juce::String(bars) + "bars";
@@ -437,7 +438,7 @@ void DrisEditor::toggleRec() {
     const auto f = proc.stopRecording();
     addLog(U("● saved ") + f.getFileName() + " (" + juce::String(f.getSize() / 1048576.0, 1) + U(" MB) — click here to show it"), 1);
   } else {
-    auto f = DrisProcessor::userFolder().getNonexistentChildFile("DRIS-LAB-" + juce::Time::getCurrentTime().formatted("%Y-%m-%d-%H%M"), ".wav");
+    auto f = DrisProcessor::userFolder().getNonexistentChildFile("NOKT-" + juce::Time::getCurrentTime().formatted("%Y-%m-%d-%H%M"), ".wav");
     if (proc.startRecording(f)) { addLog(U("● recording to ") + f.getFileName(), 2); if (proc.isStandalone() && !proc.engine.playing) proc.engine.play(); }
     else addLog(U("✗ can't record to ") + f.getFullPathName(), 2);
   }
@@ -502,9 +503,9 @@ void DrisEditor::setDesk(bool m) {
 
 void DrisEditor::showOverlay(bool welcome) {
   overlay = std::make_unique<Overlay>();
-  overlay->title = welcome ? "WELCOME TO DRIS LAB" : "HOW DRIS LAB WORKS";
+  overlay->title = welcome ? "WELCOME TO NOKT" : "HOW NOKT WORKS";
   overlay->lines = {
-      "DRIS LAB turns one sound (rain, birds, surf, a piano, your own recording) into a whole piece of music that keeps moving.",
+      "NOKT turns one sound (rain, birds, surf, a piano, your own recording) into a whole piece of music that keeps moving.",
       "#1  CHOOSE",
       "Pick a STYLE, then a preset. Or press RANDOMIZE for something nobody has heard before.",
       "#2  SHAPE",
@@ -512,7 +513,7 @@ void DrisEditor::showOverlay(bool welcome) {
       "#3  PERFORM",
       U("Click an empty scene (A–D) to save the moment, click it again later to return on the next bar. CHAIN plays your scenes for you. BREAK drops the drums."),
       "#4  KEEP IT",
-      U("● REC records everything you hear (with MIC IN: your voice too). EXPORT LOOP makes a perfect loop of 4–32 bars. TAKE turns your voice into the sound. All land in Music/DRIS LAB. SAVE keeps the whole thing as a .dris file."),
+      U("● REC records everything you hear (with MIC IN: your voice too). EXPORT LOOP makes a perfect loop of 4–32 bars. TAKE turns your voice into the sound. All land in Music/NOKT. SAVE keeps the whole thing as a .dris file."),
       "#5  GO DEEPER",
       "FULL shows the code: the score of the piece, in plain lines like seq('HIT', 'x . x .'). Change a line and press Ctrl/Cmd+Enter.",
       U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer · Ctrl+S save · Ctrl+O open · ? this card"),
@@ -673,9 +674,15 @@ void DrisEditor::paint(juce::Graphics& g) {
   // top bar
   g.setColour(PANEL); g.fillRect(topArea);
   g.setColour(LINE); g.drawHorizontalLine(topArea.getBottom(), 0, float(getWidth()));
-  g.setColour(FG); g.setFont(look.ui(22.f, true));
-  g.drawText("DRIS", topArea.getX() + 18, topArea.getY(), 70, topArea.getHeight(), juce::Justification::centredLeft);
-  g.setColour(DIM); g.drawText("LAB", topArea.getX() + 82, topArea.getY(), 60, topArea.getHeight(), juce::Justification::centredLeft);
+  {  // logo: the app icon + the NOKT wordmark
+    static const juce::Image icon = juce::ImageCache::getFromMemory(BinaryData::icon_png, BinaryData::icon_pngSize);
+    static const juce::Path word = juce::Drawable::parseSVGPath(brand::kWordmark);
+    const float ih = 34.f, x = topArea.getX() + 16.f, cy = topArea.getCentreY();
+    g.drawImage(icon, juce::Rectangle<float>(x - 3, cy - ih / 2 - 3, ih + 6, ih + 6), juce::RectanglePlacement::centred);
+    const float cap = 15.f, s = cap / 100.f;
+    g.setColour(FG);
+    g.fillPath(word, juce::AffineTransform::scale(s).translated(x + ih + 10.f, cy - cap / 2 - 0.f));
+  }
   // steps + bar
   if (!stepsArea.isEmpty()) {
     const int s16 = e.step16.load();

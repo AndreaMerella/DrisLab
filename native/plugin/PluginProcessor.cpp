@@ -156,7 +156,7 @@ void DrisProcessor::timerCallback() {
 }
 
 juce::File DrisProcessor::userFolder() {
-  auto d = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("DRIS LAB");
+  auto d = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("NOKT");
   d.createDirectory();
   return d;
 }

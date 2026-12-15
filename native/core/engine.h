@@ -1,4 +1,4 @@
-// DRIS LAB native engine — framework-free C++17.
+// NOKT native engine — framework-free C++17.
 //
 // Owns: transport + step sequencer (free-running or locked to a host's ppq),
 // the code runtime (QuickJS running lang.js), the SPECTRAL ARCHAEOLOGY voices,

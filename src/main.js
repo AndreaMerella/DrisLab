@@ -1,4 +1,4 @@
-// DRIS LAB — boot + wiring. Everything audible goes:
+// NOKT — boot + wiring. Everything audible goes:
 //   code cycle ─▶ events ─▶ instrument voices + PAD chords ─▶ patch graph (FOLD … VERB) ─▶ OUT ─▶ master (DRIFT/SPACE)
 import { Engine } from './engine.js';
 import { Params } from './params.js';
@@ -635,13 +635,13 @@ function frame() {
   frame();
   if (!localStorage.getItem('dris:seen')) {
     localStorage.setItem('dris:seen', '1');
-    log('DRIS LAB — pick a STYLE above, then a preset or ⚄ RANDOM · ? = tour');
+    log('NOKT — pick a STYLE above, then a preset or ⚄ RANDOM · ? = tour');
     welcome({
       onPlay: () => { showGenre('AMBIENT'); applyPreset(PRESETS[0], presetBar.querySelectorAll('.btn')[1]); },
       onTour: () => { engine.resume(); tour(); },
       onEnter: () => engine.resume(),
     });
   } else {
-    log(last ? 'welcome back — your last session is restored · SPACE to play · ? for the tour' : 'DRIS LAB ready — pick a STYLE, then a preset or ⚄ RANDOM · ? = tour');
+    log(last ? 'welcome back — your last session is restored · SPACE to play · ? for the tour' : 'NOKT ready — pick a STYLE, then a preset or ⚄ RANDOM · ? = tour');
   }
 })();

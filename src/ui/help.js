@@ -5,9 +5,9 @@ import { h } from './drag.js';
 // ───────────── welcome ─────────────
 export function welcome({ onPlay, onTour, onEnter }) {
   const close = () => box.remove();
-  const box = h('div', { class: 'overlay welcome', role: 'dialog', 'aria-label': 'Welcome to DRIS LAB' },
+  const box = h('div', { class: 'overlay welcome', role: 'dialog', 'aria-label': 'Welcome to NOKT' },
     h('div', { class: 'card' },
-      h('div', { class: 'brand big' }, 'DRIS', h('span', {}, 'LAB')),
+      h('div', { class: 'brand big' }, document.querySelector('.top .brand .logo').cloneNode(true)),
       h('p', { class: 'lead' }, 'An instrument for ambient, IDM, breakcore, glitch and vaporwave — built from environmental sound.'),
       h('ol', { class: 'how3' },
         h('li', {}, h('b', {}, 'One sound'), ' — rain, surf, a forest, an old piano, or your own microphone — is the raw material.'),
@@ -105,7 +105,7 @@ const RECIPES = [
 
 const GUIDE = `
 <section><h3>The idea in one minute</h3>
-<p>The code is a <b>score for one bar</b> (or a few). DRIS LAB plays it in a loop, forever.
+<p>The code is a <b>score for one bar</b> (or a few). NOKT plays it in a loop, forever.
 Every line says <b>who</b> plays and <b>when</b>. Change anything and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>:
 the new version starts on the next bar and the music never stops.</p>
 <p>Made a typo? Nothing breaks. The old version keeps playing and the console (under the code) tells you what was wrong.
@@ -275,7 +275,7 @@ const FLOWS = [
   ['ADD VISUALS IN VNGRD', 'the track drives the picture', [
     '<b>After:</b> bounce your set (or a render) and open it in VNGRD VJ with <b>♪ MUSIC</b>. The visuals follow its beat.',
     '<b>Live, one computer:</b> send the browser\'s sound to a virtual cable (BlackHole on Mac, VB-Cable on Windows) and pick that cable as VNGRD\'s <b>SOUND IN</b>.',
-    '<b>Live, two machines:</b> DRIS LAB\'s computer audio out → the VJ machine\'s audio interface in.']],
+    '<b>Live, two machines:</b> NOKT\'s computer audio out → the VJ machine\'s audio interface in.']],
 ];
 
 export function helpCard({ onTour, onCode }) {
@@ -286,7 +286,7 @@ export function helpCard({ onTour, onCode }) {
     (() => { const ol = h('ol'); steps.forEach((s) => { const li = h('li'); li.innerHTML = s; ol.append(li); }); return ol; })()));
   const box = h('div', { class: 'overlay help', role: 'dialog', 'aria-label': 'Help' },
     h('div', { class: 'card wide' },
-      h('div', { class: 'row' }, h('div', { class: 'brand' }, 'HOW TO USE DRIS', h('span', {}, 'LAB')), h('span', { class: 'spacer' }),
+      h('div', { class: 'row' }, h('div', { class: 'brand' }, 'HOW TO USE NOKT'), h('span', { class: 'spacer' }),
         h('button', { class: 'btn sig', onclick: () => { close(); onTour(); } }, 'TAKE THE TOUR'),
         h('button', { class: 'btn', onclick: () => { close(); onCode(); } }, 'HOW TO CODE'),
         h('button', { class: 'btn ghost', onclick: close }, '✕')),

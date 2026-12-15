@@ -1,4 +1,4 @@
-// dris-render — render DRIS LAB patches offline, faster than real time.
+// dris-render — render NOKT patches offline, faster than real time.
 //
 //   dris-render --list
 //   dris-render --preset "RAIN ON GLASS" --bars 16 -o rain.wav

@@ -1,19 +1,46 @@
-# DRIS LAB
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/nokt-logo-light.svg">
+    <img src="brand/nokt-logo-dark.svg" alt="NOKT" height="64">
+  </picture>
+</p>
 
-An instrument for **ambient, IDM, breakcore, glitch and vaporwave**, built from environmental sound.
-One sound (rain, surf, a forest, an electric piano, a choir, a breakbeat, your own file or 4 s of your
-microphone) is carved into four playable voices. A chord engine plays on top, a self-mutating patch of
-effects shapes it, and a few lines of live code are the score.
+<p align="center">
+  <b>An instrument and plugin built from a single sound.</b><br>
+  VST3 · AU · Standalone (macOS, Windows, Linux) · runs in the browser
+</p>
+
+<p align="center">
+  <a href="https://andreamerella.github.io/DrisLab/"><b>Open in the browser</b></a> ·
+  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-macOS.zip">macOS</a> ·
+  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-Windows.zip">Windows</a> ·
+  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-Linux.zip">Linux</a>
+</p>
+
+---
+
+NOKT takes one sound (rain, surf, a forest, an electric piano, a choir, a breakbeat, a radio, your own
+file or your microphone) and carves it into four playable voices. Chords play on top, a patch of
+effects reshapes it while it plays, intercepted radio voices drift through, and a few lines of live
+code are the score. Styles: **ambient, IDM, breakcore, glitch, vaporwave**.
+
+**What makes it different**
+
+- **One source, a whole track.** No sample library to browse: every voice is cut from the sound you pick.
+- **It moves by itself.** The patch mutates within limits you set, so a loop keeps evolving for hours.
+- **Code is the score.** `seq('HIT', 'x . x .')`, `chords('Am9 Fmaj7')`, `radio('your own words')`, applied on the next bar.
+- **Night radio.** Real spoken lines and live text-to-speech voices, cut up like intercepted transmissions.
+- **Everywhere.** The same engine runs as a plugin in your DAW, as a desktop app, and in a browser tab.
 
 ```
-┌ TOP BAR ── PLAY/STOP · BPM · DRIFT · SPACE · AUTO-MUTATE · SYNC · BOUNCE WAV · .DRIS · ? HELP ┐
-├ STYLE ── AMBIENT · IDM · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM <style> · presets · NOW    ┤
-├ INSTRUMENT ── SPECTRAL ARCHAEOLOGY · NOISE · BYTES                                             ┤
-├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● MIC                              ┤
-├ EDIT SAMPLE ── REV · SLOW · VAPOR · WARM · SHUF · OCT · RESET                                  ┤
-├ waveform + spectrum │ HIT · SUB · BAND · GRAIN pads (every number draggable, ◀ REV, vol)       ┤
-├ PATCH (left) ─────────────────────────────┬ CODE (right) · HOW TO CODE · THIS LINE explainer ──┤
-└ STATUS ── bar · 16-step lamp · last mutation · sync state ──────────────────────────────────────┘
+┌ TOP BAR ── PLAY/STOP · BPM · DRIFT · SPACE · AUTO-MUTATE · SYNC · MIC/MIDI · EXPORT/BOUNCE · SAVE/OPEN ┐
+├ STYLE ── AMBIENT · IDM · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM <style> · presets · NOW            ┤
+├ INSTRUMENT ── SPECTRAL ARCHAEOLOGY · NOISE · BYTES                                                     ┤
+├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● TAKE                                     ┤
+├ EDIT SAMPLE ── REV · SLOW · VAPOR · WARM · SHUF · OCT · RESET                                          ┤
+├ waveform + spectrum │ HIT · SUB · BAND · GRAIN pads (every number draggable, ◀ REV, vol)               ┤
+├ PATCH (left) ─────────────────────────────┬ CODE (right) · HOW TO CODE · THIS LINE explainer ──────────┤
+└ STATUS ── bar · 16-step lamp · last mutation · sync state ──────────────────────────────────────────────┘
 ```
 
 ## Two views
@@ -318,11 +345,11 @@ Next candidates, kept lean:
    cellular automaton each bar. Voices: `TAPE1..3`, `SPLICE`. `dig()` steps the automaton rule
    (e.g. 30 → 110). `rule('ca', { every: 1 })` makes the rewriting itself patternable.
 
-## DRIS LAB and VNGRD Sound Lab
+## NOKT and VNGRD Sound Lab
 
-They complement each other. DRIS LAB should stay a separate page, not become a Sound Lab mode.
+They complement each other. NOKT should stay a separate page, not become a Sound Lab mode.
 
-| | Sound Lab (VNGRD) | DRIS LAB |
+| | Sound Lab (VNGRD) | NOKT |
 |---|---|---|
 | job | finishing a track: Break Forge drums, keys, Bass Forge 303, Break Core slicer, stems, arranger, mastering | inventing sound: atmospheres, textures, chord beds, mangled breaks |
 | input | drum machines and synths | one sound (a place, an instrument, a file or the mic) |
@@ -330,16 +357,16 @@ They complement each other. DRIS LAB should stay a separate page, not become a S
 
 **How they connect:**
 
-- **Today:** **BOUNCE WAV** in DRIS LAB, then load that WAV into Sound Lab's Break Core slicer or arranger.
-- **Tempo:** DRIS LAB speaks `BroadcastChannel('vngrd-clock')` and MIDI clock. Sound Lab currently listens to neither, so tempo sync needs one small listener added there.
+- **Today:** **BOUNCE WAV** in NOKT, then load that WAV into Sound Lab's Break Core slicer or arranger.
+- **Tempo:** NOKT speaks `BroadcastChannel('vngrd-clock')` and MIDI clock. Sound Lab currently listens to neither, so tempo sync needs one small listener added there.
 
 **Why not merge them:**
 
 - Sound Lab is already a ~4,600-line `window`-global script with a strict load order.
-- DRIS LAB is ES modules.
+- NOKT is ES modules.
 - Merging would mean rewriting one of the two for no gain to the user.
 
 **Possible trims on the Sound Lab side:**
 
-- Its Noize CHAOS engine overlaps DRIS LAB's NOISE instrument and the GLITCH style. One of the two could go.
-- A "→ DRIS LAB" link in Sound Lab's mode switcher would make the pair feel like one product.
+- Its Noize CHAOS engine overlaps NOKT's NOISE instrument and the GLITCH style. One of the two could go.
+- A "→ NOKT" link in Sound Lab's mode switcher would make the pair feel like one product.

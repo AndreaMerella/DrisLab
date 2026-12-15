@@ -10,7 +10,7 @@ Voices used:
 - **Kathleen** Piper voice (the numbers station), trained on
   https://github.com/rhasspy/dataset-voice-kathleen, licensed **CC0**.
 
-The script (the words) is original to DRIS LAB.
+The script (the words) is original to NOKT.
 
 ## Live voices (`say()`, `radio('your words')`, browser)
 
@@ -19,3 +19,8 @@ Downloaded on first use, not stored in this repository:
   LibriTTS-R (Koizumi et al., 2023), **CC BY 4.0**.
 - Engine: Piper (https://github.com/rhasspy/piper) via onnxruntime-web (MIT) and
   @diffusionstudio/piper-wasm (piper-phonemize + espeak-ng data) from jsDelivr.
+
+## Brand
+
+- NOKT wordmark: outlines of **Unbounded** SemiBold by NaN (SIL Open Font License 1.1).
+- UI fonts: Barlow, IBM Plex, JetBrains Mono (SIL Open Font License 1.1), self-hosted in `fonts/`.

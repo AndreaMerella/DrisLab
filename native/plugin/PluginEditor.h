@@ -4,7 +4,7 @@
 #include "MixerPanel.h"
 #include "PluginProcessor.h"
 
-// The DRIS LAB app window (also the plugin editor).
+// The NOKT app window (also the plugin editor).
 //   top bar   ▶ PLAY · ● REC · BPM + TAP · bar/steps · SIMPLE/FULL · OPEN · SAVE · AUDIO · ?
 //   STYLE     five styles + RANDOM, then that style's presets
 //   SOUND     MOOD DENSITY SPACE CHAOS

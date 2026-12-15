@@ -1,14 +1,14 @@
 {
-  "name": "DRIS LAB",
-  "short_name": "DRIS LAB",
-  "description": "One sound becomes a whole piece: four carved voices, chords, a patch that mutates and live code. Ambient · IDM · breakcore · glitch · vaporwave.",
+  "name": "NOKT",
+  "short_name": "NOKT",
+  "description": "One sound becomes a whole piece: four carved voices, chords, night-radio voices, a patch that mutates and live code.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
-  "background_color": "#d8dbd6",
+  "background_color": "#0a0a0b",
   "theme_color": "#cdd1cb",
   "categories": ["music", "entertainment"],
   "icons": [
