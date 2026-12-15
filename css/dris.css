@@ -489,3 +489,11 @@ body.midi-learn #midi { outline: none; }
   .top .grp { flex-wrap: wrap; }
   #scope { display: none; }
 }
+
+/* knob ring: ticks light up from the middle to the pointer */
+.knob svg { overflow: visible; }
+.knob .k-tick { stroke: var(--line-2); stroke-width: 1; stroke-linecap: round; transition: stroke 0.25s, filter 0.25s; }
+.knob .k-tick.big { stroke-width: 1.6; }
+.knob .k-tick.lit { stroke: var(--sig); }
+.knob .k-ptr { transition: stroke 0.25s; }
+.knob.drag .k-ptr { stroke: var(--sig); }

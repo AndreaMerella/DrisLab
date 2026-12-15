@@ -126,25 +126,33 @@ void Look::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float
     g.setColour(LINE); g.strokePath(tr, juce::PathStrokeType(3.f));
     juce::Path v; const float from = bip ? mid : a0;
     v.addCentredArc(cx, cy, r0, r0, 0, juce::jmin(from, ang), juce::jmax(from, ang), true);
-    glowStroke(g, v, ACC, 3.f);
+    if (std::abs(ang - from) > 0.02f) glowStroke(g, v, ACC, 3.f);
     g.setColour(ACC); g.strokePath(v, juce::PathStrokeType(3.f));
     g.setColour(s.isMouseOverOrDragging() ? FG : DIM);
     g.drawLine(cx, cy, cx + (r0 - 2) * std::sin(ang), cy - (r0 - 2) * std::cos(ang), 2.f);
     return;
   }
   // ticks
+  // ticks between the middle and the pointer light up; turning the knob makes them glow
+  const bool active = s.isMouseButtonDown() || s.isMouseOverOrDragging();
+  const float at = pos * 20.f, lo = juce::jmin(10.f, at), hi = juce::jmax(10.f, at);
+  const bool off = std::abs(pos - 0.5f) < 0.01f;
   for (int i = 0; i <= 20; i++) {
     const float a = a0 + (a1 - a0) * i / 20.f, r0 = rad + 3, r1 = rad + (i % 5 == 0 ? 9 : 6);
-    g.setColour(i == 10 ? DIM : FAINT);
-    g.drawLine(cx + r0 * std::sin(a), cy - r0 * std::cos(a), cx + r1 * std::sin(a), cy - r1 * std::cos(a), i % 5 == 0 ? 1.6f : 1.f);
+    const bool lit = !off && i >= int(std::floor(lo + 1e-4f)) && i <= int(std::ceil(hi - 1e-4f));
+    const float th = i % 5 == 0 ? 1.6f : 1.f;
+    const juce::Line<float> ln(cx + r0 * std::sin(a), cy - r0 * std::cos(a), cx + r1 * std::sin(a), cy - r1 * std::cos(a));
+    if (lit) { g.setColour(ACC.withAlpha(active ? 0.3f : 0.15f)); g.drawLine(ln, th + (active ? 3.5f : 2.f)); }
+    g.setColour(lit ? ACC : i == 10 ? DIM : FAINT);
+    g.drawLine(ln, th);
   }
   juce::Path track; track.addCentredArc(cx, cy, rad - 6, rad - 6, 0, a0, a1, true);
   g.setColour(LINE); g.strokePath(track, juce::PathStrokeType(7.f));
   juce::Path val; val.addCentredArc(cx, cy, rad - 6, rad - 6, 0, juce::jmin(mid, ang), juce::jmax(mid, ang), true);  // from the middle: "as designed"
-  glowStroke(g, val, ACC, 7.f);
+  if (!off) glowStroke(g, val, ACC, active ? 9.f : 7.f);
   g.setColour(ACC); g.strokePath(val, juce::PathStrokeType(7.f));
   g.setColour(s.isMouseOverOrDragging() ? BTNH : BTN); g.fillEllipse(cx - rad + 16, cy - rad + 16, (rad - 16) * 2, (rad - 16) * 2);
-  g.setColour(FG);
+  g.setColour(s.isMouseButtonDown() ? ACC : FG);
   const float r2 = rad - 20;
   g.drawLine(cx + 6 * std::sin(ang), cy - 6 * std::cos(ang), cx + r2 * std::sin(ang), cy - r2 * std::cos(ang), 3.f);
   g.setFont(mono(13.f, true)); g.setColour(DIM);

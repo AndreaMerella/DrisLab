@@ -48,7 +48,14 @@ export function createSimple({ params, master, onMacro, onRender }) {
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 64 64');
     const arc = (a0, a1) => { const p = (a) => [32 + 26 * Math.cos(a), 32 + 26 * Math.sin(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0},${y0} A26,26 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1},${y1}`; };
     const A0 = Math.PI * 0.75, A1 = Math.PI * 2.25;
-    svg.innerHTML = `<path class="k-track" d="${arc(A0, A1)}"/><path class="k-val"/><line class="k-ptr" x1="32" y1="32" x2="32" y2="10"/><circle class="k-mid" cx="32" cy="5" r="1.5"/>`;
+    // a ring of tick lines round the knob: the ones between the middle and the pointer light up
+    let ticks = '';
+    for (let i = 0; i <= 20; i++) {
+      const a = A0 + ((A1 - A0) * i) / 20, r0 = 29.5, r1 = i % 5 === 0 ? 32.5 : 31.5;
+      ticks += `<line class="k-tick${i % 5 === 0 ? ' big' : ''}" x1="${32 + r0 * Math.cos(a)}" y1="${32 + r0 * Math.sin(a)}" x2="${32 + r1 * Math.cos(a)}" y2="${32 + r1 * Math.sin(a)}"/>`;
+    }
+    svg.innerHTML = `<g class="k-ticks">${ticks}</g><path class="k-track" d="${arc(A0, A1)}"/><path class="k-val"/><line class="k-ptr" x1="32" y1="32" x2="32" y2="10"/><circle class="k-mid" cx="32" cy="5" r="1.5"/>`;
+    const tickEls = [...svg.querySelectorAll('.k-tick')];
     const val = h('b', {}), el = h('div', { class: 'knob', 'data-macro': name, title: `${tip} · drag up/down · double-click = back to the preset` }, svg, h('span', { class: 'k-name' }, name), val, h('span', { class: 'k-range' }, range));
     draw[name] = () => {
       const v = vals[name], a = A0 + (A1 - A0) * v;
@@ -56,6 +63,8 @@ export function createSimple({ params, master, onMacro, onRender }) {
       svg.querySelector('.k-ptr').setAttribute('transform', `rotate(${(a * 180) / Math.PI + 90} 32 32)`);
       val.textContent = Math.round(v * 100);
       el.classList.toggle('moved', Math.abs(v - 0.5) > 0.01);
+      const at = v * 20, lo = Math.min(10, at), hi = Math.max(10, at);
+      tickEls.forEach((t, i) => t.classList.toggle('lit', Math.abs(v - 0.5) > 0.01 && i >= Math.floor(lo + 1e-6) && i <= Math.ceil(hi - 1e-6)));
     };
     const set = (v) => { vals[name] = clamp(v, 0, 1); draw[name](); apply(name); };
     el.addEventListener('pointerdown', (e) => {
@@ -65,7 +74,12 @@ export function createSimple({ params, master, onMacro, onRender }) {
       const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
     });
-    el.addEventListener('wheel', (e) => { e.preventDefault(); set(vals[name] + (e.deltaY < 0 ? 0.03 : -0.03)); }, { passive: false });
+    // turning with the scroll wheel lights the knob up the same way as dragging, then it settles
+    let wheelT = 0;
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault(); set(vals[name] + (e.deltaY < 0 ? 0.03 : -0.03));
+      el.classList.add('drag'); clearTimeout(wheelT); wheelT = setTimeout(() => el.classList.remove('drag'), 450);
+    }, { passive: false });
     el.addEventListener('dblclick', () => set(0.5));
     draw[name]();
     return el;

@@ -132,3 +132,11 @@ html[data-theme] .btn.icon { display: inline-flex; align-items: center; justify-
 .brand { display: inline-flex; align-items: center; }
 .brand .mark { width: 20px; height: 16px; margin-right: 9px; fill: currentColor; }
 .brand .mark .lit { fill: var(--sig); filter: drop-shadow(0 0 3px var(--glow-c, transparent)); }
+/* knobs: lit ticks glow; while you turn one, the whole ring brightens */
+html[data-theme] .knob .k-tick.lit { filter: drop-shadow(0 0 2px var(--glow-c)); }
+html[data-theme] .knob .k-val { transition: filter 0.3s; }
+html[data-theme] .knob.drag .k-val { filter: drop-shadow(0 0 6px var(--glow-c)); }
+html[data-theme] .knob.drag .k-tick.lit { filter: drop-shadow(0 0 4px var(--glow-c)); }
+html[data-theme] .knob.drag .k-ptr { filter: drop-shadow(0 0 3px var(--glow-c)); }
+html[data-theme] .knob.drag .k-track { stroke: var(--line); }
+html[data-theme] .knob { border-radius: calc(var(--r) * 2); } html[data-theme] .knob:hover { border-color: transparent; background: var(--dim-a); }
