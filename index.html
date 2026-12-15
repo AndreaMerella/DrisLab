@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DRIS LAB — experimental audio platform</title>
 <meta name="claude:search" content="A dark, brutalist browser instrument for ambient, IDM, breakcore, glitch and vaporwave built from environmental sound. One generated or recorded sound (rain, surf, forest, electric piano, microphone) is carved into four playable voices, run through a patchable effects graph, layered with a chord engine and played by live code that mutates while it plays. Includes style presets, a randomizer, a guided tour and a plain-language coding guide.">
 <meta name="description" content="Ambient, IDM, breakcore, glitch and vaporwave from environmental sound: one source, four voices, chords, a self-mutating patch and live code.">
@@ -27,6 +27,8 @@
     <button class="btn" data-view="FULL">FULL</button>
   </div>
 
+  <button id="more" class="btn more" aria-expanded="false" title="more controls">☰ MORE</button>
+
   <div class="grp transport">
     <button id="play" class="btn big" title="play (Space)">▶ PLAY</button>
     <button id="stop" class="btn big" title="stop (Space or Ctrl/Cmd + .)">■ STOP</button>
@@ -40,24 +42,24 @@
     <button class="btn" data-bpm="172">172</button>
   </div>
 
-  <div class="grp">
+  <div class="grp opt">
     <label class="slider" title="DRIFT — tape wobble: pitch wow, loose timing, a wandering top end"><span class="lbl">DRIFT</span><input id="drift" type="range" min="0" max="100" value="20"><b id="drift-v">20</b></label>
     <label class="slider" title="SPACE — how much of everything goes into the big master room"><span class="lbl">SPACE</span><input id="space" type="range" min="0" max="100" value="25"><b id="space-v">25</b></label>
   </div>
 
-  <div class="grp">
+  <div class="grp opt">
     <button id="auto" class="btn on" title="let the rules in the code (or default ones) slowly change the patch while it plays">AUTO-MUTATE ●</button>
     <button id="mutate-now" class="btn" title="mutate once now (M)">⟁</button>
   </div>
 
-  <div class="grp seg" role="group" aria-label="Clock sync" title="tempo sync with VNGRD tabs (BroadcastChannel) and MIDI clock">
+  <div class="grp seg opt" role="group" aria-label="Clock sync" title="tempo sync with VNGRD tabs (BroadcastChannel) and MIDI clock">
     <span class="lbl">SYNC</span>
     <button class="btn on" data-sync="OFF">OFF</button>
     <button class="btn" data-sync="MASTER">MASTER</button>
     <button class="btn" data-sync="FOLLOWER">FOLLOWER</button>
   </div>
 
-  <div class="grp right">
+  <div class="grp right opt">
     <button id="render-top" class="btn sig" title="render a seamless loop (length set in the SIMPLE panel) as a WAV">⤓ EXPORT LOOP</button>
     <button id="mic" class="btn" title="MIC IN — your microphone / instrument plays live over the music, and BOUNCE WAV records both. Use headphones (speakers + mic = feedback)">MIC IN</button>
     <button id="bounce" class="btn" title="record exactly what you hear to a WAV file — press again to stop">BOUNCE WAV</button>
@@ -93,9 +95,10 @@
   <section class="pane">
     <div class="pane-head">
       <span>PATCH <i class="sub">effects routing</i></span>
-      <span class="hint">click ● then ○ to connect · click a cable to cut · drag numbers · hover for names</span>
+      <span class="hint mouse">click ● then ○ to connect · click a cable to cut · drag numbers · hover for names</span>
+      <span class="hint touch">tap ● then ○ to connect · tap a cable to cut · drag numbers · swipe sideways</span>
     </div>
-    <svg id="graph" class="graph" preserveAspectRatio="xMidYMin meet"></svg>
+    <div class="graph-scroll"><svg id="graph" class="graph" preserveAspectRatio="xMidYMin meet"></svg></div>
   </section>
 
   <section class="pane code">

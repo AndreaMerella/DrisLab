@@ -394,3 +394,82 @@ body.midi-learn #midi { outline: none; }
 .getapp a.btn { color: var(--fg); text-decoration: none; }
 .dl a.btn { text-align: center; }
 .getapp a.btn.sig { color: #000; }
+
+/* ── phones ── */
+.graph-scroll { min-height: 0; height: 100%; overflow: hidden; }
+.btn.more { display: none; }
+.dv, .graph .pv { touch-action: none; }
+@media (max-width: 640px) {
+  body { font-size: 12px; padding-bottom: env(safe-area-inset-bottom); grid-template-columns: minmax(0, 1fr); }
+  .strip, .work, body.simple .work { grid-template-columns: minmax(0, 1fr); }
+  .pane, .pane.code { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .console { overflow-wrap: anywhere; }
+  .top {
+    position: sticky; top: 0; z-index: 20; background: var(--bg);
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px; gap: 8px;
+  }
+  .brand { font-size: 13px; }
+  .btn.more { display: inline-block; margin-left: auto; order: 1; }
+  .grp.transport { order: 2; flex: 1; }
+  .grp.transport .btn { flex: 1; padding: 10px 8px; font-size: 13px; }
+  .top > .grp:not(.transport):not(.view):not(.opt) { order: 3; }
+  .grp.view { order: 0; }
+  .top .opt { display: none; order: 4; width: 100%; flex-wrap: wrap; }
+  body.more-open .top .opt { display: flex; }
+  .grp.right { gap: 6px; }
+  #scope { display: none; }
+  .top .btn, .presets .btn, .genres .btn, .srcbar .btn, .render .row .btn, .liverow .btn { min-height: 36px; padding: 6px 10px; }
+  #bpm { height: 36px; }
+  input[type=range] { width: 110px; height: 32px; }
+  .slider { flex: 1; }
+  .soundbar, .srcbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 7px 12px; }
+  .soundbar::-webkit-scrollbar, .srcbar::-webkit-scrollbar { display: none; }
+  .soundbar { flex-wrap: wrap; }
+  .genres { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .genres .btn, .srcbar .btn, .srcbar .lbl, .srcbar .sgrp { flex: none; }
+  .presets { padding: 6px 0 0; border-top: 0; }
+  .inst-body { padding: 8px 12px 10px; }
+  .macros { gap: 14px; padding: 8px 12px 14px; }
+  .knobs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .knob { width: auto; }
+  .knob svg { width: 76px; height: 76px; }
+  .render { min-width: 0; width: 100%; }
+  .render .btn.big { padding: 14px; font-size: 14px; }
+  .liverow { padding: 7px 12px; gap: 6px; }
+  .scenes { flex-wrap: wrap; }
+  .tapes-lbl { margin-left: 0; padding-left: 0; border-left: 0; }
+  .tapes { flex-basis: 100%; }
+  .pane-head { padding: 6px 12px; flex-wrap: wrap; }
+  .pane-head .hint { white-space: normal; }
+  .graph-scroll { overflow-x: auto; height: auto; -webkit-overflow-scrolling: touch; }
+  .graph { min-width: 760px; height: 420px; }
+  .pane.code { grid-template-rows: auto 60vh auto 120px; }
+  .gutter, .hl, .editor textarea { font-size: 13px; }
+  .status { gap: 8px; padding: 6px 12px; }
+  .steps { grid-template-columns: repeat(16, 1fr); flex: 1; }
+  #voice-hint, .mutlog, .status .spacer { display: none; }
+  .overlay { padding: 10px; place-items: start center; overflow-y: auto; }
+  .overlay .card { padding: 18px 16px; max-width: 100%; }
+  .overlay .card.wide { max-height: none; }
+  .brand.big { font-size: 22px; }
+  .lead { font-size: 13px; }
+  .overlay .row .btn { flex: 1 1 auto; min-height: 40px; }
+  .tour-card { left: 8px !important; right: 8px; max-width: none; width: auto !important; }
+  .drawer-scroll { padding: 4px 12px 24px; }
+}
+.hint.touch { display: none; }
+@media (max-width: 640px) { .pane-head .hint.mouse { display: none; } .pane-head .hint.touch { display: inline; } }
+@media (max-width: 640px) {
+  .tabrow { padding-left: 12px; }
+  .tabs { flex: 1 1 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabrow .tab { flex: none; padding: 10px 12px; }
+  .tab kbd { display: none; }
+  .pads, .pads.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pad { min-width: 0; }
+  .arch, .noise-inst { grid-template-columns: minmax(0, 1fr); }
+  .pad-top { flex-wrap: wrap; }
+  .pad-vals { gap: 4px 10px; }
+  .pad { padding: 10px; }
+  .pad-what { white-space: normal; }
+}

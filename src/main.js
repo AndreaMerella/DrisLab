@@ -391,6 +391,12 @@ $('.pane.code').append(guide.el);
 $('#how').onclick = () => guide.toggle();
 const openHelp = () => helpCard({ onTour: () => tour(), onCode: () => { setView('FULL'); guide.open(); } });
 $('#help').onclick = openHelp;
+// phones: the secondary top-bar controls fold behind ☰ MORE
+$('#more').onclick = () => {
+  const open = document.body.classList.toggle('more-open');
+  $('#more').classList.toggle('on', open);
+  $('#more').setAttribute('aria-expanded', String(open));
+};
 const explainEl = $('#explain b');
 const ta = $('#editor textarea');
 const explainNow = () => {
