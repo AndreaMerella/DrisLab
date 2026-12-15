@@ -91,6 +91,10 @@ const RECIPES = [
   ['Play the snare backwards', `set('HIT.rev', 1)`],
   ['Slowly sweep a filter forever', `rule('nudge', { every: 1, target: 'FILT.cut', range: [400, 6000] })`],
   ['Rotate the grain pattern every 2 bars', `rule('shift', { every: 2, voice: 'GRAIN' })`],
+  ['Melt the melody into echoes over 4 bars', `mix('BAND', { echo: [0, 0.7] }, { over: 4 })`],
+  ['Drop the drums every 8th bar', `every(8, () => mix('HIT', { mute: true }))`],
+  ['Put the chords far away in a huge room', `mix('PAD', { level: -4, room: 0.6 }); mix('ROOM', { size: 6 })`],
+  ['A slow auto-pan on the grains', `mix('GRAIN', { pan: sine(4, -0.8, 0.8) })`],
 ];
 
 const GUIDE = `
@@ -146,6 +150,11 @@ Chords move smoothly by themselves (automatic voice-leading).</p>
 </table>
 <p><code>source('rain', 3)</code> swaps the whole sound (3 = which variation). Add tools: <code>source('rhodes', 2, ['vapor', 'rev'])</code>.
 Sounds: rain forest waves fan hum · chord rhodes choir glass · break glitch metal.</p></section>
+
+<section><h3>Mixing from the code</h3>
+<p><code>mix('BAND', { level: -6, pan: 0.3, room: 0.4, echo: 0.2 })</code> works the desk: level in dB (0 = as designed), pan −1…1, and how much goes to the <b>ROOM</b> reverb and the <b>ECHO</b>. <code>mute: true</code> · <code>solo: true</code>.</p>
+<p>Write a value as <code>[from, to]</code> and it glides: <code>mix('PAD', { level: [-30, 0] }, { over: 8 })</code> fades the chords in over 8 bars. The returns: <code>mix('ROOM', { size: 6 })</code> · <code>mix('ECHO', { fb: 0.6 })</code> · <code>mix('MASTER', { level: -3 })</code>.</p>
+<p>This is what makes the mix part of the piece: <code>every(8, () =&gt; mix('HIT', { mute: true }))</code> drops the drums on every 8th bar, by itself.</p></section>
 
 <section><h3>Making it move</h3>
 <p><code>every(4, () => …)</code> — do something only every 4th bar. <code>choose([a, b, c])</code> picks one at random each bar. <code>rand(0.2, 0.8)</code> a random number.</p>
@@ -226,11 +235,12 @@ export function explain(line) {
     if (m[1] === 'shift') return `${when}: rotate ${v ? v[1] : 'a voice'}'s pattern so it lands differently`;
     if (m[1] === 'rewire') return `${when}: move one cable in the patch`;
   }
+  if ((m = /^mix\(\s*['"](\w+)['"]/.exec(l))) return /\[[^\]]*,[^\]]*\]/.test(l) ? `the mixer: ${m[1]} glides to a new setting (over: how many bars)` : `the mixer: sets ${m[1]}'s level / pan / sends — the same controls as the MIXER`;
   if (/^rule\(/.test(l)) return 'a mutation rule — changes the piece over time while AUTO-MUTATE is on';
   if (/^(play|synth|tone|noise)\(/.test(l)) return 'a classic KIT sound from the original DrisLab, played where the cursor is (beat()/wait() move the cursor)';
   if (/^(beat|wait)\(/.test(l)) return 'moves the time cursor forward — the next play()/synth()/hit() happens later in the bar';
   if (/^(loop)\(/.test(l)) return 'repeats what is inside a number of times';
-  return 'JavaScript — anything goes, as long as it ends up calling seq(), chords(), set()…';
+  return 'JavaScript — anything goes, as long as it ends up calling seq(), chords(), mix(), set()…';
 }
 
 // ───────────── HELP card: workflows + entry points ─────────────

@@ -16,9 +16,17 @@
 // chords('Am9 Fmaj7 - G', { style: 'pad', bars: 1, rhythm: 'x . . x | ...' })
 //   one chord per bar (or per `bars`), '-' holds the previous chord one more slot.
 //   Without rhythm each chord is held; with rhythm it is re-struck on each hit.
+//
+// mix(channel, { level, pan, mute, solo, room, echo }, { over: bars })
+//   the mixing desk, from the score. channel: HIT SUB BAND GRAIN PAD · ROOM ECHO · MASTER
+//   level in dB (0 = as designed, -60 = off) · pan -1..1 · room/echo = send amounts 0..1
+//   ROOM also takes size (seconds), ECHO takes fb (0..0.85), MASTER takes level.
+//   A value written [from, to] glides across `over` bars (default 1):
+//     mix('BAND', { echo: [0, 0.7] }, { over: 4 })     // the melody slowly melts into echoes
+//     every(8, () => mix('HIT', { mute: true }))        // drums drop out every 8th bar
 
 export const VERBS = [
-  'seq', 'p', 'hit', 'chords', 'set', 'source', 'rule', 'mutate', 'every', 'bar',
+  'seq', 'p', 'hit', 'chords', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
   'noise', 'play', 'synth', 'tone',
   'bpm', 'tempo', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
@@ -27,6 +35,16 @@ export const VERBS = [
 export function compile(code) {
   // SyntaxError surfaces here, before anything is swapped in
   return new Function(...VERBS, '"use strict";\n' + code);
+}
+
+// mix() → MIX.* params (the same keys the MIXER shows)
+const MIX_KEYS = { level: 'LEVEL', pan: 'PAN', mute: 'MUTE', solo: 'SOLO', room: 'ROOM', echo: 'ECHO', size: 'SIZE', fb: 'FB' };
+export function mixKey(channel, field) {
+  const ch = String(channel).toUpperCase(), f = MIX_KEYS[String(field).toLowerCase()];
+  if (!f) throw new Error(`mix: unknown setting "${field}" — use ${Object.keys(MIX_KEYS).join(' ')}`);
+  if (ch === 'MASTER') { if (f !== 'LEVEL') throw new Error('mix: MASTER only takes level'); return 'MIX.MASTER'; }
+  if ((ch === 'ROOM' || ch === 'ECHO') && !['LEVEL', 'SIZE', 'FB'].includes(f)) throw new Error(`mix: ${ch} takes level${ch === 'ROOM' ? ' and size' : ' and fb'}`);
+  return `MIX.${ch}.${f}`;
 }
 
 const GHOST = new Set(['GRAIN', 'HIT', 'CRACK', 'PINK', 'SCAN']);
@@ -64,7 +82,7 @@ function euclidean(steps, pulses) {
 // returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
 export function runCycle(fn, env) {
   const events = [], seqs = [], rules = [];
-  let cur = 0, chordEnd = 0;
+  let cur = 0, chordEnd = 0, rampEnd = 0;
   const up = (s) => String(s).toUpperCase();
   const api = {
     seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), opts }); },
@@ -92,6 +110,18 @@ export function runCycle(fn, env) {
     },
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
     set(key, val) { events.push({ pos: cur, kind: 'set', key: String(key), val: +val }); },
+    mix(channel, settings = {}, opts = {}) {
+      const over = Math.max(1 / 16, opts.over || 1) * 16;   // in steps
+      for (const [field, raw] of Object.entries(settings)) {
+        const key = mixKey(channel, field);
+        const num = (v) => (typeof v === 'boolean' ? (v ? 1 : 0) : +v);
+        if (Array.isArray(raw) && raw.length === 2) {         // glide [from, to] across `over`
+          const a = num(raw[0]), b = num(raw[1]), n = Math.max(1, Math.round(over));
+          for (let i = 0; i <= n; i++) events.push({ pos: cur + Math.min(over - 0.01, (i * over) / n), kind: 'set', key, val: a + (b - a) * (i / n) });
+          rampEnd = Math.max(rampEnd, cur + over);
+        } else events.push({ pos: cur, kind: 'set', key, val: num(raw) });
+      }
+    },
     // applies when the program is (re)evaluated, so the SOURCE buttons still work afterwards
     // source('rain', 3) · source('rhodes', 2, ['vapor']) — sample tools as a list
     source(kind, seed = 1, fx = []) { if (env.fresh) events.push({ pos: cur, kind: 'source', src: kind, seed, fx }); },
@@ -122,7 +152,7 @@ export function runCycle(fn, env) {
   fn(...VERBS.map((v) => (v === 'bar' ? env.bar : api[v])));
 
   // cycle length: whole bars covering the cursor and the longest seq
-  let bars = Math.max(1, Math.ceil(Math.max(cur, chordEnd) / 16 - 1e-9));
+  let bars = Math.max(1, Math.ceil(Math.max(cur, chordEnd, rampEnd - 1e-6) / 16 - 1e-9));
   for (const s of seqs) bars = Math.max(bars, s.opts.bars || 1);
   for (const s of seqs) {
     const n = s.steps.length; if (!n) continue;

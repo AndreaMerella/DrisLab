@@ -14,7 +14,8 @@ void Mixer::define(Params& P) {
     const std::string k = std::string("MIX.") + kStripNames[i] + ".";
     auto& s = ch[size_t(i)];
     P.define(k + "LEVEL", &s.vol, -60, 6, 0, 0, false, re);
-    P.define(k + "PAN", &s.pan, -1, 1, 0, 0, false, re);
+    static const float kPan[kStrips] = {-0.35f, 0.f, -0.2f, 0.45f, 0.f};  // as the web app spreads its voices
+    P.define(k + "PAN", &s.pan, -1, 1, kPan[i], 0, false, re);
     P.define(k + "MUTE", &s.mute, 0, 1, 0, 1, false, re);
     P.define(k + "SOLO", &s.solo, 0, 1, 0, 1, false, re);
     P.define(k + "ROOM", &s.room, 0, 1, 0, 0, false, re);

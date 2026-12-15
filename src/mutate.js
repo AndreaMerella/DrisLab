@@ -23,7 +23,7 @@ export class Mutator {
       switch (r.kind) {
         case 'rewire': msg = this.graph.rewireRandom(); break;
         case 'nudge': {
-          const keys = r.target ? [r.target] : this.params.keys().filter((k) => !/\.(POS|PITCH|HOLD|DIV|PEAK|SR|MODE|SIZE|DAMP|REV|VOL|OCT|STYLE|ATTACK|RELEASE|BITS)$/i.test(k));
+          const keys = r.target ? [r.target] : this.params.keys().filter((k) => !k.startsWith('MIX.') && !/\.(POS|PITCH|HOLD|DIV|PEAK|SR|MODE|SIZE|DAMP|REV|VOL|OCT|STYLE|ATTACK|RELEASE|BITS)$/i.test(k));
           const k = keys[Math.floor(Math.random() * keys.length)];
           if (k) { const sp = this.params.spec(k), range = r.range || (r.target ? null : [sp.min + (sp.max - sp.min) * 0.1, sp.min + (sp.max - sp.min) * 0.7]); const v = this.params.nudge(k, range); msg = `nudge ${k.toLowerCase()} → ${(+v).toFixed(2)}`; this._flashParam(k); }
           break;

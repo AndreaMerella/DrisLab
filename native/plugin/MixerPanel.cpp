@@ -73,6 +73,7 @@ void MixerPanel::set(const juce::String& key, double v) {
 }
 
 void MixerPanel::bind(juce::Slider& s, const juce::String& key, double def) {
+  if (auto* sp = eng.params().spec(key.toStdString())) def = sp->def;  // the param's own default (pans differ per voice)
   s.setDoubleClickReturnValue(true, def);
   s.onValueChange = [this, &s, key] { set(key, s.getValue()); };
   sliders.push_back({&s, key});
