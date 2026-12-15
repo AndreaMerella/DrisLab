@@ -20,7 +20,7 @@ juce_add_plugin(DrisLab
   AU_MAIN_TYPE kAudioUnitType_MusicDevice
   ICON_BIG ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png)
 
-juce_add_binary_data(DrisAssets SOURCES assets/JetBrainsMono-Regular.ttf assets/JetBrainsMono-Bold.ttf assets/Barlow-Medium.ttf assets/Barlow-SemiBold.ttf assets/icon.png)
+juce_add_binary_data(DrisAssets SOURCES assets/JetBrainsMono-Regular.ttf assets/JetBrainsMono-Bold.ttf assets/Barlow-Medium.ttf assets/Barlow-SemiBold.ttf assets/icon.png assets/logo.png)
 
 target_sources(DrisLab PRIVATE PluginProcessor.cpp PluginEditor.cpp MixerPanel.cpp)
 target_compile_definitions(DrisLab PUBLIC

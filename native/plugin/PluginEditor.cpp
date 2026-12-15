@@ -1,7 +1,6 @@
 #include "PluginEditor.h"
 
 #include "BinaryData.h"
-#include "Brand.h"
 
 #if JucePlugin_Build_Standalone
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
@@ -674,14 +673,11 @@ void DrisEditor::paint(juce::Graphics& g) {
   // top bar
   g.setColour(PANEL); g.fillRect(topArea);
   g.setColour(LINE); g.drawHorizontalLine(topArea.getBottom(), 0, float(getWidth()));
-  {  // logo: the app icon + the NOKT wordmark
-    static const juce::Image icon = juce::ImageCache::getFromMemory(BinaryData::icon_png, BinaryData::icon_pngSize);
-    static const juce::Path word = juce::Drawable::parseSVGPath(brand::kWordmark);
-    const float ih = 34.f, x = topArea.getX() + 16.f, cy = topArea.getCentreY();
-    g.drawImage(icon, juce::Rectangle<float>(x - 3, cy - ih / 2 - 3, ih + 6, ih + 6), juce::RectanglePlacement::centred);
-    const float cap = 15.f, s = cap / 100.f;
-    g.setColour(FG);
-    g.fillPath(word, juce::AffineTransform::scale(s).translated(x + ih + 10.f, cy - cap / 2 - 0.f));
+  {  // logo: the NOKT wordmark (brand/build.cjs renders it at 4× for a crisp downscale)
+    static const juce::Image logo = juce::ImageCache::getFromMemory(BinaryData::logo_png, BinaryData::logo_pngSize);
+    const float h = 17.f * 1.16f, w = h * logo.getWidth() / juce::jmax(1, logo.getHeight());
+    g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+    g.drawImage(logo, juce::Rectangle<float>(topArea.getX() + 16.f, topArea.getCentreY() - h / 2, w, h), juce::RectanglePlacement::centred);
   }
   // steps + bar
   if (!stepsArea.isEmpty()) {

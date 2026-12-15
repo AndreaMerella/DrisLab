@@ -1,84 +1,74 @@
-// NOKT brand assets — one script makes every logo, icon and the share card, so they never drift.
+// NOKT brand assets — one script makes every logo, icon, the share card and the native header path.
+// The logo is the name: NOKT in Unbounded SemiBold (OFL, by NaN) as outlines, with the O replaced by
+// an eclipse — an orange ring of light round a dark moon. The icon is the eclipse alone on black.
 // Run from a folder that has: npm i opentype.js @fontsource/unbounded playwright
 //   node /path/to/brand/build.cjs <repo root>
-// The wordmark is Unbounded SemiBold (OFL, by NaN) converted to outlines; no font ships with it.
 const opentype = require('opentype.js'); const fs = require('fs'); const path = require('path');
 const { chromium } = require('playwright');
 const ROOT = process.argv[2] || path.resolve(__dirname, '..');
-const INK = '#f2f2f0', BLACK = '#0a0a0b', SIG = '#ff5a1f';
+const INK = '#ffffff', BLACK = '#000000', SIG = '#ff4a00';
 const font = opentype.parse(fs.readFileSync(require.resolve('@fontsource/unbounded/files/unbounded-latin-600-normal.woff')).buffer.slice(0));
 
-// wordmark: NOKT with a little tracking, as one path whose cap height = 100 units, baseline at y=100
+// eclipse as one even-odd path (the dark moon is a hole, so it works on any background).
+// centred at (cx, 50); r = 53 gives round shapes the overshoot they need next to flat capitals.
+const R = 53, MOON = { dx: 9, dy: -7, r: R * 0.745 };  // leaves a hairline of light all round
+const circ = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const eclipse = (cx) => circ(cx, 50, R) + circ(cx + MOON.dx, 50 + MOON.dy, MOON.r);
+
+// NOKT laid out with tracking; cap height 100, baseline y = 100; the O is left out and its centre kept
 function wordmark() {
   const size = 100 / (font.tables.os2.sCapHeight / font.unitsPerEm), track = 0.04 * size;
-  let x = 0, d = '';
-  for (const ch of 'NOKT') { const g = font.charToGlyph(ch); d += g.getPath(x, 100, size).toPathData(2); x += (g.advanceWidth / font.unitsPerEm) * size + track; }
-  return { d, w: x - track };
-}
-// mark: one sound's envelope (sharp attack, long decay) carved into four voices, the attack lit.
-// Drawn in a 100×100 box, centred.
-function mark(ink = INK, lit = SIG, id = 'm') {
-  const x0 = 2, x1 = 98, cy = 50, N = 160, H = 86;
-  const env = (x) => { const t = (x - x0) / (x1 - x0); return (H / 2) * 1.79 * Math.sin(Math.PI * t) ** 0.55 * (1 - t) ** 1.25; };
-  const top = [], bot = [];
-  for (let i = 0; i <= N; i++) { const x = x0 + ((x1 - x0) * i) / N, e = Math.max(0, env(x)); top.push(`${x.toFixed(2)} ${(cy - e).toFixed(2)}`); bot.push(`${x.toFixed(2)} ${(cy + e).toFixed(2)}`); }
-  const shape = `M${top.join(' L')} L${bot.reverse().join(' L')} Z`;
-  const cuts = [26, 48, 70], gap = 3.6;
-  const segs = [[-1, cuts[0] - gap / 2], [cuts[0] + gap / 2, cuts[1] - gap / 2], [cuts[1] + gap / 2, cuts[2] - gap / 2], [cuts[2] + gap / 2, 101]];
-  return `<defs>${segs.map(([a, b], i) => `<clipPath id="${id}${i}"><rect x="${a}" y="-1" width="${b - a}" height="102"/></clipPath>`).join('')}</defs>` +
-    segs.map((_, i) => `<path d="${shape}" fill="${i === 0 ? lit : ink}" clip-path="url(#${id}${i})"/>`).join('');
+  let x = 0, d = '', ocx = 0;
+  for (const ch of 'NOKT') {
+    const g = font.charToGlyph(ch), p = g.getPath(x, 100, size);
+    if (ch === 'O') { const bb = p.getBoundingBox(); ocx = (bb.x1 + bb.x2) / 2; } else d += p.toPathData(2);
+    x += (g.advanceWidth / font.unitsPerEm) * size + track;
+  }
+  return { d, w: x - track, ocx };
 }
 const W = wordmark();
-// lockup: mark (height 1.5 × cap) + gap + wordmark, viewBox fitted
-function lockup(ink) {
-  const mh = 150, gap = 54, w = mh + gap + W.w;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -25 ${w.toFixed(1)} 150" role="img" aria-label="NOKT">
-<g transform="translate(0 -25) scale(1.5)">${mark(ink, SIG, 'l' + ink.slice(1))}</g>
-<path transform="translate(${mh + gap} 0)" d="${W.d}" fill="${ink}"/></svg>`;
-}
-// app icon tile (1024), flat: black, the mark centred, optical nudge left (the shape points right)
-function icon({ inset = 0.2, radius = 0, bg = BLACK } = {}) {
-  const s = 1024 * (1 - 2 * inset), o = 1024 * inset;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-${radius ? `<rect width="1024" height="1024" rx="${radius}" fill="${bg}"/>` : `<rect width="1024" height="1024" fill="${bg}"/>`}
-<g transform="translate(${o + 18} ${o}) scale(${s / 100})">${mark()}</g></svg>`;
+const logo = (ink) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -8 ${(W.w + 8).toFixed(1)} 116" role="img" aria-label="NOKT">
+<path d="${W.d}" fill="${ink}"/><path d="${eclipse(W.ocx)}" fill="${SIG}" fill-rule="evenodd"/></svg>`;
+// icon tile: the eclipse alone, centred on black
+function icon({ inset = 0.24, radius = 0, tile = 1024, pad = 0 } = {}) {
+  const box = tile - 2 * pad, d = box * (1 - 2 * inset), k = d / (2 * R);
+  const bg = radius ? `<rect x="${pad}" y="${pad}" width="${box}" height="${box}" rx="${radius}" fill="${BLACK}"/>` : `<rect width="${tile}" height="${tile}" fill="${BLACK}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${tile} ${tile}">${bg}
+<g transform="translate(${tile / 2} ${tile / 2}) scale(${k}) translate(0 -50)"><path d="${eclipse(0)}" fill="${SIG}" fill-rule="evenodd"/></g></svg>`;
 }
 function og() {
-  const scale = 1.25, lw = (150 + 54 + W.w) * scale;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="${BLACK}"/>
-<g transform="translate(${(1200 - lw) / 2} 200) scale(${scale})">
-  <g transform="translate(0 -25) scale(1.5)">${mark(INK, SIG, 'og')}</g>
-  <path transform="translate(204 0)" d="${W.d}" fill="${INK}"/>
-</g>
-<text x="600" y="430" text-anchor="middle" fill="#9b9ba0" font-family="Barlow, sans-serif" font-size="34" letter-spacing="0.5">One sound becomes a whole piece.</text>
-<text x="600" y="560" text-anchor="middle" fill="#5e5e63" font-family="Barlow, sans-serif" font-size="22" letter-spacing="3">VST3 · AU · STANDALONE · BROWSER</text>
-</svg>`;
+  const cap = 150, k = cap / 100, w = W.w * k;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${BLACK}"/>
+<g transform="translate(${(1200 - w) / 2} ${315 - cap / 2}) scale(${k})"><path d="${W.d}" fill="${INK}"/><path d="${eclipse(W.ocx)}" fill="${SIG}" fill-rule="evenodd"/></g></svg>`;
 }
 (async () => {
   const out = (p, s) => fs.writeFileSync(path.join(ROOT, p), s);
-  out('brand/nokt-mark.svg', icon({ inset: 0.2, radius: 230 }));
-  out('brand/nokt-logo-light.svg', lockup(INK));
-  out('brand/nokt-logo-dark.svg', lockup('#111114'));
+  out('brand/nokt-logo-light.svg', logo(INK));
+  out('brand/nokt-logo-dark.svg', logo('#111114'));
+  out('brand/nokt-mark.svg', icon({ inset: 0.24, radius: 230 }));
   out('icons/logo.svg', icon({ inset: 0.16, radius: 230 }));
-  out('brand/wordmark.json', JSON.stringify({ capHeight: 100, width: +W.w.toFixed(2), d: W.d }));
-  out('native/plugin/Brand.h', `#pragma once\n// NOKT wordmark outlines (Unbounded SemiBold, OFL), generated by brand/build.cjs — cap height 100, baseline y=100.\nnamespace brand {\nconstexpr float kWordmarkWidth = ${W.w.toFixed(2)}f;\nconstexpr const char* kWordmark = "${W.d}";\n}  // namespace brand\n`);
-  const fontCss = ['400', '600'].map((w) => `@font-face{font-family:Barlow;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, `fonts/barlow-latin-${w}-normal.woff2`)).toString('base64')})}`).join('');
+  out('brand/wordmark.json', JSON.stringify({ capHeight: 100, width: +W.w.toFixed(2), d: W.d, eclipse: eclipse(W.ocx) }));
   const b = await chromium.launch(); const p = await b.newPage();
   const png = async (svg, size, file, transparent = false) => {
     await p.setViewportSize({ width: size, height: size });
-    await p.setContent(`<html><head><style>${fontCss}html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style></head><body>${svg}</body></html>`);
+    await p.setContent(`<html><head><style>html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style></head><body>${svg}</body></html>`);
     await p.locator('svg').screenshot({ path: path.join(ROOT, file), omitBackground: transparent });
   };
-  await png(icon({ inset: 0.2 }), 512, 'icons/icon-512.png');
-  await png(icon({ inset: 0.2 }), 192, 'icons/icon-192.png');
-  await png(icon({ inset: 0.2 }), 180, 'icons/apple-touch-icon.png');
-  await png(icon({ inset: 0.28 }), 512, 'icons/maskable-512.png');
-  await png(icon({ inset: 0.12, radius: 220 }), 32, 'icons/favicon-32.png', true);
-  await png(icon({ inset: 0.26, radius: 186 }).replace('<rect width="1024" height="1024" rx="186"', '<rect x="100" y="100" width="824" height="824" rx="186"'), 1024, 'native/plugin/assets/icon.png', true);
+  await png(icon({ inset: 0.24 }), 512, 'icons/icon-512.png');
+  await png(icon({ inset: 0.24 }), 192, 'icons/icon-192.png');
+  await png(icon({ inset: 0.24 }), 180, 'icons/apple-touch-icon.png');
+  await png(icon({ inset: 0.32 }), 512, 'icons/maskable-512.png');
+  await png(icon({ inset: 0.14, radius: 220 }), 32, 'icons/favicon-32.png', true);
+  await png(icon({ inset: 0.24, radius: 186, pad: 100 }), 1024, 'native/plugin/assets/icon.png', true);
+  // the app/plugin header draws this (ink = the lab-console charcoal), 4× its on-screen size
+  {
+    const h = 17 * 4 * 1.16, w = Math.ceil(h * (W.w + 8) / 116);
+    await p.setViewportSize({ width: w, height: Math.ceil(h) });
+    await p.setContent(`<html><head><style>html,body{margin:0;background:transparent}svg{display:block;width:${w}px;height:${Math.ceil(h)}px}</style></head><body>${logo('#1f2327')}</body></html>`);
+    await p.locator('svg').screenshot({ path: path.join(ROOT, 'native/plugin/assets/logo.png'), omitBackground: true });
+  }
   await p.setViewportSize({ width: 1200, height: 630 });
-  await p.setContent(`<html><head><style>${fontCss}html,body{margin:0}</style></head><body>${og()}</body></html>`);
-  await p.waitForTimeout(100);
+  await p.setContent(`<html><head><style>html,body{margin:0}</style></head><body>${og()}</body></html>`);
   await p.locator('svg').screenshot({ path: path.join(ROOT, 'icons/og.png') });
   await b.close();
   console.log('wordmark width at cap 100:', W.w.toFixed(1));

@@ -1,14 +1,14 @@
 {
   "name": "NOKT",
   "short_name": "NOKT",
-  "description": "One sound becomes a whole piece: four carved voices, chords, night-radio voices, a patch that mutates and live code.",
+  "description": "Instrument and plugin: four voices carved from one sound, chords, radio voices, a patch that mutates and live code.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
-  "background_color": "#0a0a0b",
+  "background_color": "#000000",
   "theme_color": "#cdd1cb",
   "categories": ["music", "entertainment"],
   "icons": [
