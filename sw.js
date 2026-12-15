@@ -1,7 +1,7 @@
 // DRIS LAB service worker: the app works offline once it has been opened.
 // Strategy: precache the app shell, then stale-while-revalidate — you get the cached
 // copy instantly and the newest one next time. Bump VERSION to drop old caches.
-const VERSION = 'dris-v1';
+const VERSION = 'dris-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/dris.css',
   'src/main.js', 'src/engine.js', 'src/params.js', 'src/clock.js', 'src/graph.js', 'src/fx.js', 'src/presets.js',
