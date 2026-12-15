@@ -15,6 +15,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DRIS LAB">
 <link rel="stylesheet" href="css/dris.css">
+<link rel="stylesheet" href="css/themes.css">
+<script>{ const q = new URLSearchParams(location.search).get('theme'); if (q) localStorage.setItem('dris:theme', q); const t = q || localStorage.getItem('dris:theme'); if (t && t !== 'classic') document.documentElement.dataset.theme = t; }</script>
 </head>
 <body>
 

@@ -1,0 +1,99 @@
+/* DRIS LAB themes — one palette for the site, the app and the icon.
+   Structure (shared): filled controls instead of an outline round every button, labels in a
+   condensed sans like the legends on a hardware panel, monospace only where you read code or
+   numbers. Colour: one signal colour for "sounding / do this", one for "the patch changed". */
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url(../fonts/ibm-plex-sans-condensed-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans Condensed"; src: url(../fonts/ibm-plex-sans-condensed-latin-600-normal.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../fonts/ibm-plex-mono-latin-600-normal.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url(../fonts/barlow-semi-condensed-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url(../fonts/barlow-semi-condensed-latin-600-normal.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(../fonts/barlow-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url(../fonts/barlow-latin-600-normal.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+
+/* ── TAPE ROOM: warm graphite, bone, tape-machine orange ── */
+html[data-theme="tape"] {
+  --bg: #1c1a18; --panel: #22201d; --bar: #181614;
+  --fg: #ede7db; --fg-2: #c9c1b3; --dim: #8d8679; --line: #2f2b27; --line-2: #3f3a34; --wave: #9e9688;
+  --sig: #ff8a3d; --sig-a: rgba(255, 138, 61, 0.18); --sel-a: rgba(237, 231, 219, 0.1); --dim-a: rgba(237, 231, 219, 0.045);
+  --mut: #6fc3b2; --warn: #e0b25a; --on-fg: #1c1a18; --on-sig: #1c1a18;
+  --btn: #2b2825; --btn-h: #35312c; --btn-line: transparent; --code-bg: #2a2723; --scrim: rgba(16, 14, 12, 0.86);
+  --r: 3px; --ui: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+/* ── NIGHT RECEIVER: ink navy, dial cream, dial-lamp red ── */
+html[data-theme="receiver"] {
+  --bg: #0e1522; --panel: #121b2a; --bar: #0b111b;
+  --fg: #efe7d4; --fg-2: #cdc5b2; --dim: #7f8aa0; --line: #1d2839; --line-2: #2b394f; --wave: #93a0b8;
+  --sig: #ff5f4f; --sig-a: rgba(255, 95, 79, 0.2); --sel-a: rgba(239, 231, 212, 0.1); --dim-a: rgba(239, 231, 212, 0.045);
+  --mut: #f2bd4b; --warn: #f2bd4b; --on-fg: #0e1522; --on-sig: #160806;
+  --btn: #18233a; --btn-h: #213049; --btn-line: transparent; --code-bg: #152033; --scrim: rgba(8, 12, 20, 0.88);
+  --r: 2px; --ui: "Barlow Semi Condensed", "Arial Narrow", sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+/* ── LAB CONSOLE: light instrument panel, charcoal, safety orange ── */
+html[data-theme="console"] {
+  color-scheme: light;
+  --bg: #d8dbd6; --panel: #e3e5e1; --bar: #cdd1cb;
+  --fg: #1f2327; --fg-2: #3b4147; --dim: #687076; --line: #c1c5bf; --line-2: #a9afa9; --wave: #596066;
+  --sig: #ef5b1c; --sig-a: rgba(239, 91, 28, 0.16); --sel-a: rgba(31, 35, 39, 0.08); --dim-a: rgba(31, 35, 39, 0.04);
+  --mut: #2d5bd0; --warn: #8a5d00; --on-fg: #eef0ec; --on-sig: #ffffff;
+  --btn: #eceeea; --btn-h: #f7f8f5; --btn-line: #b4bab4; --code-bg: #eceeea; --scrim: rgba(60, 64, 60, 0.5);
+  --r: 4px; --ui: "Barlow", "Helvetica Neue", sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+/* ── shared refinements ── */
+html[data-theme] body { font-size: 12.5px; letter-spacing: 0.01em; }
+html[data-theme] .top { background: var(--bar); }
+html[data-theme] .soundbar, html[data-theme] .tabrow, html[data-theme] .liverow, html[data-theme] .pane-head { background: var(--panel); }
+html[data-theme] .btn {
+  background: var(--btn); border: 1px solid var(--btn-line); border-radius: var(--r);
+  padding: 5px 10px; font-weight: 600; letter-spacing: 0.05em; color: var(--fg);
+}
+html[data-theme] .btn:hover { background: var(--btn-h); border-color: var(--btn-line); }
+html[data-theme] .btn.big { padding: 6px 14px; }
+html[data-theme] .btn.mini { padding: 1px 7px; }
+html[data-theme] .seg .btn + .btn, html[data-theme] .view .btn + .btn, html[data-theme] .genres .btn + .btn,
+html[data-theme] .drawer .seg .btn + .btn { margin-left: 2px; }
+/* selection is quiet (ink fill); the signal colour means "sounding" or "the one thing to press" */
+html[data-theme] .btn.on, html[data-theme] .genres .btn.on, html[data-theme] .view .btn.on,
+html[data-theme] .presets .btn.on, html[data-theme] .srcbar .btn.on { background: var(--fg); color: var(--on-fg); border-color: var(--fg); }
+html[data-theme] .btn.sig { background: var(--btn); color: var(--sig); border-color: var(--btn-line); }
+html[data-theme] .btn.sig:hover { background: var(--sig); color: var(--on-sig); }
+html[data-theme] .btn.big.sig, html[data-theme] .render .btn.big { background: var(--sig); color: var(--on-sig); border-color: var(--sig); }
+html[data-theme] #play.on { background: var(--sig); border-color: var(--sig); color: var(--on-sig); }
+html[data-theme] #auto.on { background: var(--btn); color: var(--mut); border-color: var(--btn-line); }
+html[data-theme] .btn.help { border-color: var(--btn-line); }
+html[data-theme] .btn.scene { border: 1px dashed var(--line-2); background: transparent; }
+html[data-theme] .btn.scene.full { border-style: solid; background: var(--btn); }
+html[data-theme] .btn.ghost { background: transparent; border-color: transparent; }
+html[data-theme] .presets .btn.random { color: var(--sig); }
+html[data-theme] .presets .btn.random:hover, html[data-theme] .presets .btn.on.random { background: var(--sig); color: var(--on-sig); border-color: var(--sig); }
+/* labels: legends, not shouting */
+html[data-theme] .lbl { font-weight: 600; letter-spacing: 0.08em; font-size: 10.5px; }
+html[data-theme] .lbl.step { color: var(--fg); letter-spacing: 0.1em; }
+html[data-theme] .hint { font-size: 11px; }
+html[data-theme] .tab { font-weight: 600; letter-spacing: 0.06em; }
+html[data-theme] .tab.on { box-shadow: inset 0 -2px 0 var(--sig); }
+/* the things you read as numbers or code stay monospace */
+html[data-theme] #bpm, html[data-theme] .dv, html[data-theme] .knob b, html[data-theme] #bar, html[data-theme] .slider b,
+html[data-theme] .console, html[data-theme] .explain b, html[data-theme] .recipe code, html[data-theme] .guide-body code,
+html[data-theme] .guide-body pre.ex, html[data-theme] kbd, html[data-theme] .src-name, html[data-theme] .tape-name { font-family: var(--mono); }
+html[data-theme] #bpm { background: var(--btn); border: 1px solid var(--btn-line); border-radius: var(--r); }
+html[data-theme] .knob .k-name { letter-spacing: 0.12em; font-size: 12px; }
+html[data-theme] .pad { border-radius: var(--r); background: var(--panel); border-color: var(--line); }
+html[data-theme] .views canvas, html[data-theme] .xy { border-radius: var(--r); }
+html[data-theme] .overlay .card, html[data-theme] .tour-card, html[data-theme] .flow, html[data-theme] .dl, html[data-theme] .recipe { border-radius: calc(var(--r) * 2); }
+html[data-theme] .overlay .card { background: var(--panel); border-color: var(--line-2); }
+html[data-theme] .graph .body { rx: 3; }
+html[data-theme] .steps i { border-radius: 1px; }
+html[data-theme] #scope { border-radius: var(--r); border-color: var(--line-2); }
+/* condensed sans reads smaller than mono: size controls up */
+html[data-theme] .top, html[data-theme] .presets .btn, html[data-theme] .srcbar .btn, html[data-theme] .genres .btn,
+html[data-theme] .liverow .btn, html[data-theme] .render .row .btn { font-size: 12.5px; }
+html[data-theme] .genres .btn { font-size: 13px; padding: 5px 12px; }
+html[data-theme] .hint, html[data-theme] .r-status, html[data-theme] .pad-what { font-size: 12px; }
+html[data-theme] .lbl { font-size: 11px; }
+html[data-theme] .knob .k-range { font-size: 11px; }
+html[data-theme] .render .btn.big { font-size: 14px; padding: 9px 14px; }
+html[data-theme] .brand { font-family: var(--ui); font-size: 16px; letter-spacing: 0.18em; }
