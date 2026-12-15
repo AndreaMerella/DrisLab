@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = join(here, '../js/entry.js');
-const js = execFileSync('npx', ['--yes', 'esbuild@0.24.2', entry, '--bundle', '--format=iife', '--target=es2020', '--log-level=warning'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+const js = execFileSync('npx', ['--yes', 'esbuild@0.24.2', entry, '--bundle', '--format=iife', '--target=es2020', '--log-level=warning'], { encoding: 'utf8', maxBuffer: 1 << 26, cwd: join(here, '../..') });  // fixed cwd: same output from any folder
 const bytes = Buffer.from(js, 'utf8');
 let body = '';
 for (let i = 0; i < bytes.length; i += 24) body += '  ' + [...bytes.subarray(i, i + 24)].join(',') + ',\n';
