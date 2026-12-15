@@ -14,8 +14,9 @@
 namespace drisui {
 struct Look : juce::LookAndFeel_V4 {
   Look();
-  juce::Typeface::Ptr regular, bold;
-  juce::Font mono(float h, bool b = false) const;
+  juce::Typeface::Ptr regular, bold, uiRegular, uiBold;
+  juce::Font mono(float h, bool b = false) const;  // code, log, numbers
+  juce::Font ui(float h, bool b = false) const;    // labels and buttons
   juce::Typeface::Ptr getTypefaceForFont(const juce::Font&) override;
   juce::Font getTextButtonFont(juce::TextButton&, int h) override;
   juce::Font getComboBoxFont(juce::ComboBox&) override;

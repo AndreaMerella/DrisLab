@@ -1,28 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="console">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DRIS LAB — experimental audio platform</title>
 <meta name="claude:search" content="A dark, brutalist browser instrument for ambient, IDM, breakcore, glitch and vaporwave built from environmental sound. One generated or recorded sound (rain, surf, forest, electric piano, microphone) is carved into four playable voices, run through a patchable effects graph, layered with a chord engine and played by live code that mutates while it plays. Includes style presets, a randomizer, a guided tour and a plain-language coding guide.">
 <meta name="description" content="Ambient, IDM, breakcore, glitch and vaporwave from environmental sound: one source, four voices, chords, a self-mutating patch and live code.">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#cdd1cb">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="DRIS LAB">
 <link rel="stylesheet" href="css/dris.css">
 <link rel="stylesheet" href="css/themes.css">
-<script>{ const q = new URLSearchParams(location.search).get('theme'); if (q) localStorage.setItem('dris:theme', q); const t = q || localStorage.getItem('dris:theme'); if (t && t !== 'classic') document.documentElement.dataset.theme = t; }</script>
+<script>{ const q = new URLSearchParams(location.search).get('theme'); if (q) localStorage.setItem('dris:theme', q); const t = q || localStorage.getItem('dris:theme'); if (t === 'classic') delete document.documentElement.dataset.theme; else if (t) document.documentElement.dataset.theme = t; }</script>
 </head>
 <body>
 
 <!-- ═════════ TOP BAR ═════════ -->
 <header class="top">
-  <div class="brand">DRIS<span>LAB</span></div>
+  <div class="brand"><svg class="mark" viewBox="0 0 20 16" aria-hidden="true"><rect x="0" y="6" width="2.4" height="4" rx="1.2"/><rect x="4" y="3" width="2.4" height="10" rx="1.2"/><rect class="lit" x="8" y="0" width="2.4" height="16" rx="1.2"/><rect x="12" y="2.5" width="2.4" height="11" rx="1.2"/><rect x="16" y="5" width="2.4" height="6" rx="1.2"/></svg>DRIS<span>LAB</span></div>
 
   <div class="grp seg view" role="group" aria-label="View" title="SIMPLE: style, sound, 4 knobs, patch, render · FULL: + voices, sample tools and code (key V)">
     <button class="btn" data-view="SIMPLE">SIMPLE</button>
@@ -54,24 +55,35 @@
     <button id="mutate-now" class="btn" title="mutate once now (M)">⟁</button>
   </div>
 
-  <div class="grp seg opt" role="group" aria-label="Clock sync" title="tempo sync with VNGRD tabs (BroadcastChannel) and MIDI clock">
+  <div class="grp opt" title="tempo sync with VNGRD tabs (BroadcastChannel) and MIDI clock">
     <span class="lbl">SYNC</span>
-    <button class="btn on" data-sync="OFF">OFF</button>
-    <button class="btn" data-sync="MASTER">MASTER</button>
-    <button class="btn" data-sync="FOLLOWER">FOLLOWER</button>
+    <div class="seg" role="group" aria-label="Clock sync">
+      <button class="btn on" data-sync="OFF">OFF</button>
+      <button class="btn" data-sync="MASTER">MASTER</button>
+      <button class="btn" data-sync="FOLLOWER">FOLLOWER</button>
+    </div>
   </div>
 
-  <div class="grp right opt">
-    <button id="render-top" class="btn sig" title="render a seamless loop (length set in the SIMPLE panel) as a WAV">⤓ EXPORT LOOP</button>
-    <button id="mic" class="btn" title="MIC IN — your microphone plays live over the music. Everything you send is recorded: press again to stop and the take lands in TAPES. BOUNCE WAV records you + the music">MIC IN</button>
-    <button id="mic-radio" class="btn" hidden title="RADIO VOICE — your mic goes out like an intercepted transmission: telephone band, overdriven, with static">RADIO VOICE</button>
-    <button id="bounce" class="btn" title="record exactly what you hear to a WAV file — press again to stop">BOUNCE WAV</button>
-    <button id="save" class="btn" title="save everything (sound, patch, code) to a .dris file · Ctrl/Cmd+S">SAVE .DRIS</button>
-    <button id="load" class="btn" title="open a .dris file">LOAD .DRIS</button>
-    <button id="midi" class="btn" title="MIDI: connect a controller, then click any knob or button and move a control to map it (MIDI learn)">MIDI</button>
-    <button id="install" class="btn" hidden title="install DRIS LAB as an app on this device: its own icon, full screen, works offline">⤓ INSTALL</button>
-    <button id="getapp" class="btn sig" title="DRIS LAB as a plugin for Logic, Ableton… and a desktop app — free download">GET THE APP</button>
-    <button id="help" class="btn help" title="take the tour (key ?)">? HELP</button>
+  <div class="grp right opt tools">
+    <div class="seg" role="group" aria-label="Input">
+      <button id="mic" class="btn" title="MIC IN — your microphone plays live over the music. Everything you send is recorded: press again to stop and the take lands in TAPES. BOUNCE WAV records you + the music">MIC IN</button>
+      <button id="mic-radio" class="btn" hidden title="RADIO VOICE — your mic goes out like an intercepted transmission: telephone band, overdriven, with static">RADIO VOICE</button>
+      <button id="midi" class="btn" title="MIDI: connect a controller, then click any knob or button and move a control to map it (MIDI learn)">MIDI</button>
+    </div>
+    <div class="seg" role="group" aria-label="Record">
+      <button id="render-top" class="btn sig" title="render a seamless loop (length set in the SIMPLE panel) as a WAV">⤓ EXPORT LOOP</button>
+      <button id="bounce" class="btn" title="record exactly what you hear to a WAV file — press again to stop">BOUNCE WAV</button>
+    </div>
+    <div class="seg" role="group" aria-label="File">
+      <button id="save" class="btn" title="save everything (sound, patch, code) to a .dris file · Ctrl/Cmd+S">SAVE</button>
+      <button id="load" class="btn" title="open a .dris file">OPEN</button>
+    </div>
+    <div class="seg" role="group" aria-label="App">
+      <button id="install" class="btn" hidden title="install DRIS LAB as an app on this device: its own icon, full screen, works offline">⤓ INSTALL</button>
+      <button id="getapp" class="btn sig" title="DRIS LAB as a plugin for Logic, Ableton… and a desktop app — free download">GET THE APP</button>
+      <button id="theme" class="btn icon" aria-label="colour scheme" title="switch the colour scheme: lab console · night receiver · tape room"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+      <button id="help" class="btn help" title="take the tour (key ?)">? HELP</button>
+    </div>
     <input id="load-file" type="file" accept=".dris,application/json" hidden>
     <canvas id="scope" aria-hidden="true"></canvas>
   </div>

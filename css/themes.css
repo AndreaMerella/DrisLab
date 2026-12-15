@@ -13,13 +13,14 @@
 @font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
 
-/* ── TAPE ROOM: warm graphite, bone, tape-machine orange ── */
+/* ── TAPE ROOM: studio green, cream, brass VU amber ── */
 html[data-theme="tape"] {
-  --bg: #1c1a18; --panel: #22201d; --bar: #181614;
-  --fg: #ede7db; --fg-2: #c9c1b3; --dim: #8d8679; --line: #2f2b27; --line-2: #3f3a34; --wave: #9e9688;
-  --sig: #ff8a3d; --sig-a: rgba(255, 138, 61, 0.18); --sel-a: rgba(237, 231, 219, 0.1); --dim-a: rgba(237, 231, 219, 0.045);
-  --mut: #6fc3b2; --warn: #e0b25a; --on-fg: #1c1a18; --on-sig: #1c1a18;
-  --btn: #2b2825; --btn-h: #35312c; --btn-line: transparent; --code-bg: #2a2723; --scrim: rgba(16, 14, 12, 0.86);
+  --bg: #16201b; --panel: #1b2721; --bar: #121a16;
+  --fg: #ece4cf; --fg-2: #c8c0aa; --dim: #869385; --line: #24332b; --line-2: #34463b; --wave: #9fb09f;
+  --sig: #f0a72e; --sig-a: rgba(240, 167, 46, 0.18); --sel-a: rgba(236, 228, 207, 0.1); --dim-a: rgba(236, 228, 207, 0.045);
+  --mut: #e46a5a; --warn: #f0a72e; --on-fg: #16201b; --on-sig: #1a1305;
+  --btn: #22302a; --btn-h: #2b3b33; --btn-line: transparent; --code-bg: #1f2c26; --scrim: rgba(10, 16, 13, 0.86);
+  --glow-c: rgba(240, 167, 46, 0.6); --glow-m: rgba(228, 106, 90, 0.55);
   --r: 3px; --ui: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
 /* ── NIGHT RECEIVER: ink navy, dial cream, dial-lamp red ── */
@@ -29,6 +30,7 @@ html[data-theme="receiver"] {
   --sig: #ff5f4f; --sig-a: rgba(255, 95, 79, 0.2); --sel-a: rgba(239, 231, 212, 0.1); --dim-a: rgba(239, 231, 212, 0.045);
   --mut: #f2bd4b; --warn: #f2bd4b; --on-fg: #0e1522; --on-sig: #160806;
   --btn: #18233a; --btn-h: #213049; --btn-line: transparent; --code-bg: #152033; --scrim: rgba(8, 12, 20, 0.88);
+  --glow-c: rgba(255, 95, 79, 0.6); --glow-m: rgba(242, 189, 75, 0.55);
   --r: 2px; --ui: "Barlow Semi Condensed", "Arial Narrow", sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 }
 /* ── LAB CONSOLE: light instrument panel, charcoal, safety orange ── */
@@ -39,6 +41,7 @@ html[data-theme="console"] {
   --sig: #ef5b1c; --sig-a: rgba(239, 91, 28, 0.16); --sel-a: rgba(31, 35, 39, 0.08); --dim-a: rgba(31, 35, 39, 0.04);
   --mut: #2d5bd0; --warn: #8a5d00; --on-fg: #eef0ec; --on-sig: #ffffff;
   --btn: #eceeea; --btn-h: #f7f8f5; --btn-line: #b4bab4; --code-bg: #eceeea; --scrim: rgba(60, 64, 60, 0.5);
+  --glow-c: rgba(239, 91, 28, 0.55); --glow-m: rgba(45, 91, 208, 0.45);
   --r: 4px; --ui: "Barlow", "Helvetica Neue", sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
 
@@ -53,8 +56,12 @@ html[data-theme] .btn {
 html[data-theme] .btn:hover { background: var(--btn-h); border-color: var(--btn-line); }
 html[data-theme] .btn.big { padding: 6px 14px; }
 html[data-theme] .btn.mini { padding: 1px 7px; }
-html[data-theme] .seg .btn + .btn, html[data-theme] .view .btn + .btn, html[data-theme] .genres .btn + .btn,
-html[data-theme] .drawer .seg .btn + .btn { margin-left: 2px; }
+/* segmented controls: one rounded block, hairline dividers (like the switches on a desk) */
+html[data-theme] .seg { display: inline-flex; flex-wrap: nowrap; gap: 1px; border-radius: var(--r); overflow: hidden;
+  background: var(--line-2); border: 1px solid var(--btn-line); }
+html[data-theme] .seg > .btn { border: 0; border-radius: 0; margin: 0; }
+html[data-theme] .seg > .btn + .btn { margin-left: 0; }
+html[data-theme] .top .tools { gap: 8px; }
 /* selection is quiet (ink fill); the signal colour means "sounding" or "the one thing to press" */
 html[data-theme] .btn.on, html[data-theme] .genres .btn.on, html[data-theme] .view .btn.on,
 html[data-theme] .presets .btn.on, html[data-theme] .srcbar .btn.on { background: var(--fg); color: var(--on-fg); border-color: var(--fg); }
@@ -97,3 +104,31 @@ html[data-theme] .lbl { font-size: 11px; }
 html[data-theme] .knob .k-range { font-size: 11px; }
 html[data-theme] .render .btn.big { font-size: 14px; padding: 9px 14px; }
 html[data-theme] .brand { font-family: var(--ui); font-size: 16px; letter-spacing: 0.18em; }
+
+/* ── lamps: the few things that are live glow softly, nothing else does ── */
+html[data-theme] #play.on { box-shadow: 0 0 14px var(--glow-c); }
+html[data-theme] .steps i { border-radius: 2px; }
+html[data-theme] .steps i.on { box-shadow: 0 0 8px var(--glow-c); }
+html[data-theme] .knob .k-val { stroke: var(--sig); filter: drop-shadow(0 0 3px var(--glow-c)); }
+html[data-theme] .knob .k-track { stroke: var(--line-2); }
+html[data-theme] .knob b { color: var(--fg-2); }
+html[data-theme] .knob.moved b { color: var(--sig); }
+html[data-theme] #auto.on { text-shadow: 0 0 8px var(--glow-m); }
+html[data-theme] #mic.on { background: var(--sig); color: var(--on-sig); box-shadow: 0 0 12px var(--glow-c); }
+html[data-theme] #bounce.rec, html[data-theme] #render-top.rec, html[data-theme] .srcbar .btn.rec {
+  background: var(--sig); color: var(--on-sig); border-color: var(--sig); box-shadow: 0 0 12px var(--glow-c); }
+html[data-theme] .tab.on { box-shadow: inset 0 -2px 0 var(--sig), 0 6px 10px -8px var(--glow-c); }
+html[data-theme] .pad.hot, html[data-theme] .pad:active { box-shadow: inset 0 0 0 1px var(--sig), 0 0 14px var(--glow-c); }
+html[data-theme] .graph .node.hot .body { filter: drop-shadow(0 0 5px var(--glow-c)); }
+html[data-theme] .graph [data-cable].hot .cable { filter: drop-shadow(0 0 3px var(--glow-c)); }
+html[data-theme] .graph [data-cable].mut .cable { filter: drop-shadow(0 0 4px var(--glow-m)); }
+html[data-theme] .btn.big.sig:hover, html[data-theme] .render .btn.big:hover { box-shadow: 0 0 16px var(--glow-c); }
+@media (prefers-reduced-motion: reduce) { html[data-theme] * { transition: none !important; } }
+html[data-theme] .btn.icon { display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 640px) {
+  html[data-theme] .genres { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  html[data-theme] .top .tools { gap: 6px; }
+}
+.brand { display: inline-flex; align-items: center; }
+.brand .mark { width: 20px; height: 16px; margin-right: 9px; fill: currentColor; }
+.brand .mark .lit { fill: var(--sig); filter: drop-shadow(0 0 3px var(--glow-c, transparent)); }

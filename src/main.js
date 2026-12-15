@@ -593,9 +593,18 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('pointerdown', () => engine.resume(), { capture: true });
 
 // ───────── render loop (scope + instrument canvas + rec timer) ─────────
-const cs = getComputedStyle(document.documentElement);
-const v = (n) => cs.getPropertyValue(n).trim();
-const css = { fg: v('--fg'), dim: v('--dim'), line: v('--line'), wave: v('--wave'), sig: v('--sig'), sigA: v('--sig-a'), selA: v('--sel-a'), dimA: v('--dim-a'), mono: v('--mono') };
+const readCss = () => {
+  const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
+  return { fg: v('--fg'), dim: v('--dim'), line: v('--line'), wave: v('--wave'), sig: v('--sig'), sigA: v('--sig-a'), selA: v('--sel-a'), dimA: v('--dim-a'), mono: v('--mono'), glow: v('--glow-c') };
+};
+let css = readCss();
+// colour scheme: lab console (default) · night receiver · tape room
+const THEMES = ['console', 'receiver', 'tape'], THEME_NAMES = { console: 'lab console', receiver: 'night receiver', tape: 'tape room' };
+$('#theme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme || 'console', next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+  document.documentElement.dataset.theme = next; localStorage.setItem('dris:theme', next);
+  css = readCss(); log(`◐ ${THEME_NAMES[next]}`);
+});
 const scope = $('#scope'), sg = scope.getContext('2d'), td = new Uint8Array(engine.analyser.fftSize);
 function frame() {
   requestAnimationFrame(frame);
@@ -606,8 +615,9 @@ function frame() {
   let peak = 0; for (const x of td) peak = Math.max(peak, Math.abs(x - 128));
   sg.clearRect(0, 0, W, H);
   sg.strokeStyle = peak > 4 ? css.sig : css.dim; sg.lineWidth = dpr; sg.beginPath();
+  sg.shadowColor = css.glow || 'transparent'; sg.shadowBlur = peak > 4 ? 4 * dpr : 0;
   for (let i = 0; i < td.length; i += 4) { const x = (i / td.length) * W, y = (td[i] / 255) * H; i ? sg.lineTo(x, y) : sg.moveTo(x, y); }
-  sg.stroke();
+  sg.stroke(); sg.shadowBlur = 0;
   if (rec) bounceBtn.textContent = `● REC ${((performance.now() - rec) / 1000).toFixed(1)}s`;
   $('#audio-state').textContent = engine.ctx.state === 'running' ? `${Math.round(engine.ctx.sampleRate / 100) / 10}kHz` : 'AUDIO ASLEEP · CLICK';
 }

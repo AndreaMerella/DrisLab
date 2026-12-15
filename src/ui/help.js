@@ -34,7 +34,7 @@ const STEPS = [
   ['#graph', '8 · THE PATCH', 'Sound flows left → right through effects into OUT. Click a cable to cut it. Click a filled ● then an empty ○ to connect. Drag the numbers. A <span class="mut">red flash</span> is the patch mutating itself — AUTO-MUTATE in the top bar turns that off.'],
   ['#editor', '9 · THE CODE IS THE SCORE', 'Each line says <b>who plays, and when</b>. Change a number or a pattern and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> — it switches on the next bar without stopping. The strip below explains whatever line your cursor is on.'],
   ['#how', '10 · HOW TO CODE', 'A plain-language guide, the pattern alphabet, and <b>recipes you can drop in with one click</b>. No programming experience needed.'],
-  ['.top', '11 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>? HELP</b> shows the four workflows (loop, live, recycle, visuals). <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE .DRIS</b> keeps everything (sound, patch, code) to load later.'],
+  ['.top', '11 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>? HELP</b> shows the four workflows (loop, live, recycle, visuals). <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE</b> keeps everything (sound, patch, code) in a .dris file; <b>OPEN</b> loads one back.'],
 ];
 
 export function tour(start = 0) {

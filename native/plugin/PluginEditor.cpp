@@ -10,8 +10,13 @@ using namespace dris;
 using namespace drisui;
 
 namespace {
-const juce::Colour BG(0xff0a0a0a), PANEL(0xff111111), FG(0xffeaeaea), DIM(0xff7a7a7a), FAINT(0xff3a3a3a), LINE(0xff262626),
-    ACC(0xffff3b1f), OK(0xff7dff8a), WARM(0xffffd27a);
+// LAB CONSOLE palette — same as the browser version (css/themes.css)
+const juce::Colour BG(0xffd8dbd6), PANEL(0xffe3e5e1), FG(0xff1f2327), DIM(0xff687076), FAINT(0xffa9afa9), LINE(0xffc1c5bf),
+    ACC(0xffef5b1c), OK(0xff2f9e5b), WARM(0xffd79a12), BTN(0xffeceeea), BTNH(0xfff7f8f5), BTNLINE(0xffb4bab4), WELL(0xffcdd1cb), ON_ACC(0xffffffff);
+// a soft lamp: wide translucent strokes under the real one
+void glowStroke(juce::Graphics& g, const juce::Path& p, juce::Colour c, float w) {
+  for (float k : {4.f, 2.4f}) { g.setColour(c.withAlpha(0.13f)); g.strokePath(p, juce::PathStrokeType(w * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
+}
 const char* kRanges[M_COUNT] = {"dark  ·  bright", "sparse  ·  busy", "dry  ·  huge", "calm  ·  broken"};
 const char* kKnobTips[M_COUNT] = {
     "MOOD — how dark or bright the chords, filters and hits are",
@@ -25,37 +30,39 @@ juce::File appData() { auto d = juce::File::getSpecialLocation(juce::File::userA
 // ───────────────────────── look ─────────────────────────
 Look::Look() {
   regular = juce::Typeface::createSystemTypefaceFor(BinaryData::JetBrainsMonoRegular_ttf, BinaryData::JetBrainsMonoRegular_ttfSize);
+  uiRegular = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowMedium_ttf, BinaryData::BarlowMedium_ttfSize);
+  uiBold = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowSemiBold_ttf, BinaryData::BarlowSemiBold_ttfSize);
   bold = juce::Typeface::createSystemTypefaceFor(BinaryData::JetBrainsMonoBold_ttf, BinaryData::JetBrainsMonoBold_ttfSize);
   setColour(juce::ResizableWindow::backgroundColourId, BG);
-  setColour(juce::TextButton::buttonColourId, BG);
+  setColour(juce::TextButton::buttonColourId, BTN);
   setColour(juce::TextButton::buttonOnColourId, ACC);
   setColour(juce::TextButton::textColourOffId, FG);
-  setColour(juce::TextButton::textColourOnId, BG);
-  setColour(juce::ComboBox::backgroundColourId, BG);
+  setColour(juce::TextButton::textColourOnId, ON_ACC);
+  setColour(juce::ComboBox::backgroundColourId, BTN);
   setColour(juce::ComboBox::textColourId, FG);
   setColour(juce::ComboBox::outlineColourId, FAINT);
   setColour(juce::ComboBox::arrowColourId, DIM);
-  setColour(juce::PopupMenu::backgroundColourId, PANEL);
+  setColour(juce::PopupMenu::backgroundColourId, BTNH);
   setColour(juce::PopupMenu::textColourId, FG);
   setColour(juce::PopupMenu::highlightedBackgroundColourId, ACC);
-  setColour(juce::PopupMenu::highlightedTextColourId, BG);
+  setColour(juce::PopupMenu::highlightedTextColourId, ON_ACC);
   setColour(juce::Slider::textBoxTextColourId, FG);
   setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
   setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
   setColour(juce::Slider::trackColourId, FAINT);
-  setColour(juce::TextEditor::backgroundColourId, BG);
+  setColour(juce::TextEditor::backgroundColourId, BTN);
   setColour(juce::TextEditor::textColourId, FG);
   setColour(juce::TextEditor::outlineColourId, LINE);
   setColour(juce::TextEditor::focusedOutlineColourId, FAINT);
   setColour(juce::TextEditor::highlightColourId, ACC.withAlpha(0.4f));
-  setColour(juce::CodeEditorComponent::backgroundColourId, juce::Colour(0xff060606));
+  setColour(juce::CodeEditorComponent::backgroundColourId, BTN);
   setColour(juce::CodeEditorComponent::defaultTextColourId, FG);
-  setColour(juce::CodeEditorComponent::lineNumberBackgroundId, juce::Colour(0xff060606));
-  setColour(juce::CodeEditorComponent::lineNumberTextId, FAINT);
+  setColour(juce::CodeEditorComponent::lineNumberBackgroundId, WELL);
+  setColour(juce::CodeEditorComponent::lineNumberTextId, DIM);
   setColour(juce::CodeEditorComponent::highlightColourId, ACC.withAlpha(0.35f));
   setColour(juce::CaretComponent::caretColourId, ACC);
   setColour(juce::ScrollBar::thumbColourId, FAINT);
-  setColour(juce::ScrollBar::trackColourId, BG);
+  setColour(juce::ScrollBar::trackColourId, PANEL);
   setColour(juce::TooltipWindow::backgroundColourId, PANEL);
   setColour(juce::TooltipWindow::textColourId, FG);
   setColour(juce::TooltipWindow::outlineColourId, FAINT);
@@ -65,25 +72,29 @@ Look::Look() {
   setColour(juce::DocumentWindow::textColourId, FG);
 }
 juce::Font Look::mono(float h, bool b) const { return juce::Font(juce::FontOptions(b ? bold : regular).withHeight(h)); }
-juce::Typeface::Ptr Look::getTypefaceForFont(const juce::Font& f) { return f.isBold() ? bold : regular; }
-juce::Font Look::getTextButtonFont(juce::TextButton&, int h) { return mono(juce::jmin(14.f, h * 0.42f), true); }
-juce::Font Look::getComboBoxFont(juce::ComboBox&) { return mono(13.f); }
-juce::Font Look::getPopupMenuFont() { return mono(14.f); }
-juce::Font Look::getLabelFont(juce::Label&) { return mono(13.f); }
+juce::Typeface::Ptr Look::getTypefaceForFont(const juce::Font& f) { return f.isBold() ? uiBold : uiRegular; }
+juce::Font Look::ui(float h, bool b) const { return juce::Font(juce::FontOptions(b ? uiBold : uiRegular).withHeight(h)); }
+juce::Font Look::getTextButtonFont(juce::TextButton&, int h) { return ui(juce::jmin(15.f, h * 0.46f), true).withExtraKerningFactor(0.04f); }
+juce::Font Look::getComboBoxFont(juce::ComboBox&) { return ui(14.f); }
+juce::Font Look::getPopupMenuFont() { return ui(15.f); }
+juce::Font Look::getLabelFont(juce::Label&) { return ui(14.f); }
 
 void Look::drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down) {
   auto r = b.getLocalBounds().toFloat().reduced(0.5f);
   const bool on = b.getToggleState();
   const auto custom = b.findColour(juce::TextButton::buttonOnColourId);
-  g.setColour(on ? custom : down ? FAINT : over ? juce::Colour(0xff1a1a1a) : BG);
-  g.fillRect(r);
-  g.setColour(on ? custom : over ? DIM : FAINT);
-  g.drawRect(r, 1.f);
+  if (on) {  // a lit button glows a little, like a lamp behind the cap
+    for (float k : {3.f, 1.6f}) { g.setColour(custom.withAlpha(0.12f)); g.fillRoundedRectangle(r.expanded(k), 4.f + k); }
+  }
+  g.setColour(on ? custom : down ? LINE : over ? BTNH : BTN);
+  g.fillRoundedRectangle(r, 4.f);
+  g.setColour(on ? custom : over ? DIM : BTNLINE);
+  g.drawRoundedRectangle(r, 4.f, 1.f);
 }
 
 void Look::drawComboBox(juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox&) {
-  g.setColour(BG); g.fillRect(0, 0, w, h);
-  g.setColour(FAINT); g.drawRect(0, 0, w, h);
+  g.setColour(BTN); g.fillRoundedRectangle(0.5f, 0.5f, w - 1.f, h - 1.f, 4.f);
+  g.setColour(BTNLINE); g.drawRoundedRectangle(0.5f, 0.5f, w - 1.f, h - 1.f, 4.f, 1.f);
   juce::Path p; const float cx = w - 12.f, cy = h * 0.5f;
   p.addTriangle(cx - 4, cy - 2, cx + 4, cy - 2, cx, cy + 3);
   g.setColour(DIM); g.fillPath(p);
@@ -92,17 +103,17 @@ void Look::drawComboBox(juce::Graphics& g, int w, int h, bool, int, int, int, in
 void Look::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle st, juce::Slider& s) {
   if (st == juce::Slider::LinearVertical) {  // console fader: thin slot + flat cap
     const float cx = x + w * 0.5f;
-    g.setColour(juce::Colour(0xff1a1a1a)); g.fillRect(cx - 2.f, float(y), 4.f, float(h));
-    g.setColour(FAINT); g.fillRect(cx - 1.f, pos, 2.f, float(y + h) - pos);
+    g.setColour(LINE); g.fillRoundedRectangle(cx - 2.f, float(y), 4.f, float(h), 2.f);
+    g.setColour(ACC); g.fillRect(cx - 1.f, pos, 2.f, float(y + h) - pos);
     const float cw = juce::jmin(float(w) - 4.f, 34.f), ch = 14.f;
     auto cap = juce::Rectangle<float>(cx - cw / 2, pos - ch / 2, cw, ch);
-    g.setColour(s.isMouseOverOrDragging() ? FG : juce::Colour(0xffcfcfcf)); g.fillRect(cap);
-    g.setColour(BG); g.drawHorizontalLine(int(pos), cap.getX() + 3, cap.getRight() - 3);
+    g.setColour(s.isMouseOverOrDragging() ? FG : juce::Colour(0xff3b4147)); g.fillRoundedRectangle(cap, 3.f);
+    g.setColour(BTNH); g.drawHorizontalLine(int(pos), cap.getX() + 3, cap.getRight() - 3);
     return;
   }
-  g.setColour(BG); g.fillRect(x, y, w, h);
-  g.setColour(juce::Colour(0xff1d1d1d)); g.fillRect(float(x), float(y), pos - x, float(h));
-  g.setColour(s.isMouseOverOrDragging() ? DIM : FAINT); g.drawRect(x, y, w, h);
+  g.setColour(BTN); g.fillRect(x, y, w, h);
+  g.setColour(LINE); g.fillRect(float(x), float(y), pos - x, float(h));
+  g.setColour(s.isMouseOverOrDragging() ? DIM : BTNLINE); g.drawRect(x, y, w, h);
 }
 
 void Look::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) {
@@ -115,6 +126,7 @@ void Look::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float
     g.setColour(LINE); g.strokePath(tr, juce::PathStrokeType(3.f));
     juce::Path v; const float from = bip ? mid : a0;
     v.addCentredArc(cx, cy, r0, r0, 0, juce::jmin(from, ang), juce::jmax(from, ang), true);
+    glowStroke(g, v, ACC, 3.f);
     g.setColour(ACC); g.strokePath(v, juce::PathStrokeType(3.f));
     g.setColour(s.isMouseOverOrDragging() ? FG : DIM);
     g.drawLine(cx, cy, cx + (r0 - 2) * std::sin(ang), cy - (r0 - 2) * std::cos(ang), 2.f);
@@ -129,8 +141,9 @@ void Look::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float
   juce::Path track; track.addCentredArc(cx, cy, rad - 6, rad - 6, 0, a0, a1, true);
   g.setColour(LINE); g.strokePath(track, juce::PathStrokeType(7.f));
   juce::Path val; val.addCentredArc(cx, cy, rad - 6, rad - 6, 0, juce::jmin(mid, ang), juce::jmax(mid, ang), true);  // from the middle: "as designed"
+  glowStroke(g, val, ACC, 7.f);
   g.setColour(ACC); g.strokePath(val, juce::PathStrokeType(7.f));
-  g.setColour(s.isMouseOverOrDragging() ? juce::Colour(0xff161616) : PANEL); g.fillEllipse(cx - rad + 16, cy - rad + 16, (rad - 16) * 2, (rad - 16) * 2);
+  g.setColour(s.isMouseOverOrDragging() ? BTNH : BTN); g.fillEllipse(cx - rad + 16, cy - rad + 16, (rad - 16) * 2, (rad - 16) * 2);
   g.setColour(FG);
   const float r2 = rad - 20;
   g.drawLine(cx + 6 * std::sin(ang), cy - 6 * std::cos(ang), cx + r2 * std::sin(ang), cy - r2 * std::cos(ang), 3.f);
@@ -145,21 +158,21 @@ Overlay::Overlay() {
   close.setColour(juce::TextButton::buttonOnColourId, ACC);
 }
 void Overlay::paint(juce::Graphics& g) {
-  g.fillAll(juce::Colours::black.withAlpha(0.82f));
+  g.fillAll(juce::Colour(0x803c403c));
   auto card = getLocalBounds().withSizeKeepingCentre(juce::jmin(820, getWidth() - 40), juce::jmin(560, getHeight() - 40));
   g.setColour(PANEL); g.fillRect(card);
   g.setColour(ACC); g.drawRect(card, 2);
   auto* lk = dynamic_cast<Look*>(&getLookAndFeel());
   auto r = card.reduced(36, 30);
-  g.setColour(FG); if (lk) g.setFont(lk->mono(26.f, true));
+  g.setColour(FG); if (lk) g.setFont(lk->ui(26.f, true));
   g.drawText(title, r.removeFromTop(40), juce::Justification::centredLeft);
   r.removeFromTop(10);
   for (auto& l : lines) {
     const bool head = l.startsWith("#"), key = l.startsWith("~");
     const juce::String t = (head || key) ? l.substring(1) : l;
-    if (lk) g.setFont(lk->mono(head ? 13.f : 15.f, head));
+    if (lk) g.setFont(lk->ui(head ? 13.f : 15.f, head));
     g.setColour(head ? ACC : key ? DIM : FG);
-    juce::AttributedString as; as.append(t, lk ? lk->mono(head ? 13.f : 15.f, head) : juce::Font(juce::FontOptions(15.f)), head ? ACC : key ? DIM : FG);
+    juce::AttributedString as; as.append(t, lk ? lk->ui(head ? 13.f : 15.f, head) : juce::Font(juce::FontOptions(15.f)), head ? ACC : key ? DIM : FG);
     as.setWordWrap(juce::AttributedString::byWord);
     juce::TextLayout tl; tl.createLayout(as, float(r.getWidth()));
     tl.draw(g, r.removeFromTop(int(tl.getHeight()) + (head ? 4 : 9)).toFloat());
@@ -334,8 +347,8 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   code->setLineNumbersShown(true);
   juce::CodeEditorComponent::ColourScheme cs;
   for (auto [name, col] : std::initializer_list<std::pair<const char*, juce::Colour>>{
-           {"Error", ACC}, {"Comment", DIM}, {"Keyword", ACC}, {"Operator", FG}, {"Identifier", FG}, {"Integer", OK},
-           {"Float", OK}, {"String", WARM}, {"Bracket", FG}, {"Punctuation", FG}, {"Preprocessor Text", FG}})
+           {"Error", ACC}, {"Comment", DIM}, {"Keyword", ACC}, {"Operator", FG}, {"Identifier", FG}, {"Integer", juce::Colour(0xff2d5bd0)},
+           {"Float", juce::Colour(0xff2d5bd0)}, {"String", juce::Colour(0xff8a5d00)}, {"Bracket", FG}, {"Punctuation", FG}, {"Preprocessor Text", FG}})
     cs.set(name, col);
   code->setColourScheme(cs);
   addChildComponent(*code);
@@ -356,7 +369,7 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   setSize(1240, 820);
   // PATCH / MIXER: the right-hand panel shows the cables (the inserts) or the mixing desk
   mixer = std::make_unique<MixerPanel>(proc.engine);
-  mixer->font = [this](float h, bool b) { return look.mono(h, b); };
+  mixer->font = [this](float h, bool b) { return look.ui(h, b); };
   addChildComponent(*mixer);
   for (auto* b : {&patchTab, &mixTab}) { b->setColour(juce::TextButton::buttonOnColourId, FG); addAndMakeVisible(b); }
   patchTab.setTooltip(U("PATCH — the cables: which voice goes through which effect (the inserts)"));
@@ -582,17 +595,17 @@ void DrisEditor::timerCallback() {
 // ───────── drawing ─────────
 void DrisEditor::section(juce::Graphics& g, juce::Rectangle<int> r, const char* title, const char* sub) {
   g.setColour(LINE); g.drawHorizontalLine(r.getY(), float(r.getX()), float(r.getRight()));
-  g.setColour(ACC); g.setFont(look.mono(11.f, true));
-  const int w = int(juce::GlyphArrangement::getStringWidth(look.mono(11.f, true), title)) + 12;
+  g.setColour(ACC); g.setFont(look.ui(11.f, true));
+  const int w = int(juce::GlyphArrangement::getStringWidth(look.ui(11.f, true), title)) + 12;
   g.drawText(title, r.getX(), r.getY() + 4, w, 14, juce::Justification::centredLeft);
-  g.setColour(DIM); g.setFont(look.mono(11.f));
+  g.setColour(DIM); g.setFont(look.ui(11.f));
   g.drawText(U(sub), r.getX() + w, r.getY() + 4, r.getWidth() - w, 14, juce::Justification::centredLeft);
 }
 
 void DrisEditor::paintScope(juce::Graphics& g, juce::Rectangle<int> r) {
-  g.setColour(juce::Colour(0xff070707)); g.fillRect(r);
+  g.setColour(FG); g.fillRect(r);
   g.setColour(LINE); g.drawRect(r);
-  g.drawHorizontalLine(r.getCentreY(), float(r.getX()), float(r.getRight()));
+  g.setColour(juce::Colour(0xff3b4147)); g.drawHorizontalLine(r.getCentreY(), float(r.getX()), float(r.getRight()));
   auto& e = proc.engine;
   const int w = e.scopeW.load(std::memory_order_relaxed), N = Engine::kScope, span = 1024;
   int start = (w - span - 512 + N) & (N - 1);
@@ -606,8 +619,8 @@ void DrisEditor::paintScope(juce::Graphics& g, juce::Rectangle<int> r) {
     const float x = r.getX() + float(k) / span * r.getWidth(), y = r.getCentreY() - juce::jlimit(-1.f, 1.f, e.scope[(start + k) & (N - 1)]) * h;
     if (k == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
   }
-  g.setColour(ACC.withAlpha(0.25f)); g.strokePath(p, juce::PathStrokeType(4.f));
-  g.setColour(FG); g.strokePath(p, juce::PathStrokeType(1.2f));
+  glowStroke(g, p, ACC, 1.6f);
+  g.setColour(ACC); g.strokePath(p, juce::PathStrokeType(1.4f));
   // level meter along the bottom
   const float l = juce::jmin(1.f, e.meterL.load()), rr = juce::jmin(1.f, e.meterR.load());
   auto m = r.removeFromBottom(6).reduced(1, 1).toFloat();
@@ -616,7 +629,7 @@ void DrisEditor::paintScope(juce::Graphics& g, juce::Rectangle<int> r) {
 }
 
 void DrisEditor::paintGraph(juce::Graphics& g, juce::Rectangle<int> r) {
-  g.setColour(juce::Colour(0xff070707)); g.fillRect(r);
+  g.setColour(BTN); g.fillRect(r);
   g.setColour(LINE); g.drawRect(r);
   const float bw = 78, bh = 22;
   auto pos = [&](int id) {
@@ -638,10 +651,10 @@ void DrisEditor::paintGraph(juce::Graphics& g, juce::Rectangle<int> r) {
   }
   for (int id = 0; id < N_COUNT; id++) {
     auto box = pos(id);
-    g.setColour(BG); g.fillRect(box);
-    g.setColour(ACC.withAlpha(flashLvl_[id] * 0.85f)); g.fillRect(box);
+    g.setColour(PANEL); g.fillRoundedRectangle(box, 3.f);
+    g.setColour(ACC.withAlpha(flashLvl_[id] * 0.85f)); g.fillRoundedRectangle(box, 3.f);
     g.setColour(id == N_OUT ? FG : id < N_FX0 ? FG : DIM); g.drawRect(box, 1.f);
-    g.setFont(look.mono(11.f, true)); g.setColour(FG);
+    g.setFont(look.ui(11.f, true)); g.setColour(FG);
     g.drawText(nodeName(id), box, juce::Justification::centred);
   }
 }
@@ -652,19 +665,21 @@ void DrisEditor::paint(juce::Graphics& g) {
   // top bar
   g.setColour(PANEL); g.fillRect(topArea);
   g.setColour(LINE); g.drawHorizontalLine(topArea.getBottom(), 0, float(getWidth()));
-  g.setColour(FG); g.setFont(look.mono(22.f, true));
+  g.setColour(FG); g.setFont(look.ui(22.f, true));
   g.drawText("DRIS", topArea.getX() + 18, topArea.getY(), 70, topArea.getHeight(), juce::Justification::centredLeft);
-  g.setColour(ACC); g.drawText("LAB", topArea.getX() + 82, topArea.getY(), 60, topArea.getHeight(), juce::Justification::centredLeft);
+  g.setColour(DIM); g.drawText("LAB", topArea.getX() + 82, topArea.getY(), 60, topArea.getHeight(), juce::Justification::centredLeft);
   // steps + bar
   if (!stepsArea.isEmpty()) {
     const int s16 = e.step16.load();
     const float cw = stepsArea.getWidth() / 16.f;
     for (int i = 0; i < 16; i++) {
       auto c = juce::Rectangle<float>(stepsArea.getX() + i * cw + 1, float(stepsArea.getY() + 8), cw - 3, float(stepsArea.getHeight() - 16));
-      g.setColour(e.playing && i == s16 ? ACC : i % 4 == 0 ? FAINT : LINE);
-      g.fillRect(c);
+      const bool lit = e.playing && i == s16;
+      if (lit) { g.setColour(ACC.withAlpha(0.18f)); g.fillRoundedRectangle(c.expanded(3.f), 4.f); }
+      g.setColour(lit ? ACC : i % 4 == 0 ? FAINT : LINE);
+      g.fillRoundedRectangle(c, 2.f);
     }
-    g.setFont(look.mono(12.f, true)); g.setColour(DIM);
+    g.setFont(look.ui(12.f, true)); g.setColour(DIM);
     juce::String st = "BAR " + juce::String(e.bar.load() + 1).paddedLeft('0', 3);
     if (!proc.isStandalone()) st << (proc.hostPlaying ? U("  · HOST SYNC") : U("  · press play in your DAW"));
     g.drawText(st, stepsArea.getRight() + 10, stepsArea.getY(), 220, stepsArea.getHeight(), juce::Justification::centredLeft);
@@ -679,21 +694,21 @@ void DrisEditor::paint(juce::Graphics& g) {
   section(g, sourceArea, "SOURCE", "the one sound every voice is carved from");
   {
     auto nowR = styleArea.withHeight(18).withTrimmedLeft(styleArea.getWidth() / 2);
-    g.setFont(look.mono(11.f, true)); g.setColour(FG);
+    g.setFont(look.ui(11.f, true)); g.setColour(FG);
     g.drawText("NOW  " + juce::String::fromUTF8(e.presetName().c_str()) + U("   ·   ") + juce::String::fromUTF8(e.sourceName().c_str()), nowR.translated(0, 2), juce::Justification::centredRight);
   }
   // knob names
   for (int m = 0; m < knobs.size(); m++) {
     auto kb = knobs[m]->getBounds();
-    g.setColour(FG); g.setFont(look.mono(14.f, true));
+    g.setColour(FG); g.setFont(look.ui(14.f, true));
     g.drawText(kMacroNames[m], kb.getX(), kb.getBottom() - 4, kb.getWidth(), 18, juce::Justification::centred);
-    g.setColour(DIM); g.setFont(look.mono(11.f));
+    g.setColour(DIM); g.setFont(look.ui(11.f));
     g.drawText(U(kRanges[m]), kb.getX(), kb.getBottom() + 13, kb.getWidth(), 14, juce::Justification::centred);
   }
   {  // a short how-to in the free space under EXPORT LOOP
     auto h = performArea.withTrimmedTop(26 + 50 + 10 + 34 + 18);
     if (h.getHeight() > 60) {
-      g.setFont(look.mono(12.f));
+      g.setFont(look.ui(12.f));
       const char* hints[] = {"click an empty scene to save the moment", "click a saved one: it comes back on the next bar",
                             "CHAIN plays your scenes for you, with breaths", "EXPORT LOOP: a perfect loop  ·  REC: everything you play"};
       for (auto* t : hints) {
@@ -707,7 +722,7 @@ void DrisEditor::paint(juce::Graphics& g) {
   // status line
   g.setColour(PANEL); g.fillRect(statusArea);
   g.setColour(LINE); g.drawHorizontalLine(statusArea.getY(), 0, float(getWidth()));
-  g.setFont(look.mono(12.f)); g.setColour(statusKind == 2 ? ACC : statusKind == 1 ? OK : statusKind == 3 ? DIM : FG);
+  g.setFont(look.ui(12.f)); g.setColour(statusKind == 2 ? ACC : statusKind == 1 ? OK : statusKind == 3 ? DIM : FG);
   g.drawText(status, statusArea.reduced(14, 0), juce::Justification::centredLeft);
 }
 
