@@ -473,3 +473,17 @@ body.midi-learn #midi { outline: none; }
   .pad { padding: 10px; }
   .pad-what { white-space: normal; }
 }
+/* phones in landscape and small tablets: never wider than the screen */
+@media (max-width: 960px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  .strip, .work, body.simple .work, .arch, .noise-inst { grid-template-columns: minmax(0, 1fr); }
+  .pane, .pane.code { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .console { overflow-wrap: anywhere; }
+  .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pad { min-width: 0; }
+  .graph-scroll { overflow-x: auto; height: auto; }
+  .graph { min-width: 700px; }
+  .top .grp { flex-wrap: wrap; }
+  #scope { display: none; }
+}
