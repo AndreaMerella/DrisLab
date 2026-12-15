@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://andreamerella.github.io/DrisLab/"><b>Open in the browser</b></a> ·
-  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-macOS.zip">macOS</a> ·
-  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-Windows.zip">Windows</a> ·
-  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-Linux.zip">Linux</a>
+  <a href="https://andreamerella.github.io/NOKT/"><b>Open in the browser</b></a> ·
+  <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-macOS.zip">macOS</a> ·
+  <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-Windows.zip">Windows</a> ·
+  <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-Linux.zip">Linux</a>
 </p>
 
 ---
@@ -120,7 +120,7 @@ The plugin runs this repo's own `lang.js` and `presets.js`, so code and presets 
 in both. Builds for macOS, Windows and Linux come from the **native** GitHub Actions workflow.
 Install steps: [`native/INSTALL.txt`](native/INSTALL.txt).
 **GET THE APP** on the site links to the public downloads: every push to `main` refreshes the
-[`app-latest` release](https://github.com/AndreaMerella/DrisLab/releases/tag/app-latest).
+[`app-latest` release](https://github.com/AndreaMerella/NOKT/releases/tag/app-latest).
 
 ## Keys
 

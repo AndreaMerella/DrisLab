@@ -1,7 +1,7 @@
 // GET THE APP (plugin + desktop app downloads) and ⤓ INSTALL (this site as an installable app).
 import { h } from './drag.js';
 
-const REL = 'https://github.com/AndreaMerella/DrisLab/releases';
+const REL = 'https://github.com/AndreaMerella/NOKT/releases';
 const FILE = (os) => `${REL}/download/app-latest/NOKT-${os}.zip`;
 
 function guessOS() {
