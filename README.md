@@ -1,19 +1,46 @@
-# DRIS LAB
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/nokt-logo-light.svg">
+    <img src="brand/nokt-logo-dark.svg" alt="NOKT" height="64">
+  </picture>
+</p>
 
-An instrument for **ambient, IDM, breakcore, glitch and vaporwave**, built from environmental sound.
-One sound (rain, surf, a forest, an electric piano, a choir, a breakbeat, your own file or 4 s of your
-microphone) is carved into four playable voices. A chord engine plays on top, a self-mutating patch of
-effects shapes it, and a few lines of live code are the score.
+<p align="center">
+  <b>An instrument and plugin built from a single sound.</b><br>
+  VST3 · AU · Standalone (macOS, Windows, Linux) · runs in the browser
+</p>
+
+<p align="center">
+  <a href="https://andreamerella.github.io/DrisLab/"><b>Open in the browser</b></a> ·
+  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-macOS.zip">macOS</a> ·
+  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-Windows.zip">Windows</a> ·
+  <a href="https://github.com/AndreaMerella/DrisLab/releases/download/app-latest/NOKT-Linux.zip">Linux</a>
+</p>
+
+---
+
+NOKT takes one sound (rain, surf, a forest, an electric piano, a choir, a breakbeat, a radio, your own
+file or your microphone) and carves it into four playable voices. Chords play on top, a patch of
+effects reshapes it while it plays, intercepted radio voices drift through, and a few lines of live
+code are the score. Styles: **ambient, IDM, jungle, drill'n'bass, breakcore, glitch, vaporwave**.
+
+**What makes it different**
+
+- **One source, a whole track.** No sample library to browse: every voice is cut from the sound you pick.
+- **It moves by itself.** The patch mutates within limits you set, so a loop keeps evolving for hours.
+- **Code is the score.** `seq('HIT', 'x . x .')`, `chords('Am9 Fmaj7')`, `radio('your own words')`, applied on the next bar.
+- **Night radio.** Real spoken lines and live text-to-speech voices, cut up like intercepted transmissions.
+- **Everywhere.** The same engine runs as a plugin in your DAW, as a desktop app, and in a browser tab.
 
 ```
-┌ TOP BAR ── PLAY/STOP · BPM · DRIFT · SPACE · AUTO-MUTATE · SYNC · BOUNCE WAV · .DRIS · ? HELP ┐
-├ STYLE ── AMBIENT · IDM · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM <style> · presets · NOW    ┤
-├ INSTRUMENT ── SPECTRAL ARCHAEOLOGY · NOISE · BYTES                                             ┤
-├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● MIC                              ┤
-├ EDIT SAMPLE ── REV · SLOW · VAPOR · WARM · SHUF · OCT · RESET                                  ┤
-├ waveform + spectrum │ HIT · SUB · BAND · GRAIN pads (every number draggable, ◀ REV, vol)       ┤
-├ PATCH (left) ─────────────────────────────┬ CODE (right) · HOW TO CODE · THIS LINE explainer ──┤
-└ STATUS ── bar · 16-step lamp · last mutation · sync state ──────────────────────────────────────┘
+┌ TOP BAR ── PLAY/STOP · BPM · DRIFT · SPACE · AUTO-MUTATE · SYNC · MIC/MIDI · EXPORT/BOUNCE · SAVE/OPEN ┐
+├ STYLE ── AMBIENT · IDM · JUNGLE · DRILL'N'BASS · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM · presets   ┤
+├ INSTRUMENT ── SPECTRAL ARCHAEOLOGY · NOISE · BYTES                                                     ┤
+├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● TAKE                                     ┤
+├ EDIT SAMPLE ── REV · SLOW · VAPOR · WARM · SHUF · OCT · RESET                                          ┤
+├ waveform + spectrum │ HIT · SUB · BAND · GRAIN pads (every number draggable, ◀ REV, vol)               ┤
+├ PATCH (left) ─────────────────────────────┬ CODE (right) · HOW TO CODE · THIS LINE explainer ──────────┤
+└ STATUS ── bar · 16-step lamp · last mutation · sync state ──────────────────────────────────────────────┘
 ```
 
 ## Two views
@@ -116,13 +143,17 @@ Install steps: [`native/INSTALL.txt`](native/INSTALL.txt).
 
 Pick a **STYLE**, then one of its presets or **⚄ RANDOM** (key `R`).
 
-| style | presets |
-|---|---|
-| AMBIENT | RAIN ON GLASS · TIDE CHOIR · DUST PLATE |
-| IDM | BIRD MACHINE · TRIPLET MACHINE · CLOCKWORK GARDEN |
-| BREAKCORE | LULLABY CORE · BREAK SURGERY · SUB PRESSURE |
-| GLITCH | GLITCH CHOIR · BROKEN TAPE · DATA RAIN · STATIC GARDEN |
-| VAPORWAVE | MALL AT 3AM · SUNSET.EXE · POOL LOBBY |
+| style | what it is | presets |
+|---|---|---|
+| AMBIENT | slow and wide: places, pads, long reverbs | RAIN ON GLASS · TIDE CHOIR · DUST PLATE · INTERCEPT |
+| IDM | cold metallic grids, euclidean rhythms that rotate and rewire (Autechre-leaning) | BIRD MACHINE · TRIPLET MACHINE · CLOCKWORK GARDEN · ROTOR |
+| JUNGLE | a syncopated break re-cut every bar, ghost snares, rolls, a walking sub (160–175) | NIGHT BUS 170 · DUB SIREN · SUB PRESSURE |
+| DRILL'N'BASS | hyper-edited breaks and machine-gun rolls under a sweet, naive melody (Aphex-style) | SUGAR DRILL · BEDROOM MACHINE |
+| BREAKCORE | louder and messier: shuffled, shredded breaks under sad, huge chords (175–200) | LULLABY CORE · BREAK SURGERY · HYMN SHREDDER |
+| GLITCH | clicks and cuts: microsound stutters and broken machines | GLITCH CHOIR · BROKEN TAPE · DATA RAIN · STATIC GARDEN |
+| VAPORWAVE | slowed, warm, wobbling electric piano | MALL AT 3AM · SUNSET.EXE · POOL LOBBY |
+
+The jungle styles use the `jungle` source: a two-bar break in the amen tradition (kick, tuned snare with ghost notes, rolls, ride), synthesised from scratch, so there is no sampled recording in it.
 
 RANDOM writes a new piece in the current style, as commented code you can keep editing. It chooses:
 
@@ -147,7 +178,7 @@ The master bus also helps: a −4.5 dB shelf above 8.5 kHz, a 16 kHz low-pass an
 |---|---|
 | PLACES | `rain` · `forest` (wind + birdsong) · `waves` · `fan` · `hum` |
 | MUSIC | `chord` (minor-9 pad) · `rhodes` (electric piano) · `choir` (formant voices) · `glass` (music box) |
-| RHYTHM | `break` (swung breakbeat) · `glitch` · `metal` |
+| RHYTHM | `break` (swung breakbeat) · `jungle` (syncopated jungle break, synthesised) · `glitch` · `metal` |
 | yours | **⇪ FILE** (or drop audio on the strip) · **● MIC** (records 4 s; the room becomes the instrument) |
 | radio | **RADIO**: intercepted transmissions — static, squelch and real spoken lines (a field unit and Control, a numbers station, a pilot and a tower), plus morse. Preset **INTERCEPT** (AMBIENT). In the code, `radio()` puts the next line on air: `radio('numbers')`, `radio(3)`, `radio('random')`, `{ vol, pitch, clean }`. The 22 lines were synthesized offline with Piper TTS (CC BY 4.0 / CC0 voices) — credits in [`audio/CREDITS.md`](audio/CREDITS.md) |
 | live voices | Any words, spoken: `radio('Bravo six, hold position.', { as: 'bravo' })` on the radio, `say('…')` clean. Piper TTS runs in a worker in the browser (onnxruntime-web + piper-phonemize from jsDelivr, the LibriTTS-R voice from Hugging Face `rhasspy/piper-voices`, CC BY 4.0, 904 speakers). About 105 MB once, then cached for offline use. Browser only for now |
@@ -318,11 +349,11 @@ Next candidates, kept lean:
    cellular automaton each bar. Voices: `TAPE1..3`, `SPLICE`. `dig()` steps the automaton rule
    (e.g. 30 → 110). `rule('ca', { every: 1 })` makes the rewriting itself patternable.
 
-## DRIS LAB and VNGRD Sound Lab
+## NOKT and VNGRD Sound Lab
 
-They complement each other. DRIS LAB should stay a separate page, not become a Sound Lab mode.
+They complement each other. NOKT should stay a separate page, not become a Sound Lab mode.
 
-| | Sound Lab (VNGRD) | DRIS LAB |
+| | Sound Lab (VNGRD) | NOKT |
 |---|---|---|
 | job | finishing a track: Break Forge drums, keys, Bass Forge 303, Break Core slicer, stems, arranger, mastering | inventing sound: atmospheres, textures, chord beds, mangled breaks |
 | input | drum machines and synths | one sound (a place, an instrument, a file or the mic) |
@@ -330,16 +361,16 @@ They complement each other. DRIS LAB should stay a separate page, not become a S
 
 **How they connect:**
 
-- **Today:** **BOUNCE WAV** in DRIS LAB, then load that WAV into Sound Lab's Break Core slicer or arranger.
-- **Tempo:** DRIS LAB speaks `BroadcastChannel('vngrd-clock')` and MIDI clock. Sound Lab currently listens to neither, so tempo sync needs one small listener added there.
+- **Today:** **BOUNCE WAV** in NOKT, then load that WAV into Sound Lab's Break Core slicer or arranger.
+- **Tempo:** NOKT speaks `BroadcastChannel('vngrd-clock')` and MIDI clock. Sound Lab currently listens to neither, so tempo sync needs one small listener added there.
 
 **Why not merge them:**
 
 - Sound Lab is already a ~4,600-line `window`-global script with a strict load order.
-- DRIS LAB is ES modules.
+- NOKT is ES modules.
 - Merging would mean rewriting one of the two for no gain to the user.
 
 **Possible trims on the Sound Lab side:**
 
-- Its Noize CHAOS engine overlaps DRIS LAB's NOISE instrument and the GLITCH style. One of the two could go.
-- A "→ DRIS LAB" link in Sound Lab's mode switcher would make the pair feel like one product.
+- Its Noize CHAOS engine overlaps NOKT's NOISE instrument and the GLITCH style. One of the two could go.
+- A "→ NOKT" link in Sound Lab's mode switcher would make the pair feel like one product.

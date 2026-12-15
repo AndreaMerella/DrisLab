@@ -89,6 +89,30 @@ void brk(Rng& r, Buf& d) {
   }
 }
 
+// 2-bar syncopated jungle break, amen-STYLE but fully synthesised (no sample). Mirrors SOURCES.jungle.
+void jungle(Rng& r, Buf& d) {
+  const double st = 0.125 * SR; const long n = long(d.size());
+  auto hit = [&](long a, const std::function<double(double)>& fn, long len) { for (long j = 0; j < len && a + j < n; j++) d[a + j] += float(fn(j / SR)); };
+  auto kick = [&](long a) { hit(a, [](double t) { return std::sin(TAU * (52 * t + (120.0 / 30) * (1 - std::exp(-t * 30)))) * std::exp(-t * 9) * 0.9 + (t < 0.002 ? 0.3 : 0); }, long(SR * 0.3)); };
+  double sp = 0;
+  auto snare = [&](long a, double g) { hit(a, [&](double t) { const double x = r.bi(), y = x - sp * 0.6; sp = x;
+    return std::tanh(((std::sin(TAU * 185 * t) * 0.55 + std::sin(TAU * 330 * t) * 0.25) * std::exp(-t * 30) + y * 0.75 * std::exp(-t * 16)) * 1.6) * g * 0.8; }, long(SR * 0.22)); };
+  static const double RF[6] = {3150, 4210, 5290, 6340, 7570, 8810};
+  double rp = 0;
+  auto ride = [&](long a, double g) { hit(a, [&](double t) { double m = 0; for (double f : RF) m += std::sin(TAU * f * t) > 0 ? 1 : -1;
+    const double x0 = r.bi(), x = m / 6 * 0.6 + x0 * 0.4, y = x - rp; rp = x; return y * std::exp(-t * 9) * 0.16 * g; }, long(SR * 0.3)); };
+  std::vector<int> K = {0, 2, 10, 11, 16, 18, 26};
+  double S[32] = {0}; S[4] = 1; S[7] = 0.42; S[9] = 0.5; S[12] = 1; S[15] = 0.45; S[20] = 1; S[23] = 0.42; S[25] = 0.5; S[28] = 0.95;
+  if (r() < 0.5) { S[29] = 0.35; S[30] = 0.55; S[31] = 0.75; } else { S[30] = 0.9; K.push_back(27); }
+  for (int i = 0; i < 32; i++) {
+    const long a = long(std::floor(i * st + (i % 2 ? st * 0.04 : 0)));
+    if (std::find(K.begin(), K.end(), i) != K.end()) kick(a);
+    if (S[i] > 0) snare(a, S[i]); else if (r() < 0.1) snare(a, 0.18);
+    if (i % 2 == 0) ride(a, i % 4 ? 0.7 : 1); else if (r() < 0.25) ride(a, 0.35);
+  }
+  for (auto& x : d) x = float(std::tanh(x * 1.3) / 1.1);
+}
+
 void chord(Rng& r, Buf& d) {
   const double root = 41.2 * std::pow(2, std::floor(r() * 7) / 12); const int iv[] = {0, 12, 15, 19, 22, 26};
   struct V { double f, ph; }; std::vector<V> vs;
@@ -305,7 +329,7 @@ void radio(Rng& r, Buf& d) {  // intercepted radio: static, squelch, garbled voi
 const std::map<std::string, SrcFn>& table() {
   static const std::map<std::string, SrcFn> t = {
       {"rain", rain}, {"forest", forest}, {"waves", waves}, {"fan", fan}, {"hum", hum}, {"radio", radio}, {"chord", chord},
-      {"rhodes", rhodes}, {"choir", choir}, {"glass", glass}, {"break", brk}, {"glitch", glitch}, {"metal", metal}};
+      {"rhodes", rhodes}, {"choir", choir}, {"glass", glass}, {"break", brk}, {"jungle", jungle}, {"glitch", glitch}, {"metal", metal}};
   return t;
 }
 
@@ -436,7 +460,7 @@ std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
 }  // namespace
 
 const std::vector<std::string>& sourceKinds() {
-  static const std::vector<std::string> k = {"rain", "forest", "waves", "fan", "hum", "radio", "chord", "rhodes", "choir", "glass", "break", "glitch", "metal"};
+  static const std::vector<std::string> k = {"rain", "forest", "waves", "fan", "hum", "radio", "chord", "rhodes", "choir", "glass", "break", "jungle", "glitch", "metal"};
   return k;
 }
 const std::vector<std::string>& toolNames() {

@@ -1,8 +1,9 @@
 #include "MixerPanel.h"
 
 namespace {
-const juce::Colour BG(0xff0a0a0a), PANEL(0xff070707), FG(0xffeaeaea), DIM(0xff7a7a7a), FAINT(0xff3a3a3a), LINE(0xff262626),
-    ACC(0xffff3b1f), OK(0xff7dff8a), WARM(0xffffd27a);
+// LAB CONSOLE palette (see PluginEditor.cpp)
+const juce::Colour BG(0xffd8dbd6), PANEL(0xffe3e5e1), FG(0xff1f2327), DIM(0xff687076), FAINT(0xffa9afa9), LINE(0xffc1c5bf),
+    ACC(0xffef5b1c), OK(0xff4cc27a), WARM(0xffe0a31a), STRIP(0xffeceeea), HDR(0xffcdd1cb), WELL(0xff1f2327);
 juce::String dbText(double d) { return d <= -59.5 ? juce::String::fromUTF8("-\xe2\x88\x9e") : (d > 0 ? "+" : "") + juce::String(d, 1); }
 }  // namespace
 
@@ -157,18 +158,18 @@ void MixerPanel::paint(juce::Graphics& g) {
       g.setColour(LINE);
       g.drawVerticalLine(c.area.getX() - 11, float(c.area.getY()), float(c.area.getBottom()));
     }
-    g.setColour(juce::Colour(0xff0d0d0d)); g.fillRect(c.area);
+    g.setColour(STRIP); g.fillRoundedRectangle(c.area.toFloat(), 3.f);
     // header: name on a strip of colour, then what the channel is cabled into (its inserts)
     auto hdr = c.area.withHeight(20);
-    g.setColour(master ? ACC : ret ? FAINT : juce::Colour(0xff1c1c1c)); g.fillRect(hdr);
-    g.setFont(F(12.f, true)); g.setColour(master ? BG : FG);
+    g.setColour(master ? ACC : ret ? LINE : HDR); g.fillRect(hdr);
+    g.setFont(F(12.f, true)); g.setColour(master ? juce::Colours::white : FG);
     g.drawText(c.name, hdr, juce::Justification::centred);
     juce::String ins;
     if (!ret) {
       for (auto [a, b] : cables) if (a == int(i)) ins << (ins.isEmpty() ? "" : " ") << dris::nodeName(b);
       if (ins.isEmpty()) ins = "(no cable)";
     } else ins = master ? "glue + limiter" : c.name == "ROOM" ? "reverb return" : "1/8. ping-pong";
-    g.setFont(F(10.f, false)); g.setColour(ret ? FAINT : DIM);
+    g.setFont(F(10.f, false)); g.setColour(DIM);
     g.drawFittedText(ins, c.area.withTrimmedTop(21).withHeight(16), juce::Justification::centred, 1, 0.8f);
     // knob captions + values
     g.setFont(F(10.f, false));
@@ -195,7 +196,7 @@ void MixerPanel::paint(juce::Graphics& g) {
     }
     // meter, on the fader's scale
     auto m = c.meterR.toFloat();
-    g.setColour(juce::Colour(0xff151515)); g.fillRect(m);
+    g.setColour(WELL); g.fillRoundedRectangle(m.toFloat(), 2.f);
     const float db = c.shown > 1e-6f ? 20.f * std::log10(c.shown) : -90.f;
     if (db > -59.f) {
       const float p = float(c.fader->valueToProportionOfLength(juce::jlimit(-60.0, 6.0, double(db))));

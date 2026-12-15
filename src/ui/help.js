@@ -5,9 +5,9 @@ import { h } from './drag.js';
 // ───────────── welcome ─────────────
 export function welcome({ onPlay, onTour, onEnter }) {
   const close = () => box.remove();
-  const box = h('div', { class: 'overlay welcome', role: 'dialog', 'aria-label': 'Welcome to DRIS LAB' },
+  const box = h('div', { class: 'overlay welcome', role: 'dialog', 'aria-label': 'Welcome to NOKT' },
     h('div', { class: 'card' },
-      h('div', { class: 'brand big' }, 'DRIS', h('span', {}, 'LAB')),
+      h('div', { class: 'brand big' }, document.querySelector('.top .brand .logo').cloneNode(true)),
       h('p', { class: 'lead' }, 'An instrument for ambient, IDM, breakcore, glitch and vaporwave — built from environmental sound.'),
       h('ol', { class: 'how3' },
         h('li', {}, h('b', {}, 'One sound'), ' — rain, surf, a forest, an old piano, or your own microphone — is the raw material.'),
@@ -34,7 +34,7 @@ const STEPS = [
   ['#graph', '8 · THE PATCH', 'Sound flows left → right through effects into OUT. Click a cable to cut it. Click a filled ● then an empty ○ to connect. Drag the numbers. A <span class="mut">red flash</span> is the patch mutating itself — AUTO-MUTATE in the top bar turns that off.'],
   ['#editor', '9 · THE CODE IS THE SCORE', 'Each line says <b>who plays, and when</b>. Change a number or a pattern and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> — it switches on the next bar without stopping. The strip below explains whatever line your cursor is on.'],
   ['#how', '10 · HOW TO CODE', 'A plain-language guide, the pattern alphabet, and <b>recipes you can drop in with one click</b>. No programming experience needed.'],
-  ['.top', '11 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>? HELP</b> shows the four workflows (loop, live, recycle, visuals). <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE .DRIS</b> keeps everything (sound, patch, code) to load later.'],
+  ['.top', '11 · PLAY · SHAPE · EXPORT', '<kbd>Space</kbd> plays/stops. <b>? HELP</b> shows the four workflows (loop, live, recycle, visuals). <b>DRIFT</b> = tape wobble, <b>SPACE</b> = the size of the room. <b>BOUNCE WAV</b> records exactly what you hear. <b>SAVE</b> keeps everything (sound, patch, code) in a .dris file; <b>OPEN</b> loads one back.'],
 ];
 
 export function tour(start = 0) {
@@ -105,7 +105,7 @@ const RECIPES = [
 
 const GUIDE = `
 <section><h3>The idea in one minute</h3>
-<p>The code is a <b>score for one bar</b> (or a few). DRIS LAB plays it in a loop, forever.
+<p>The code is a <b>score for one bar</b> (or a few). NOKT plays it in a loop, forever.
 Every line says <b>who</b> plays and <b>when</b>. Change anything and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>:
 the new version starts on the next bar and the music never stops.</p>
 <p>Made a typo? Nothing breaks. The old version keeps playing and the console (under the code) tells you what was wrong.
@@ -155,7 +155,7 @@ Chords move smoothly by themselves (automatic voice-leading).</p>
 <tr><td><code>VERB.mix</code> <code>DLY.fb</code></td><td>reverb amount · how long echoes repeat</td></tr>
 </table>
 <p><code>source('rain', 3)</code> swaps the whole sound (3 = which variation). Add tools: <code>source('rhodes', 2, ['vapor', 'rev'])</code>.
-Sounds: rain forest waves fan hum · chord rhodes choir glass · break glitch metal.</p></section>
+Sounds: rain forest waves fan hum radio · chord rhodes choir glass · break jungle glitch metal.</p></section>
 
 <section><h3>Mixing from the code</h3>
 <p><code>mix('BAND', { level: -6, pan: 0.3, room: 0.4, echo: 0.2 })</code> works the desk: level in dB (0 = as designed), pan −1…1, and how much goes to the <b>ROOM</b> reverb and the <b>ECHO</b>. <code>mute: true</code> · <code>solo: true</code>.</p>
@@ -275,7 +275,7 @@ const FLOWS = [
   ['ADD VISUALS IN VNGRD', 'the track drives the picture', [
     '<b>After:</b> bounce your set (or a render) and open it in VNGRD VJ with <b>♪ MUSIC</b>. The visuals follow its beat.',
     '<b>Live, one computer:</b> send the browser\'s sound to a virtual cable (BlackHole on Mac, VB-Cable on Windows) and pick that cable as VNGRD\'s <b>SOUND IN</b>.',
-    '<b>Live, two machines:</b> DRIS LAB\'s computer audio out → the VJ machine\'s audio interface in.']],
+    '<b>Live, two machines:</b> NOKT\'s computer audio out → the VJ machine\'s audio interface in.']],
 ];
 
 export function helpCard({ onTour, onCode }) {
@@ -286,7 +286,7 @@ export function helpCard({ onTour, onCode }) {
     (() => { const ol = h('ol'); steps.forEach((s) => { const li = h('li'); li.innerHTML = s; ol.append(li); }); return ol; })()));
   const box = h('div', { class: 'overlay help', role: 'dialog', 'aria-label': 'Help' },
     h('div', { class: 'card wide' },
-      h('div', { class: 'row' }, h('div', { class: 'brand' }, 'HOW TO USE DRIS', h('span', {}, 'LAB')), h('span', { class: 'spacer' }),
+      h('div', { class: 'row' }, h('div', { class: 'brand' }, 'HOW TO USE NOKT'), h('span', { class: 'spacer' }),
         h('button', { class: 'btn sig', onclick: () => { close(); onTour(); } }, 'TAKE THE TOUR'),
         h('button', { class: 'btn', onclick: () => { close(); onCode(); } }, 'HOW TO CODE'),
         h('button', { class: 'btn ghost', onclick: close }, '✕')),

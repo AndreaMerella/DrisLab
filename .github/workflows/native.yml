@@ -1,4 +1,4 @@
-# Builds DRIS LAB native for macOS (universal: Apple Silicon + Intel), Windows and Linux,
+# Builds NOKT native for macOS (universal: Apple Silicon + Intel), Windows and Linux,
 # runs the audio checks, loads the VST3 in a test host, and uploads ready-to-install zips.
 name: native
 
@@ -75,40 +75,40 @@ jobs:
         shell: bash
         run: |
           H=$(/usr/bin/find build -type f \( -name plugin-host-test -o -name plugin-host-test.exe \) -path '*Release*' | head -1)
-          V=$(/usr/bin/find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)
+          V=$(/usr/bin/find build -type d -name 'NOKT.vst3' -path '*Release*' | head -1)
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$H" "$V"; else "$H" "$V"; fi
 
       - name: Package
         shell: bash
         run: |
-          A=$(dirname "$(/usr/bin/find build -type d -name 'DRIS LAB.vst3' -path '*Release*' | head -1)")/..
-          mkdir -p dist/"DRIS LAB"
-          cp -R "$A/VST3/DRIS LAB.vst3" dist/"DRIS LAB"/
+          A=$(dirname "$(/usr/bin/find build -type d -name 'NOKT.vst3' -path '*Release*' | head -1)")/..
+          mkdir -p dist/"NOKT"
+          cp -R "$A/VST3/NOKT.vst3" dist/"NOKT"/
           if [ "$RUNNER_OS" = macOS ]; then
-            cp -R "$A/AU/DRIS LAB.component" dist/"DRIS LAB"/
-            cp -R "$A/Standalone/DRIS LAB.app" dist/"DRIS LAB"/
-            codesign --force --deep -s - dist/"DRIS LAB"/*.vst3 dist/"DRIS LAB"/*.component dist/"DRIS LAB"/*.app
+            cp -R "$A/AU/NOKT.component" dist/"NOKT"/
+            cp -R "$A/Standalone/NOKT.app" dist/"NOKT"/
+            codesign --force --deep -s - dist/"NOKT"/*.vst3 dist/"NOKT"/*.component dist/"NOKT"/*.app
           elif [ "$RUNNER_OS" = Windows ]; then
-            cp "$A/Standalone/DRIS LAB.exe" dist/"DRIS LAB"/
+            cp "$A/Standalone/NOKT.exe" dist/"NOKT"/
           else
-            cp "$A/Standalone/DRIS LAB" dist/"DRIS LAB"/
+            cp "$A/Standalone/NOKT" dist/"NOKT"/
           fi
-          cp $(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1) dist/"DRIS LAB"/
-          cp native/INSTALL.txt dist/"DRIS LAB"/
+          cp $(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1) dist/"NOKT"/
+          cp native/INSTALL.txt dist/"NOKT"/
           # zip here, so app bundles keep their symlinks and executable bits
           cd dist
-          if [ "$RUNNER_OS" = macOS ]; then ditto -c -k --sequesterRsrc --keepParent "DRIS LAB" ../DRIS-LAB-${{ matrix.name }}.zip
-          elif [ "$RUNNER_OS" = Windows ]; then 7z a -tzip ../DRIS-LAB-${{ matrix.name }}.zip "DRIS LAB" >/dev/null
-          else zip -qry ../DRIS-LAB-${{ matrix.name }}.zip "DRIS LAB"; fi
+          if [ "$RUNNER_OS" = macOS ]; then ditto -c -k --sequesterRsrc --keepParent "NOKT" ../NOKT-${{ matrix.name }}.zip
+          elif [ "$RUNNER_OS" = Windows ]; then 7z a -tzip ../NOKT-${{ matrix.name }}.zip "NOKT" >/dev/null
+          else zip -qry ../NOKT-${{ matrix.name }}.zip "NOKT"; fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DRIS-LAB-${{ matrix.name }}
-          path: DRIS-LAB-${{ matrix.name }}.zip
+          name: NOKT-${{ matrix.name }}
+          path: NOKT-${{ matrix.name }}.zip
 
   # Every push to main refreshes one public release, "app-latest", so the website's
   # GET THE APP buttons always point at the newest build:
-  #   https://github.com/<owner>/<repo>/releases/download/app-latest/DRIS-LAB-<macOS|Windows|Linux>.zip
+  #   https://github.com/<owner>/<repo>/releases/download/app-latest/NOKT-<macOS|Windows|Linux>.zip
   release:
     name: Publish downloads
     needs: build
@@ -118,17 +118,19 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: dl, pattern: DRIS-LAB-*, merge-multiple: true }
+        with: { path: dl, pattern: NOKT-*, merge-multiple: true }
       - name: Upload to the app-latest release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           ls -la dl
-          NOTES="DRIS LAB as a plugin (AU · VST3) and a desktop app. Built from ${GITHUB_SHA::7}. Install steps: INSTALL.txt inside each zip."
+          NOTES="NOKT as a plugin (AU · VST3) and a desktop app. Built from ${GITHUB_SHA::7}. Install steps: INSTALL.txt inside each zip."
           if gh release view app-latest -R "$REPO" >/dev/null 2>&1; then
-            gh release edit app-latest -R "$REPO" --notes "$NOTES"
+            gh release edit app-latest -R "$REPO" --title "NOKT — plugin + app (latest)" --notes "$NOTES"
+            # downloads from before the rename
+            for os in macOS Windows Linux; do gh release delete-asset app-latest "DRIS-LAB-$os.zip" -R "$REPO" -y 2>/dev/null || true; done
           else
-            gh release create app-latest -R "$REPO" --title "DRIS LAB — app + plugin (latest)" --notes "$NOTES" --target "$GITHUB_SHA" --latest
+            gh release create app-latest -R "$REPO" --title "NOKT — plugin + app (latest)" --notes "$NOTES" --target "$GITHUB_SHA" --latest
           fi
           gh release upload app-latest dl/*.zip -R "$REPO" --clobber

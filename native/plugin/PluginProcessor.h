@@ -4,7 +4,7 @@
 
 #include "engine.h"
 
-// DRIS LAB as a plugin / standalone app.
+// NOKT as a plugin / standalone app.
 //  · in a DAW it follows the host's tempo, position and play/stop
 //  · MOOD DENSITY SPACE CHAOS + BREAK are automatable host parameters
 //  · MIDI notes play the voices: C1 SUB · D1 HIT · E1 BAND · F#1 GRAIN · A#1 STUT · C3 and up: the current chord, transposed
@@ -20,7 +20,7 @@ class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorV
 
   juce::AudioProcessorEditor* createEditor() override;
   bool hasEditor() const override { return true; }
-  const juce::String getName() const override { return "DRIS LAB"; }
+  const juce::String getName() const override { return "NOKT"; }
   bool acceptsMidi() const override { return true; }
   bool producesMidi() const override { return false; }
   double getTailLengthSeconds() const override { return 8.0; }
@@ -55,7 +55,7 @@ class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorV
   // .dris files (same format as the web app)
   bool openPatchFile(const juce::File& f, juce::String& err);
   bool savePatchFile(const juce::File& f);
-  static juce::File userFolder();   // Music/DRIS LAB
+  static juce::File userFolder();   // Music/NOKT
 
   dris::Engine engine;
   juce::AudioProcessorValueTreeState apvts;

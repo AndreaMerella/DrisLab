@@ -1,4 +1,4 @@
-// DRIS LAB live voices — Piper TTS (https://github.com/rhasspy/piper) in a worker, so a
+// NOKT live voices — Piper TTS (https://github.com/rhasspy/piper) in a worker, so a
 // line being spoken never holds up the sequencer. Classic worker: importScripts() may load
 // the engines from a CDN. Everything downloaded is kept in Cache Storage ('dris-voices').
 //   init  { ort, phonemizer, voice }  → progress … → ready { speakers, sampleRate }

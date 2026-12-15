@@ -81,6 +81,25 @@ const SOURCES = {
       if (i % 2 === 0) hat(at, i % 4 ? 0.6 : 1, r() < 0.08); else if (r() < 0.35) hat(at, 0.3);
     }
   },
+  jungle(r, d) { // 2-bar syncopated jungle break, amen-STYLE but fully synthesised (no sample): kick, tuned snare + ghosts, ride
+    const st = 0.125 * SR, hit = (at, fn, len) => { for (let j = 0; j < len && at + j < d.length; j++) d[at + j] += fn(j / SR, j); };
+    const kick = (a) => hit(a, (t) => Math.sin(TAU * (52 * t + (120 / 30) * (1 - Math.exp(-t * 30)))) * Math.exp(-t * 9) * 0.9 + (t < 0.002 ? 0.3 : 0), SR * 0.3);
+    let sp = 0;
+    const snare = (a, g) => hit(a, (t) => { const n = r() * 2 - 1, y = n - sp * 0.6; sp = n; return Math.tanh(((Math.sin(TAU * 185 * t) * 0.55 + Math.sin(TAU * 330 * t) * 0.25) * Math.exp(-t * 30) + y * 0.75 * Math.exp(-t * 16)) * 1.6) * g * 0.8; }, SR * 0.22);
+    const RF = [3150, 4210, 5290, 6340, 7570, 8810];
+    let rp = 0;
+    const ride = (a, g) => hit(a, (t) => { let m = 0; for (const f of RF) m += Math.sin(TAU * f * t) > 0 ? 1 : -1; const n = r() * 2 - 1, x = m / 6 * 0.6 + n * 0.4, y = x - rp; rp = x; return y * Math.exp(-t * 9) * 0.16 * g; }, SR * 0.3);
+    const K = [0, 2, 10, 11, 16, 18, 26];
+    const S = { 4: 1, 7: 0.42, 9: 0.5, 12: 1, 15: 0.45, 20: 1, 23: 0.42, 25: 0.5, 28: 0.95 };
+    if (r() < 0.5) { S[29] = 0.35; S[30] = 0.55; S[31] = 0.75; } else { S[30] = 0.9; K.push(27); }   // bar-2 ending: a roll, or the late snare
+    for (let i = 0; i < 32; i++) {
+      const at = Math.floor(i * st + (i % 2 ? st * 0.04 : 0));
+      if (K.includes(i)) kick(at);
+      if (S[i]) snare(at, S[i]); else if (r() < 0.1) snare(at, 0.18);
+      if (i % 2 === 0) ride(at, i % 4 ? 0.7 : 1); else if (r() < 0.25) ride(at, 0.35);
+    }
+    for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * 1.3) / 1.1;
+  },
   chord(r, d) { // detuned minor-9 saw pad with slow swell and dust
     const root = 41.2 * Math.pow(2, Math.floor(r() * 7) / 12), iv = [0, 12, 15, 19, 22, 26];
     const voices = iv.flatMap((s) => [-7, 0, 6].map((c) => ({ f: root * Math.pow(2, (s + c / 100) / 12), ph: r() })));
@@ -278,11 +297,11 @@ const SOURCES = {
 };
 
 // source picker groups (UI)
-const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'glitch', 'metal']]];
+const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'glitch', 'metal']]];
 const SRC_TIPS = {
   rain: 'rain on leaves and glass', forest: 'wind in trees + birdsong', waves: 'surf breaking on a shore', fan: 'an old desk fan', hum: 'mains hum + relay clicks', radio: 'intercepted radio: squelch, static, garbled voices, morse',
   chord: 'a dark minor-9 synth chord', rhodes: 'two electric-piano chords', choir: 'a small vowel choir', glass: 'music-box bells',
-  break: 'a swung breakbeat', glitch: 'digital failure, clicks, chirps', metal: 'FM clangs and bells',
+  break: 'a swung breakbeat', jungle: 'a syncopated jungle break: ghost snares, rolls, ride (synthesised, amen-style)', glitch: 'digital failure, clicks, chirps', metal: 'FM clangs and bells',
 };
 
 // ---------- sample tools: non-destructive, re-applied from the original ----------

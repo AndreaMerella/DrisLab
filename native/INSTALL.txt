@@ -1,23 +1,23 @@
-DRIS LAB — native (plugin + app)
+NOKT — native (plugin + app)
 ================================
 
 WHAT'S IN THIS FOLDER
-  DRIS LAB.vst3        the plugin (Ableton Live, Bitwig, Reaper, FL Studio, Cubase, Studio One …)
-  DRIS LAB.component   the Audio Unit (macOS only: Logic, GarageBand, also Live)
-  DRIS LAB.app / .exe  the standalone app — no DAW needed
+  NOKT.vst3        the plugin (Ableton Live, Bitwig, Reaper, FL Studio, Cubase, Studio One …)
+  NOKT.component   the Audio Unit (macOS only: Logic, GarageBand, also Live)
+  NOKT.app / .exe  the standalone app — no DAW needed
   dris-render          command-line renderer (dris-render --help)
 
 INSTALL — macOS
-  1. Copy DRIS LAB.vst3      to  ~/Library/Audio/Plug-Ins/VST3/
-     Copy DRIS LAB.component to  ~/Library/Audio/Plug-Ins/Components/
+  1. Copy NOKT.vst3      to  ~/Library/Audio/Plug-Ins/VST3/
+     Copy NOKT.component to  ~/Library/Audio/Plug-Ins/Components/
   2. The build is not notarised yet, so macOS blocks it the first time. In Terminal:
-       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"DRIS LAB.vst3"
-       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"DRIS LAB.component"
-       xattr -dr com.apple.quarantine "DRIS LAB.app"
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"NOKT.vst3"
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"NOKT.component"
+       xattr -dr com.apple.quarantine "NOKT.app"
   3. Ableton: Settings → Plug-Ins → turn on "Use VST3 Plug-In System Folders" → Rescan.
 
 INSTALL — Windows
-  1. Copy DRIS LAB.vst3 to  C:\Program Files\Common Files\VST3\
+  1. Copy NOKT.vst3 to  C:\Program Files\Common Files\VST3\
   2. Ableton: Options → Preferences → Plug-Ins → turn on VST3 system folder → Rescan.
   3. If Windows SmartScreen warns about the app: More info → Run anyway (it isn't code-signed yet).
 
@@ -27,7 +27,7 @@ THE APP (no DAW needed)
   · STYLE → preset, or RANDOMIZE. Turn MOOD · DENSITY · SPACE · CHAOS.
   · Scenes A–D: click an empty one to save the moment, click it later to return on the next bar.
     Shift-click saves over it, right-click clears it. CHAIN 8 / 16 plays your scenes for you.
-  · REC records everything to Music/DRIS LAB. EXPORT LOOP makes a perfect N-bar loop.
+  · REC records everything to Music/NOKT. EXPORT LOOP makes a perfect N-bar loop.
   · MIC IN puts your microphone / instrument live over the music (use headphones) — REC records both.
     TAKE records the input (press again to stop) and turns it into the SOURCE. Pick the input in AUDIO.
   · SAVE / OPEN .dris files (scenes included). The app also reopens where you left off.
@@ -37,10 +37,10 @@ THE APP (no DAW needed)
     · Ctrl/Cmd+S save · Ctrl/Cmd+O open · Ctrl/Cmd+Enter run code.
 
 IN THE DAW
-  · Put DRIS LAB on a MIDI/instrument track and press play: it follows the song's tempo and position.
+  · Put NOKT on a MIDI/instrument track and press play: it follows the song's tempo and position.
   · Automate MOOD · DENSITY · SPACE · CHAOS · BREAK like any knob.
   · MIDI notes play it too:  C1 SUB · D1 HIT · E1 BAND · F#1 GRAIN · A#1 STUT · C3 and up = the current chord, transposed.
   · The code and the whole patch are saved inside your Live set.
-  · RENDER writes a 24-bit WAV into Music/DRIS LAB — drag it into a track, or into VNGRD for visuals.
+  · RENDER writes a 24-bit WAV into Music/NOKT — drag it into a track, or into VNGRD for visuals.
 
 The browser version keeps working exactly as before — same code, same presets.

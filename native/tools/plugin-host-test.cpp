@@ -1,9 +1,9 @@
-// plugin-host-test — loads the built DRIS LAB.vst3 the way a DAW does and checks it:
+// plugin-host-test — loads the built NOKT.vst3 the way a DAW does and checks it:
 //   · instantiates the plugin, opens + closes its editor (off-screen)
 //   · plays 8 bars against a fake host playhead at 128 bpm, checks for sound / no clipping / no NaN
 //   · checks the step clock locked to the host (bar counter advanced 8 bars)
 //   · stop → silence after the tail; state save → restore round-trip
-// Usage: plugin-host-test "path/to/DRIS LAB.vst3" [out.wav]
+// Usage: plugin-host-test "path/to/NOKT.vst3" [out.wav]
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>

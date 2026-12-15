@@ -1,4 +1,4 @@
-# DRIS LAB — native
+# NOKT — native
 
 The same instrument as the web app, as a **VST3 / AU plugin**, a **standalone app**
 and a **command-line renderer**. Nothing to install for the browser version — this is the

@@ -497,6 +497,16 @@ std::vector<std::string> Engine::genres() {
   for (auto& x : j.a) g.push_back(x.str("id"));
   return g;
 }
+std::string Engine::genreLabel(const std::string& id) {
+  Json j = Json::parse(ui().genres());
+  for (auto& x : j.a) if (x.str("id") == id) return x.str("label", id);
+  return id;
+}
+std::string Engine::genreTip(const std::string& id) {
+  Json j = Json::parse(ui().genres());
+  for (auto& x : j.a) if (x.str("id") == id) return x.str("tip");
+  return {};
+}
 Json Engine::randomPatch(const std::string& genre) { return Json::parse(ui().random(genre)); }
 
 static void sourceOf(const Json& p, std::string& kind, int& seed, std::vector<std::string>& fx) {

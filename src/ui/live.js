@@ -67,7 +67,7 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
         h('button', { class: 'btn mini ghost', title: 'delete', onclick: async () => { stopPreview(); tapes = tapes.filter((x) => x !== t); el.remove(); empty.hidden = tapes.length > 0; try { await tx('readwrite', (s) => s.delete(t.id)); } catch (_) {} } }, '✕')));
     decode(t).then((b) => {
       const g = cv.getContext('2d'), d = b.getChannelData(0), per = d.length / 120;
-      g.fillStyle = '#8a8a92';
+      g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '#8a8a92';
       for (let x = 0; x < 120; x++) { let m = 0; for (let i = Math.floor(x * per); i < (x + 1) * per; i += 16) m = Math.max(m, Math.abs(d[i] || 0)); g.fillRect(x, 13 - m * 12, 1, Math.max(1, m * 24)); }
     }).catch(() => {});
     return el;

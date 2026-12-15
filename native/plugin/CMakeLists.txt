@@ -4,12 +4,12 @@ if(APPLE)
 endif()
 
 juce_add_plugin(DrisLab
-  COMPANY_NAME "DRIS LAB"
+  COMPANY_NAME "NOKT"
   BUNDLE_ID "lab.dris.drislab"
   PLUGIN_MANUFACTURER_CODE Dris
   PLUGIN_CODE Drs1
   FORMATS ${DRIS_FORMATS}
-  PRODUCT_NAME "DRIS LAB"
+  PRODUCT_NAME "NOKT"
   IS_SYNTH TRUE
   NEEDS_MIDI_INPUT TRUE
   NEEDS_MIDI_OUTPUT FALSE
@@ -20,7 +20,7 @@ juce_add_plugin(DrisLab
   AU_MAIN_TYPE kAudioUnitType_MusicDevice
   ICON_BIG ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png)
 
-juce_add_binary_data(DrisAssets SOURCES assets/JetBrainsMono-Regular.ttf assets/JetBrainsMono-Bold.ttf assets/icon.png)
+juce_add_binary_data(DrisAssets SOURCES assets/JetBrainsMono-Regular.ttf assets/JetBrainsMono-Bold.ttf assets/Barlow-Medium.ttf assets/Barlow-SemiBold.ttf assets/icon.png assets/logo.png)
 
 target_sources(DrisLab PRIVATE PluginProcessor.cpp PluginEditor.cpp MixerPanel.cpp)
 target_compile_definitions(DrisLab PUBLIC
