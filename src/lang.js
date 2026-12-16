@@ -35,9 +35,14 @@
 //     radio() next line · radio(3) line 3 · radio('numbers') a scene (nightjar numbers tower all)
 //     radio('Bravo six, hold position', { as: 'bravo' }) — any words, spoken live (browser)
 // say('any words', { as: 'name', vol, pitch, radio: false }) — a live voice, clean by default
+//
+// wob('8 8 16 4t | 2 . 16t 32', { notes: '0 0 3 -2', cut, res, depth, grit, bars }) — a wobble bass on SUB.
+//   Each number is a held note whose filter wobbles that many times per bar (t = triplets: 4t, 8t, 16t);
+//   every note restarts its wobble on the grid.  .  is silence,  -  holds the note before (and its wobble).
+//   notes: semitones, one per note, in turn.  cut (Hz, closed) · res · depth 0..1 (how far it opens) · grit 0..1 (drive).
 
 export const VERBS = [
-  'seq', 'p', 'hit', 'chords', 'slices', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
+  'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
   'noise', 'play', 'synth', 'tone', 'radio', 'say',
   'bpm', 'tempo', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
@@ -153,6 +158,31 @@ export function runCycle(fn, env) {
         pos += span;
       }
       chordEnd = Math.max(chordEnd, pos);
+    },
+    wob(pattern, opts = {}) {
+      const src = String(pattern), toks = [], notes = opts.notes != null ? String(opts.notes).split(/[\s|]+/).filter(Boolean).map(Number) : [0];
+      if (notes.some((n) => !Number.isFinite(n))) throw new Error(`wob: notes are semitones, like '0 0 3 -2'`);
+      for (const m of src.matchAll(/[^\s|]+/g)) {
+        const t = m[0], hl = [src, m.index, t.length];
+        if ('.~_'.includes(t)) toks.push({ rest: true });
+        else if (t === '-') toks.push({ hold: true });
+        else {
+          const r = /^(\d+)(t?)$/i.exec(t);
+          if (!r || ![1, 2, 4, 8, 16, 32].includes(+r[1])) throw new Error(`wob: can't read "${t}" — use 1 2 4 8 16 32 (wobbles per bar), add t for triplets (8t), . for silence, - to hold`);
+          toks.push({ cpb: +r[1] * (r[2] ? 1.5 : 1), hl });
+        }
+      }
+      if (!toks.length) return;
+      const bars = Math.max(0.25, opts.bars || 1), len = (bars * 16) / toks.length;
+      const { notes: _n, bars: _b, ...rest } = opts;
+      let k = 0, last = null;
+      toks.forEach((tk, i) => {
+        if (tk.hold) { if (last) last.opts.steps += len; return; }
+        if (tk.rest) { last = null; return; }
+        last = { pos: cur + i * len, target: 'SUB', hl: tk.hl, opts: { vel: 0.85, ...rest, wob: tk.cpb, pitch: notes[k++ % notes.length] + (rest.pitch || 0), steps: len } };
+        events.push(last);
+      });
+      chordEnd = Math.max(chordEnd, cur + bars * 16);
     },
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
     set(key, val) { events.push({ pos: cur, kind: 'set', key: String(key), val: +val }); },

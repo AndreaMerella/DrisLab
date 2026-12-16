@@ -61,14 +61,16 @@ struct Chop : Fx {
 };
 
 struct Filt : Fx {
-  float cut = 3200, res = 3, mode = 0, lfo = 0.3f;
+  float cut = 3200, res = 3, mode = 0, lfo = 0.3f, rate = 0;
   double bpm = 138;
   void prepare(double sr, int) override { sr_ = sr; cutS.init(cut); resS.init(res); }
   void process(float* L, float* R, int n, int64_t t0) override;
+  // the sequencer calls this every 16th, so the sweep/wobble starts on the bar (as fx.js step())
+  void step(int64_t at, double durSamples, int s16) { if (s16 == 0) bar0_ = at; else if (bar0_ < 0) bar0_ = at - int64_t(s16 * durSamples); stepS_ = durSamples; }
   Smooth cutS, resS;
 
  private:
-  Biquad f_[2]; double sr_ = 44100;
+  Biquad f_[2]; double sr_ = 44100; int64_t bar0_ = -1; double stepS_ = 0;
 };
 
 struct Dly : Fx {

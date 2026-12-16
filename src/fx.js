@@ -3,7 +3,7 @@
 //   CRUSH  bit + rate degrader  (worklet, wet/dry)
 //   STUT   500 ms stutter/freeze (worklet; seq('STUT', …) gates it)
 //   CHOP   tempo-synced slicer: 1/8 · 1/8T · 1/16 · 1/16T · 1/32, random drops
-//   FILT   resonant LP/HP/BP with a bar-synced sweep
+//   FILT   resonant LP/HP/BP with a bar-synced sweep or wobble (rate BAR … 1/32)
 //   DLY    ping-pong delay, straight / triplet / dotted times, filtered feedback
 //   VERB   smooth stereo reverb, size + damping
 import { makeIR } from './dsp.js';
@@ -12,6 +12,13 @@ const f2 = (v) => v.toFixed(2).replace(/^0/, '');
 export const CHOP_DIVS = [[2, '1/8'], [3, '1/8T'], [4, '1/16'], [6, '1/16T'], [8, '1/32']];
 export const DLY_DIVS = [[1, '1/16'], [4 / 3, '1/8T'], [2, '1/8'], [8 / 3, '1/4T'], [3, '3/16'], [4, '1/4'], [6, '3/8'], [8, '1/2']];
 const FILT_MODES = ['lowpass', 'highpass', 'bandpass'];
+// FILT.rate: sweeps per bar. BAR is the original slow sweep (± 2 octaves around cut); the rest wobble
+// up from cut (up to 4 octaves) and back, starting closed on the bar. Native fx.cpp mirrors this.
+export const FILT_RATES = [[1, 'BAR'], [2, '1/2'], [4, '1/4'], [6, '1/4T'], [8, '1/8'], [12, '1/8T'], [16, '1/16'], [24, '1/16T'], [32, '1/32']];
+export const filtDetune = (depth, cpb, barPos) => {
+  const ph = barPos * cpb;
+  return cpb <= 1 ? Math.sin(2 * Math.PI * ph) * depth * 2400 : depth * 4800 * (0.5 - 0.5 * Math.cos(2 * Math.PI * ph));
+};
 
 export function createFX(engine, params) {
   const c = engine.ctx;
@@ -80,21 +87,27 @@ export function createFX(engine, params) {
     reset() { chopG.gain.cancelScheduledValues(now()); chopG.gain.setTargetAtTime(1, now(), 0.01); },
   };
 
-  // FILT — bar-synced sweep on the cutoff
-  const filt = c.createBiquadFilter(), lfo = c.createOscillator(), lfoAmt = c.createGain();
-  const R = { cut: 3200, res: 3, mode: 0, lfo: 0.3 };
+  // FILT — resonant filter whose cutoff moves in time with the bar: rate BAR is a slow sweep around cut;
+  // faster rates wobble it open from cut and closed again, on the grid (main.js calls step() every 16th)
+  const filt = c.createBiquadFilter();
+  const R = { cut: 3200, res: 3, mode: 0, lfo: 0.3, rate: 0 };
   filt.frequency.value = R.cut; filt.Q.value = R.res;
-  lfo.frequency.value = bpm / 240; lfoAmt.gain.value = R.lfo * 2400;
-  lfo.connect(lfoAmt).connect(filt.detune); lfo.start();
   def('FILT.cut', () => R.cut, (v) => { R.cut = v; filt.frequency.setTargetAtTime(v, now(), 0.02); }, 40, 18000, 3200, { log: true });
   def('FILT.res', () => R.res, (v) => { R.res = v; filt.Q.setTargetAtTime(v, now(), 0.02); }, 0.5, 18, 3);
   def('FILT.mode', () => R.mode, (v) => { R.mode = v; filt.type = FILT_MODES[Math.round(v)]; }, 0, 2, 0, { step: 1 });
-  def('FILT.lfo', () => R.lfo, (v) => { R.lfo = v; lfoAmt.gain.setTargetAtTime(v * 2400, now(), 0.05); }, 0, 1, 0.3);
+  def('FILT.lfo', () => R.lfo, (v) => { R.lfo = v; }, 0, 1, 0.3);
+  def('FILT.rate', () => R.rate, (v) => { R.rate = v; }, 0, FILT_RATES.length - 1, 0, { step: 1 });
+  let lastT = -1;
   mods.FILT = {
     id: 'FILT', kind: 'fx', input: filt, output: filt,
     params: [{ key: 'FILT.mode', label: 'mode', fmt: (v) => ['LP', 'HP', 'BP'][Math.round(v)] }, { key: 'FILT.cut', label: 'cut', fmt: (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)) },
-      { key: 'FILT.res', label: 'res', fmt: (v) => v.toFixed(1) }, { key: 'FILT.lfo', label: 'sweep', fmt: f2 }],
-    sync(b) { lfo.frequency.setTargetAtTime(b / 240, now(), 0.05); },
+      { key: 'FILT.res', label: 'res', fmt: (v) => v.toFixed(1) }, { key: 'FILT.lfo', label: 'sweep', fmt: f2 }, { key: 'FILT.rate', label: 'rate', fmt: (v) => FILT_RATES[Math.round(v)][1] }],
+    step(time, dur, s16) {
+      const d = filt.detune, cpb = FILT_RATES[Math.round(R.rate)][0], n = Math.max(2, Math.ceil(cpb));
+      if (lastT < 0 || time > lastT + dur * 1.5) { d.cancelScheduledValues(time); d.setValueAtTime(filtDetune(R.lfo, cpb, s16 / 16), time); }
+      for (let k = 1; k <= n; k++) d.linearRampToValueAtTime(filtDetune(R.lfo, cpb, (s16 + k / n) / 16), time + (k * dur) / n);
+      lastT = time + dur;
+    },
   };
 
   // DLY — ping-pong, filtered feedback
@@ -140,7 +153,7 @@ export function createFX(engine, params) {
   };
 
   mods.OUT = { id: 'OUT', kind: 'out', input: engine.bus, output: null, label: 'OUT ▸ MASTER' };
-  mods.syncBpm = (b) => { bpm = b; mods.FILT.sync(b); mods.DLY.sync(); };
+  mods.syncBpm = (b) => { bpm = b; mods.DLY.sync(); };
   mods.syncBpm(138);
   return mods;
 }
