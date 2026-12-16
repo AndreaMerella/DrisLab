@@ -58,7 +58,7 @@ FILES
 
 MANUAL
   The illustrated manual, always matching the latest version:
-  andreamerella.github.io/NOKT/manual  (also as a PDF next to the downloads)
+  nokt.live/manual  (also as a PDF next to the downloads)
 
 
 VISUALS
