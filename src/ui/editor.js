@@ -118,11 +118,13 @@ export class Editor {
     });
   }
   // light them up (and tell anyone listening, e.g. the video recorder)
-  glow(src, start, len) {
+  // the same steps, for a VIDEO clip only (main.js calls it on the engine's clock)
+  glowClip(src, start, len) { if (this.onGlow) for (const sp of this.spotsOf(src, start, len)) this.onGlow(sp); }
+  glow(src, start, len, opts = {}) {
     const vis = !!this.root.offsetParent;
     if (!vis && !this.onGlow) return;
     const spots = this.spotsOf(src, start, len);
-    if (this.onGlow) for (const sp of spots) this.onGlow(sp);
+    if (this.onGlow && !opts.screenOnly) for (const sp of spots) this.onGlow(sp);
     if (!vis) return;
     const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
     for (const { ln, col } of spots) {

@@ -83,6 +83,12 @@ export class Engine {
     const ms = (time - this.ctx.currentTime) * 1000;
     if (ms <= 4) fn(); else setTimeout(fn, ms);
   }
+  // for things you see: fire when the sound actually reaches the speakers, not when it leaves the
+  // engine (output latency: a few ms wired, 150 ms or more on Bluetooth). Sound timing is untouched.
+  atHeard(time, fn) {
+    const lat = (this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0);
+    this.at(time + lat, fn);
+  }
 
   setSpace(v) { this.space = v; this.spaceSend.gain.setTargetAtTime(v * 0.7, this.ctx.currentTime, 0.05); }
   setDrift(v) { this.drift = v; }
