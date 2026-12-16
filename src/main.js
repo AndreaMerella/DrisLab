@@ -403,40 +403,48 @@ async function stopVideo() {
   if (secs < 1 || !blob.size) { vidPreview.close(); return log('✗ the clip is empty — try again', 'err'); }
   const name = `${((vidText().title || $('#now-playing').textContent || 'nokt').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-${r.shape === '9:16' ? 'vertical' : 'wide'}-${stamp().slice(8)}.${ext}`;
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
-  vidPreview.result(blob, name, r.shape);
+  vidPreview.result(blob, name, r.shape, secs);
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   log(`● video saved: ${name} (${Math.round(secs)} s, ${(blob.size / 1048576).toFixed(1)} MB)`, 'ok');
 }
-// the preview: what the camera sees while it records, then the finished clip to watch back
+// the preview stays out of the way: a slim bar on the status line while it records (hover the thumbnail
+// to see the frame bigger), then WATCH · SHARE · SAVE for the finished clip. Only WATCH opens it large.
 const vidPreview = (() => {
-  let box = null, url = '';
-  const close = () => { if (url) URL.revokeObjectURL(url); url = ''; box?.remove(); box = null; };
-  const frame = (shape) => {
+  let bar = null, url = '', file = null;
+  const close = () => { if (url) URL.revokeObjectURL(url); url = ''; file = null; bar?.remove(); bar = null; document.querySelector('.vid-watch')?.remove(); };
+  const btn = (cls, text, title, fn) => { const b = document.createElement('button'); b.className = `btn mini ${cls}`; b.textContent = text; b.title = title; b.onclick = fn; return b; };
+  const make = (shape) => {
     close();
-    box = document.createElement('div'); box.className = `vid-preview ${shape === '9:16' ? 'tall' : 'wide'}`;
-    box.innerHTML = '<div class="vp-head"><span class="vp-title"></span><span class="spacer"></span><button class="btn mini vp-x" title="close the preview">✕</button></div><div class="vp-view"></div><div class="vp-foot"></div>';
-    box.querySelector('.vp-x').onclick = () => (video.active ? box.classList.toggle('min') : close());
-    document.body.append(box);
-    return box;
+    bar = document.createElement('div'); bar.className = `vid-bar ${shape === '9:16' ? 'tall' : 'wide'}`;
+    document.body.append(bar);
+    return bar;
+  };
+  const watch = (shape) => {
+    const o = document.createElement('div'); o.className = `overlay vid-watch ${shape === '9:16' ? 'tall' : 'wide'}`;
+    const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true; v.autoplay = true; v.loop = true; v.muted = clock.playing;  // the music is still going: unmute to hear the clip
+    o.append(v); o.onclick = (e) => { if (e.target === o) o.remove(); };
+    document.body.append(o);
   };
   return {
     live(r) {
-      const b = frame(r.shape);
-      b.querySelector('.vp-title').textContent = '● REC';
-      b.querySelector('.vp-x').title = 'hide the preview (it keeps recording)';
-      b.querySelector('.vp-view').append(r.canvas);
-      const stop = document.createElement('button'); stop.className = 'btn mini rec-stop'; stop.textContent = '■ STOP AND SAVE'; stop.onclick = () => stopVideo();
-      b.querySelector('.vp-foot').append(stop);
+      const b = make(r.shape);
+      const thumb = document.createElement('div'); thumb.className = 'vb-thumb'; thumb.title = 'what is being recorded'; thumb.append(r.canvas);
+      const t = document.createElement('span'); t.className = 'vb-time'; t.textContent = '● REC 0:00';
+      b.append(thumb, t, btn('rec-stop', '■ STOP', 'stop and save the clip', () => stopVideo()));
+      this.tick = (secs) => { t.textContent = `● REC ${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`; };
     },
-    result(blob, name, shape) {
-      const b = frame(shape);
+    tick() {},
+    result(blob, name, shape, secs) {
+      const b = make(shape);
       url = URL.createObjectURL(blob);
-      b.querySelector('.vp-title').textContent = 'YOUR CLIP';
-      const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true; v.autoplay = true; v.loop = true; v.muted = true;  // the music is still playing: unmute to hear the clip
-      b.querySelector('.vp-view').append(v);
-      const save = document.createElement('a'); save.className = 'btn mini sig'; save.href = url; save.download = name; save.textContent = '⤓ SAVE AGAIN';
-      const note = document.createElement('span'); note.className = 'dim'; note.textContent = 'saved to your downloads';
-      b.querySelector('.vp-foot').append(note, save);
+      file = new File([blob], name, { type: blob.type });
+      const t = document.createElement('span'); t.className = 'vb-time done'; t.textContent = `CLIP ${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, '0')}`;
+      b.append(t, btn('sig', '▶ WATCH', 'watch the clip', () => watch(shape)));
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        b.append(btn('', '↗ SHARE', 'send it to an app: TikTok, Instagram, messages…', async () => { try { await navigator.share({ files: [file], title: name }); } catch (_) { /* cancelled */ } }));
+      }
+      const save = document.createElement('a'); save.className = 'btn mini'; save.href = url; save.download = name; save.textContent = '⤓'; save.title = 'save again (it is already in your downloads)';
+      b.append(save, btn('ghost', '✕', 'close', close));
     },
     close,
   };
@@ -447,7 +455,7 @@ function startVideo(shape) {
   const r = video.start(shape);
   videoBtn.classList.add('rec'); document.body.classList.add('recording');
   vidPreview.live(r);
-  const tick = () => { const t = Math.floor(r.secs()); videoBtn.textContent = `VIDEO ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · STOP`; };
+  const tick = () => { vidPreview.tick(r.secs()); const t = Math.floor(r.secs()); videoBtn.textContent = `VIDEO ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · STOP`; };
   tick(); vidTimer = setInterval(() => { if (!video.active) return stopVideo(); tick(); }, 250);
   r.done.then(() => { if (videoBtn.classList.contains('rec')) stopVideo(); });
   log(`● recording a ${shape === '9:16' ? 'vertical' : 'wide'} video — open FULL to play with the code while it records. Press VIDEO again to stop (max 3 min).`, 'ok');

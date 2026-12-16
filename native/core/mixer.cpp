@@ -28,8 +28,16 @@ void Mixer::define(Params& P) {
   P.define("MIX.ECHO.FB", &echoFb, 0, 0.85f, 0.38f);
 }
 
+// The mix by role, before any fader (same as CLEAN in src/mixer.js): only SUB owns the low end,
+// the others are high-passed below what they need, and SUB sits 3 dB back. {hp Hz (0 = none), trim dB}
+static const float kClean[kStrips][2] = {{90, 0}, {0, -3}, {150, 0}, {220, 0}, {35, 0}};  // HIT SUB BAND GRAIN PAD
+
 void Mixer::prepare(double sr, int maxBlock) {
   sr_ = sr;
+  for (int c = 0; c < kStrips; c++) {
+    for (auto& f : cleanHp_[c]) { f = Biquad{}; if (kClean[c][0] > 0) f.set(Biquad::HP, kClean[c][0], 0, sr); }
+    cleanTrim_[c] = std::pow(10.f, kClean[c][1] / 20.f);
+  }
   for (auto* v : {&aL_, &aR_, &bL_, &bR_, &rL_, &rR_}) v->assign(size_t(maxBlock), 0.f);
   room_.prepare(sr); room_.set(roomSize, 0.55, 0.02);
   for (auto& f : roomHp_) f.set(Biquad::HP, 220, 0, sr);
@@ -71,6 +79,8 @@ void Mixer::strips(float* const* L, float* const* R, int n) {
   for (int c = 0; c < kStrips; c++) {
     auto& s = ch[size_t(c)];
     float* l = L[c]; float* r = R[c]; float pk = 0;
+    if (kClean[c][0] > 0) for (int i = 0; i < n; i++) { l[i] = float(cleanHp_[c][0].process(l[i])); r[i] = float(cleanHp_[c][1].process(r[i])); }
+    if (cleanTrim_[c] != 1.f) for (int i = 0; i < n; i++) { l[i] *= cleanTrim_[c]; r[i] *= cleanTrim_[c]; }
     for (int i = 0; i < n; i++) {
       const float gl = float(s.gl.next()), gr = float(s.gr.next()), ga = float(s.sa.next()), gb = float(s.sb.next());
       const float m = 0.5f * (l[i] + r[i]);

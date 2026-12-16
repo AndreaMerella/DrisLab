@@ -268,22 +268,19 @@ html[data-theme] #bounce.nudge::before, html[data-theme] #mic.nudge::before { an
   font: 11px/1.5 var(--mono); color: var(--fg-2); background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ── VIDEO preview: what is being recorded, then the clip to watch back ── */
-.vid-preview { position: fixed; right: 16px; bottom: 44px; z-index: 60; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r, 4px); box-shadow: 0 8px 28px rgba(0,0,0,0.28); padding: 8px; display: flex; flex-direction: column; gap: 6px; font-family: var(--ui); }
-.vid-preview .vp-head, .vid-preview .vp-foot { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.06em; }
-.vid-preview .vp-foot:empty { display: none; }
-.vid-preview .spacer { flex: 1; }
-.vid-preview .vp-title { font-weight: 600; color: var(--fg); }
-.vid-preview .vp-title:first-letter { color: var(--rec); }
-.vid-preview .vp-view { background: #000; border-radius: 3px; overflow: hidden; line-height: 0; }
-.vid-preview canvas, .vid-preview video { display: block; width: 100%; height: auto; }
-.vid-preview.tall { width: 210px; }
-.vid-preview.wide { width: 360px; }
-.vid-preview .dim { color: var(--dim); flex: 1; }
-.vid-preview .rec-stop { flex: 1; border-color: var(--rec); color: var(--rec); }
-.vid-preview.min .vp-view, .vid-preview.min .vp-foot { display: none; }
-.vid-preview.min { width: auto; }
-@media (max-width: 700px) { .vid-preview.tall { width: 140px; } .vid-preview.wide { width: 230px; } .vid-preview { right: 8px; bottom: 8px; } }
+/* ── VIDEO: a slim bar on the status line, never over the instrument ── */
+.vid-bar { position: fixed; right: 10px; bottom: 3px; z-index: 200; height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 6px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r, 4px); font: 600 11px var(--ui); letter-spacing: 0.06em; }
+.vid-bar .btn.mini { height: 18px; padding: 0 7px; font-size: 10.5px; }
+.vid-bar .vb-time { color: var(--rec); font-variant-numeric: tabular-nums; }
+.vid-bar .vb-time.done { color: var(--fg); }
+.vid-bar .rec-stop { border-color: var(--rec); color: var(--rec); }
+.vid-bar .vb-thumb { position: relative; height: 18px; aspect-ratio: 9 / 16; border-radius: 2px; overflow: hidden; background: #000; cursor: zoom-in; transform-origin: 100% 100%; transition: transform 0.15s; }
+.vid-bar.wide .vb-thumb { aspect-ratio: 16 / 9; }
+.vid-bar .vb-thumb canvas { width: 100%; height: 100%; display: block; }
+.vid-bar .vb-thumb:hover { transform: translateY(-4px) scale(12); box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+.vid-bar.wide .vb-thumb:hover { transform: translateY(-4px) scale(9); }
+.vid-watch { display: grid; place-items: center; }
+.vid-watch video { max-height: 86vh; max-width: 92vw; border-radius: 6px; background: #000; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
 .vid-menu .vid-field { display: grid; gap: 3px; font: 600 10px var(--ui); letter-spacing: 0.08em; color: var(--dim); }
 .vid-menu .vid-field input { font: 13px var(--mono); color: var(--fg); background: var(--code-bg, var(--btn)); border: 1px solid var(--btn-line, var(--line-2)); border-radius: 3px; padding: 5px 7px; width: 100%; box-sizing: border-box; }
 .vid-menu .vid-field input:focus { outline: none; border-color: var(--sig); }
