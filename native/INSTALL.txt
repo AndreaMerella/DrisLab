@@ -3,28 +3,11 @@ A live instrument for evolving textures, breaks and chord beds.
 Plugin (VST3, AU) and standalone app.
 
 
-IN THIS FOLDER
-  NOKT.vst3          the VST3 plugin
-  NOKT.component     the Audio Unit (macOS)
-  NOKT.app / .exe    the standalone app, no DAW needed
-  dris-render        command-line renderer (dris-render --help)
-
-
-INSTALL ON MACOS
-  1. Copy NOKT.vst3 to       ~/Library/Audio/Plug-Ins/VST3/
-     Copy NOKT.component to  ~/Library/Audio/Plug-Ins/Components/
-  2. This build is not notarised yet, so macOS blocks it the first time.
-     Open Terminal and run:
-       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/NOKT.vst3
-       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/NOKT.component
-       xattr -dr com.apple.quarantine NOKT.app
-  3. Rescan plug-ins in your DAW.
-
-INSTALL ON WINDOWS
-  1. Copy NOKT.vst3 to  C:\Program Files\Common Files\VST3\
-  2. Rescan plug-ins in your DAW.
-  3. If SmartScreen warns about the app, choose More info, then Run anyway.
-     The app isn't code-signed yet.
+INSTALL
+  macOS     open "Install NOKT.pkg"   (VST3, Audio Unit and the app)
+  Windows   open "NOKT Setup.exe"     (VST3 and the app)
+  Linux     run ./install.sh
+  The START HERE note next to it covers the one security prompt you may see.
 
 
 IN A DAW
