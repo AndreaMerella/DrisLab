@@ -88,6 +88,10 @@ slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26
   ['Vaporwave electric piano', `chords('Fmaj7 Em7 Dm7 Cmaj7', { style: 'keys', rhythm: 'x . . . | . . . x | . . x . | . . . .' })`],
   ['Glass bells, one chord per 2 bars', `chords('Cmaj9 Am9 Fmaj9 G6', { style: 'glass', bars: 2, rhythm: 'x . . x | . . x . | . . . . | . . . .' })`],
   ['A melody that changes every bar', `seq('BAND', choose(['0 . 3 . | 7 . . . | . . . . | . . . .', '7 . 5 . | 3 . . . | 0 . . . | . . . .', '12 . . 10 | . . 7 . | . . . . | . . . .']))`],
+  ['A slow, heavy wobble bass (halftime, 2006 style)', `wob('2 - - - | 4 - 8 - | 2 - - - | 8t - 16 -', { notes: '0 0 0 0 -2 -2', cut: 120, res: 8 })`],
+  ['A growl that changes speed on every step', `wob('16 8t 32 . | 4t 16t 8 32 | 16 . 32 8t | 2 - 16t 32', { notes: '0 0 12 0 3 0 -2 12', grit: 0.9, res: 11, depth: 0.9 })`],
+  ['Wobble whatever is patched into FILT, on the beat', `set('FILT.rate', 4)   // 0 BAR · 2 1/4 · 4 1/8 · 6 1/16 · 8 1/32
+set('FILT.lfo', 0.6)    // how far it opens`],
   ['Five hits spread evenly over the bar', `seq('GRAIN', 'x(5,16)')`],
   ['A bassline that changes note every bar', `seq('SUB', '<0 7 -5 3> . . . | . . 0 . | . . . . | . . . .')`],
   ['A jungle edit with doubled hits', `slices('0 1 [2 2] 3 | 4 5 6 7 | 8 9 10 11 | 12 [13 13] 14 15')`],
@@ -253,6 +257,7 @@ export function explain(line) {
     if (m[1] === 'shift') return `${when}: rotate ${v ? v[1] : 'a voice'}'s pattern so it lands differently`;
     if (m[1] === 'rewire') return `${when}: move one cable in the patch`;
   }
+  if (/^wob\(/.test(l)) return 'wob: a wobble bass on SUB — each number is a held note whose filter opens and closes that many times per bar (8 = eighths, 4t = quarter triplets), restarting on every note; . is silence, - holds the note';
   if (/^slices\(/.test(l)) return 'slices: plays the source as a chopped break — each number is one 16th of the sample, so 0 1 2 … 31 is the break straight and anything else is an edit (12*4 = roll slice 12)';
   if (/^const \w+\s*=/.test(l)) return 'names a value (a pattern, a helper) so the lines below can use it';
   if (/^say\(/.test(l)) return 'say: speaks your words with a live voice (as: a character name keeps the same voice)';

@@ -40,6 +40,7 @@ export const SIGS = {
   seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b>",
   p: "p('WHO', 'pattern') · short for seq",
   slices: "slices('0 1 2 3 …', { bars, of, fit, voice }) · numbers are 16th slices of the break; 12*4 rolls one",
+  wob: "wob('8 8 16 4t', { notes: '0 0 3 -2', cut, res, depth, grit, bars }) · wobbles per bar: 1 2 4 8 16 32, t = triplet · . silence · - hold",
   chords: "chords('Am9 Fmaj7 - G', { style: 'pad', bars, rhythm: 'x . . x', bass: true }) · - holds a chord",
   mix: "mix('WHO', { level, pan, mute, solo, room, echo }, { over: bars }) · [from, to] glides",
   source: "source('kind', variation, ['vapor', 'rev', …]) · rain forest waves fan hum radio chord rhodes choir glass break jungle glitch metal",

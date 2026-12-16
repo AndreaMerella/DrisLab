@@ -51,6 +51,7 @@ Engine::Engine(bool asyncSources) : async_(asyncSources) {
   P.define("FILT.RES", &filt_.res, 0.5f, 18, 3, 0, false, [this](float v) { filt_.resS.to(v, 0.02, sr_ / 32); });
   P.define("FILT.MODE", &filt_.mode, 0, 2, 0, 1);
   P.define("FILT.LFO", &filt_.lfo, 0, 1, 0.3f);
+  P.define("FILT.RATE", &filt_.rate, 0, 8, 0, 1);
   P.define("DLY.DIV", &dly_.div, 0, 7, 1, 1, false, [this](float) { dly_.sync(); });
   P.define("DLY.FB", &dly_.fb, 0, 0.92f, 0.4f, 0, false, [this](float v) { dly_.fbS.to(v, 0.02, sr_); });
   P.define("DLY.WET", &dly_.wet, 0, 1, 0.35f, 0, false, [this](float v) { dly_.wetS.to(v, 0.02, sr_); });
@@ -237,6 +238,7 @@ void Engine::onStep(int64_t step, int64_t at, double dur) {
       dispatch(ev, at + int64_t((ev.pos - rel) * dur + jitter), dur / sr_);
     }
   }
+  filt_.step(at, dur, s16);
 }
 
 void Engine::newCycle(int b, int64_t step) {
@@ -313,6 +315,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
   const int v = voiceIndex(tg);
   if (v >= 0) {
     TrigOpts t; t.vel = o.has("vel") ? float(o.num("vel", 0.85)) : -1; t.pitch = float(o.num("pitch", 0)); t.dur = d;
+    if (o.has("wob")) { t.wob = o.num("wob", 0); t.step16 = dur; t.wcut = float(o.num("cut", 160)); t.wres = float(o.num("res", 6)); t.wdepth = float(o.num("depth", 0.75)); t.wgrit = float(o.num("grit", 0.5)); }
     if (o.has("slice")) { t.slice = int(std::lround(o.num("slice", 0))); t.of = int(o.num("of", 0)); t.fit = !(o.has("fit") && !o.truthy("fit")); t.step16 = dur; }
     arch_.trigger(v, at, t, drift_); flash[v]++;
     return;

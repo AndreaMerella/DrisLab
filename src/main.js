@@ -73,7 +73,7 @@ const mutator = new Mutator({ graph, params, instrument: () => inst, rot, log })
 const FX_TIPS = {
   FOLD: 'FOLD — wavefolder: adds warm-to-wild harmonics', CRUSH: 'CRUSH — bit and sample-rate reduction: lo-fi grit',
   STUT: 'STUT — stutter/freeze buffer: seq(\'STUT\', …) repeats what passes through', CHOP: 'CHOP — tempo-synced gate: chops the sound in 8ths, triplets, 16ths…',
-  FILT: 'FILT — filter (LP/HP/BP) with a bar-synced sweep', DLY: 'DLY — ping-pong echo synced to the tempo', VERB: 'VERB — reverb: its own room for whatever is patched in',
+  FILT: 'FILT — filter (LP/HP/BP); rate BAR sweeps slowly, 1/4 … 1/32 wobble it on the beat', DLY: 'DLY — ping-pong echo synced to the tempo', VERB: 'VERB — reverb: its own room for whatever is patched in',
 };
 const VOICE_TIPS = { HIT: 'HIT — the transient slice (drums)', SUB: 'SUB — the sub / kick', BAND: 'BAND — the resonant melody', GRAIN: 'GRAIN — the grain cloud (texture, hats)' };
 for (const id of FX_ORDER) graph.addNode({ ...fx[id], label: id, tip: FX_TIPS[id] });
@@ -281,6 +281,7 @@ clock.onStep = (step, time, dur) => {
       dispatch(ev, Math.max(engine.now, time + (ev.pos - rel) * dur + jitter), dur);
     }
   }
+  fx.FILT.step(time, dur, s16);
   engine.at(time, () => stepCells.forEach((cell, i) => cell.classList.toggle('on', i === s16)));
 };
 
@@ -614,6 +615,7 @@ const ADD = [
   ['SNARE', 'a snare on 2 and 4', `seq('HIT', '. . . . | X . . . | . . . . | X . . .')`],
   ['HATS', 'running hats', `seq('GRAIN', 'x x x x | x x x x | x x x x | x x x x', { vel: 0.6 })`],
   ['BASS', 'a bassline (numbers are semitones)', `seq('SUB', '0 . . 0 | . . 3 . | 0 . . . | 7 . 5 .')`],
+  ['WOBBLE', 'a wobble bass (numbers are wobbles per bar)', `wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3' })`],
   ['CHORDS', 'four chords, one per bar', `chords('Am9 Fmaj7 C G', { style: 'pad' })`],
   ['MELODY', 'a melody sung from the sound', `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .')`],
   ['BREAK', 'the source cut into 16 slices, in order', `slices('0 1 2 3 | 4 5 6 7 | 8 9 10 11 | 12 13 14 15')`],

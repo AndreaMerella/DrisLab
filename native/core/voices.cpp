@@ -53,7 +53,8 @@ void Archaeology::setSample(SampleRef s, Params& p) {
 
 Archaeology::Voice* Archaeology::alloc() {
   Voice* oldest = &pool_[0];
-  for (auto& x : pool_) { if (!x.on) return &x; if (x.start < oldest->start) oldest = &x; }
+  for (auto& x : pool_) { if (!x.on) { x.wob = false; return &x; } if (x.start < oldest->start) oldest = &x; }
+  oldest->wob = false;
   return oldest;  // steal
 }
 
@@ -86,6 +87,22 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
     x.nf = 1; x.f[0].reset(); x.f[0].set(Biquad::HP, p.tone, 1, sr_);
     x.gain.reset(0); x.gain.set(0, t); x.gain.lin(vel * 0.95, t + 0.002); x.gain.exp(0.001, t + p.len);
     go(x, t, t + p.len + 0.03);
+  } else if (voice == V_SUB && o.wob > 0) {   // wob(): mirrors archaeology.js
+    const double dur = std::max(0.03, o.dur > 0 ? o.dur : 0.25), bar = (o.step16 > 0 ? o.step16 : 0.11) * 16;
+    const double f = smp->subF * std::pow(2.0, (p.pitch + 12 + o.pitch) / 12) * std::pow(2.0, dr.cents() / 1200);
+    auto env = [&](Voice& x, double lvl) { x.gain.reset(0); x.gain.set(0, t); x.gain.lin(lvl, t + 0.004); x.gain.set(lvl, t + std::max(0.005, dur - 0.012)); x.gain.lin(0, t + dur); };
+    Voice& s = *alloc();   // the clean sine sub underneath
+    s.isOsc = true; s.smp = nullptr; s.osc = Osc(); s.osc.w = Osc::SINE; s.nf = 0; s.shaper = false;
+    s.freq.reset(f); s.freq.set(f, t); env(s, 0.8 * vel * 0.6); go(s, t, t + dur + 0.02);
+    Voice& a = *alloc();
+    a.isOsc = true; a.smp = nullptr; a.osc = Osc(); a.osc.w = Osc::SAW; a.nf = 0; a.shaper = false;
+    a.osc.ph = 0.5;   // a Web Audio saw starts at 0, rising: its fundamental is in phase with the sub
+    a.freq.reset(f); a.freq.set(f, t);
+    a.wob = true; a.wT0 = t; a.wCps = o.wob / bar; a.wk = 0; a.wPre = vel * 0.8;
+    a.wCut = clampv(double(o.wcut), 30.0, 4000.0); a.wRes = clampv(double(o.wres), 0.5, 18.0); a.wDepth = clampv(double(o.wdepth), 0.0, 1.0);
+    a.wGain = 1 + 12 * std::round(clampv(double(o.wgrit), 0.0, 1.0) * 20) / 20;
+    a.f[0].reset(); env(a, 0.8);
+    go(a, t, t + dur + 0.02);
   } else if (voice == V_SUB) {
     const double semis = p.pitch + 12 + o.pitch;
     const double f = smp->subF * std::pow(2.0, semis / 12) * std::pow(2.0, dr.cents() / 1200);
@@ -136,6 +153,14 @@ void Archaeology::render(int64_t t0, int n, float* const* out) {
         const long k = long(x.pos); const float f = float(x.pos - k);
         s = (k >= 0 && k < len ? buf[k] : 0.f) * (1 - f) + (k + 1 >= 0 && k + 1 < len ? buf[k + 1] : 0.f) * f;
         x.pos += x.step;
+      }
+      if (x.wob) {   // grit (tanh drive), then the wobbling low-pass (cutoff updated every 32 samples)
+        s = float(std::tanh(clampv(double(s) * x.wPre, -1.0, 1.0) * x.wGain) / std::tanh(x.wGain));
+        if ((x.wk++ & 31) == 0) {
+          const double ph = (t - x.wT0) * x.wCps;
+          x.f[0].set(Biquad::LP, std::min(16000.0, x.wCut * std::pow(2.0, x.wDepth * 5 * (0.5 - 0.5 * std::cos(TAU * ph)))), x.wRes, sr_);
+        }
+        s = x.f[0].process(s);
       }
       for (int j = 0; j < x.nf; j++) s = x.f[j].process(s);
       if (x.shaper) s = drive(s, 0.12f);

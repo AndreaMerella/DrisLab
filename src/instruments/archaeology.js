@@ -14,6 +14,18 @@ import { bank, RADIO_SR } from '../radio.js';
 
 const SR = 44100, LEN_S = 4;
 const VOICES = ['HIT', 'SUB', 'BAND', 'GRAIN'];
+// wob() bass (native voices.cpp mirrors these numbers)
+const wobOpts = (o) => ({ cut: clamp(o.cut ?? 160, 30, 4000), res: clamp(o.res ?? 6, 0.5, 18), depth: clamp(o.depth ?? 0.75, 0, 1), grit: clamp(o.grit ?? 0.5, 0, 1) });
+// cutoff after `ph` wobbles: closed at the start of each, fully open halfway, up to 5 octaves above cut
+const wobCut = (W, ph) => Math.min(16000, W.cut * Math.pow(2, W.depth * 5 * (0.5 - 0.5 * Math.cos(2 * Math.PI * ph))));
+// grit: tanh drive on the saw, 1x … 13x into the curve (keeps its edge, adds weight)
+const gritCurves = new Map();
+const gritCurve = (amt) => {
+  const k = Math.round(amt * 20) / 20; if (gritCurves.has(k)) return gritCurves.get(k);
+  const n = 2048, cv = new Float32Array(n), g = 1 + 12 * k;
+  for (let i = 0; i < n; i++) cv[i] = Math.tanh(((i / (n - 1)) * 2 - 1) * g) / Math.tanh(g);
+  gritCurves.set(k, cv); return cv;
+};
 // rhythm sources are drummed on a 16th grid: seconds per 16th (break 120 bpm, jungle 136 bpm)
 const SLICE_SEC = { break: 0.125, jungle: 60 / 136 / 4 };
 const TAU = Math.PI * 2;
@@ -545,6 +557,22 @@ class Archaeology {
       g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * 0.95, time + 0.002);
       g.gain.exponentialRampToValueAtTime(0.001, time + v.len);
       s.connect(hp).connect(g).connect(out); s.start(time, at(v.pos, v.len)); s.stop(time + v.len + 0.03);
+    } else if (voice === 'SUB' && o.wob) {
+      // wob(): a clean sine sub under a driven saw that goes through a resonant low-pass that opens and closes o.wob times per bar,
+      // restarting with the note (mirrored in native voices.cpp)
+      const W = wobOpts(o), dur = Math.max(0.03, o.dur || 0.25), bar = (o.step16 || 0.11) * 16, cps = o.wob / bar;
+      const f = this.subF * Math.pow(2, (v.pitch + 12 + (o.pitch || 0)) / 12) * Math.pow(2, this.e.driftCents() / 1200);
+      const osc = c.createOscillator(), pre = c.createGain(), ws = c.createWaveShaper(), lp = c.createBiquadFilter();
+      osc.type = 'sawtooth'; osc.frequency.value = f; pre.gain.value = vel * 0.8; ws.curve = gritCurve(W.grit);
+      const sub = c.createOscillator(), sg = c.createGain(); sub.frequency.value = f; sg.gain.value = vel * 0.6;
+      lp.type = 'lowpass'; lp.Q.value = W.res;
+      const n = Math.min(4000, Math.max(8, Math.ceil(dur * cps * 48))), curve = new Float32Array(n + 1);
+      for (let i = 0; i <= n; i++) curve[i] = wobCut(W, (i / n) * dur * cps);
+      lp.frequency.setValueAtTime(curve[0], time); lp.frequency.setValueCurveAtTime(curve, time, dur);
+      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(0.8, time + 0.004);
+      g.gain.setValueAtTime(0.8, time + Math.max(0.005, dur - 0.012)); g.gain.linearRampToValueAtTime(0, time + dur);
+      osc.connect(pre).connect(ws).connect(lp).connect(g).connect(out); osc.start(time); osc.stop(time + dur + 0.02);
+      sub.connect(sg).connect(g); sub.start(time); sub.stop(time + dur + 0.02);
     } else if (voice === 'SUB') {
       // clean sine body tuned to the source's own low fundamental, with a short pitch drop for punch
       const semis = v.pitch + 12 + (o.pitch || 0);

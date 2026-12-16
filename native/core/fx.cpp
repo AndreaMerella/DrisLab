@@ -129,13 +129,16 @@ void Chop::process(float* L, float* R, int n, int64_t t0) {
 // ───────── FILT ─────────
 void Filt::process(float* L, float* R, int n, int64_t t0) {
   const Biquad::Type T = mode < 0.5f ? Biquad::LP : mode < 1.5f ? Biquad::HP : Biquad::BP;
-  const double lfoHz = bpm / 240;  // one sweep per bar
+  // FILT.rate: sweeps per bar (fx.js FILT_RATES). BAR = ± 2 octaves around cut; faster rates wobble up to 4 octaves above it
+  static const double kCpb[9] = {1, 2, 4, 6, 8, 12, 16, 24, 32};
+  const double cpb = kCpb[std::clamp(int(std::lround(rate)), 0, 8)];
+  const double barS = stepS_ > 0 ? stepS_ * 16 : sr_ * 240 / bpm;
   for (int off = 0; off < n; off += 32) {
     const int m = std::min(32, n - off);
     double c = 0; for (int i = 0; i < m; i++) c = cutS.next();
     const double r = resS.next();
-    const double t = double(t0 + off) / sr_;
-    const double det = std::sin(TAU * lfoHz * t) * lfo * 2400;
+    const double ph = double(t0 + off - (bar0_ < 0 ? 0 : bar0_)) / barS * cpb;
+    const double det = cpb <= 1 ? std::sin(TAU * ph) * lfo * 2400 : lfo * 4800 * (0.5 - 0.5 * std::cos(TAU * ph));
     const double f = clampv(c * std::pow(2.0, det / 1200), 20.0, sr_ * 0.45);
     f_[0].set(T, f, r, sr_); f_[1] = Biquad{f_[0].b0, f_[0].b1, f_[0].b2, f_[0].a1, f_[0].a2, f_[1].x1, f_[1].x2, f_[1].y1, f_[1].y2};
     for (int i = off; i < off + m; i++) { L[i] = f_[0].process(L[i]); R[i] = f_[1].process(R[i]); }

@@ -191,7 +191,7 @@
   <dt>CRUSH</dt><dd>fewer bits and a lower sample rate</dd>
   <dt>STUT</dt><dd>stutter: catches a moment and repeats or freezes it</dd>
   <dt>CHOP</dt><dd>slices the sound in time with the beat, with random drops</dd>
-  <dt>FILT</dt><dd>a resonant filter with its own slow sweep</dd>
+  <dt>FILT</dt><dd>a resonant filter that moves with the bar. <span class="ui">rate</span> BAR is a slow sweep; 1/2 to 1/32 wobble whatever is patched in, opening on the beat. <span class="ui">sweep</span> sets how far it opens.</dd>
   <dt>DLY</dt><dd>tempo-synced echo</dd>
   <dt>VERB</dt><dd>reverb</dd>
 </dl>
@@ -252,7 +252,9 @@ every(8, () => mix('HIT', { mute: true }))      // the drums drop out every 8th 
 
 <h3>Mistakes</h3>
 <p>A mistake never stops the music. The last good version keeps playing, the line with the problem is marked, and the console under the code says what went wrong. <span class="ui">◂ BACK</span> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd>) returns to the code that last played, and again to the one before.</p>
-<p>To start from nothing, press <span class="ui">NEW</span>: the score empties to a single kick while the sound stays. The <span class="ui">ADD</span> row under the code appends one ready line at a time (kick, snare, hats, bass, chords, melody, break, spread) and plays it from the next bar. Each added line is plain code: change a number, delete it, or type your own. <span class="ui">◂ BACK</span> steps back one change at a time, and choosing a preset again brings its full score back.</p>
+<p>To start from nothing, press <span class="ui">NEW</span>: the score empties to a single kick while the sound stays. The <span class="ui">ADD</span> row under the code appends one ready line at a time (kick, snare, hats, bass, wobble, chords, melody, break, spread) and plays it from the next bar. Each added line is plain code: change a number, delete it, or type your own. <span class="ui">◂ BACK</span> steps back one change at a time, and choosing a preset again brings its full score back.</p>
+<p><code>wob()</code> plays a wobble bass: a clean sub with a driven saw on top, through a low-pass that opens and closes on the grid. Each number is one held note and how many times it wobbles per bar: 4 is quarters, 8 eighths, 16 sixteenths, and a <code>t</code> makes triplets (<code>8t</code>). Every note restarts its wobble, a dot is silence and a dash holds the note. Slow numbers give the heavy, halftime wobble; changing the number on every step gives a growl that talks. <code>notes</code> sets the pitch of each note in semitones; <code>cut</code>, <code>res</code>, <code>depth</code> and <code>grit</code> shape the sound.</p>
+<pre class="code"><code>wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3' })</code></pre>
 <p>To change a number by feel, hold <kbd>Alt</kbd> and drag it up or down. The piece follows as you drag.</p>
 
 <figure class="shot" data-shot="how"><img src="shots/how.png" alt="HOW TO CODE: the guide and recipes"><figcaption><span class="ui">HOW TO CODE</span> opens a guide and the recipes next to your code.</figcaption></figure>
