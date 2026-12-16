@@ -46,7 +46,9 @@ export class Editor {
     this.glowIn = document.createElement('div'); this.glowLayer.append(this.glowIn);
     this.hl.before(this.glowLayer);
     this.onEval = onEval;
-    this.ta.addEventListener('input', () => this.refresh());
+    this.errLine = document.createElement('div'); this.errLine.className = 'err-line'; this.errLine.hidden = true; this.glowIn.append(this.errLine);
+    this.ta.addEventListener('input', () => { this.markError(-1); this.refresh(); });
+    this._dragNumbers();
     this.ta.addEventListener('scroll', () => this._sync());
     this.ta.addEventListener('keydown', (e) => this._key(e));
     this.refresh();
@@ -102,6 +104,47 @@ export class Editor {
       setTimeout(() => g.remove(), 420);
     }
   }
+  // the line an error points at (0-based; -1 clears it)
+  markError(ln) {
+    if (ln < 0) { this.errLine.hidden = true; this.gutter.querySelector('.err')?.classList.remove('err'); return; }
+    const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
+    this.errLine.style.top = `${ln * lh}px`; this.errLine.style.height = `${lh}px`; this.errLine.hidden = false;
+  }
+  // Alt/Option + drag a number up or down: it changes like a knob, and plays from the next bar
+  _dragNumbers() {
+    const ta = this.ta;
+    const numberAt = (ev) => {
+      const r = ta.getBoundingClientRect(), cs = getComputedStyle(ta);
+      const lh = parseFloat(cs.lineHeight) || 19, ch = this._chW || (this._chW = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontSize} ${cs.fontFamily}`; return c.measureText('0').width; })());
+      const ln = Math.floor((ev.clientY - r.top - parseFloat(cs.paddingTop) + ta.scrollTop) / lh);
+      const col = Math.floor((ev.clientX - r.left - parseFloat(cs.paddingLeft) + ta.scrollLeft) / ch);
+      const lines = ta.value.split('\n'); if (ln < 0 || ln >= lines.length) return null;
+      let off = 0; for (let i = 0; i < ln; i++) off += lines[i].length + 1;
+      for (const m of lines[ln].matchAll(/-?\d+(\.\d+)?/g)) if (col >= m.index && col <= m.index + m[0].length) {
+        const before = lines[ln][m.index - 1] || ' ';
+        if (/[\w.]/.test(before) && before !== '(' ) continue;   // part of a name, not a number
+        return { start: off + m.index, text: m[0], dec: m[1] ? m[1].length - 1 : 0 };
+      }
+      return null;
+    };
+    ta.addEventListener('pointerdown', (ev) => {
+      if (!ev.altKey || ev.button !== 0) return;
+      const n = numberAt(ev); if (!n) return;
+      ev.preventDefault(); ta.setPointerCapture(ev.pointerId); ta.classList.add('dragging');
+      const y0 = ev.clientY, v0 = parseFloat(n.text), step = n.dec ? Math.pow(10, -n.dec) : Math.abs(v0) >= 100 ? 1 : 1;
+      let cur = n.text, last = 0;
+      const move = (e) => {
+        const v = v0 + Math.round((y0 - e.clientY) / (e.shiftKey ? 12 : 4)) * step;
+        const txt = n.dec ? v.toFixed(n.dec) : String(Math.round(v));
+        if (txt === cur) return;
+        ta.setRangeText(txt, n.start, n.start + cur.length, 'start'); cur = txt; this.refresh();
+        const now = performance.now(); if (now - last > 200) { last = now; this.onEval(ta.value, { quiet: true }); }
+      };
+      const up = () => { ta.removeEventListener('pointermove', move); ta.classList.remove('dragging'); this.onEval(ta.value, { quiet: true }); };
+      ta.addEventListener('pointermove', move); ta.addEventListener('pointerup', up, { once: true }); ta.addEventListener('pointercancel', up, { once: true });
+    });
+    ta.addEventListener('pointermove', (ev) => { ta.classList.toggle('num-hover', ev.altKey && !!numberAt(ev)); });
+  }
   flash(cls) {
     this.root.classList.remove('ok', 'err', 'queued'); void this.root.offsetWidth;
     this.root.classList.add(cls);
@@ -111,6 +154,7 @@ export class Editor {
   _key(e) {
     const ta = this.ta, mod = e.ctrlKey || e.metaKey;
     if (mod && e.key === 'Enter') { e.preventDefault(); this.onEval(ta.value); return; }
+    if (mod && e.shiftKey && e.key === 'Backspace') { e.preventDefault(); if (this.onBack) this.onBack(); return; }
     if (e.key === 'Tab') {
       e.preventDefault();
       const s = ta.selectionStart, en = ta.selectionEnd;

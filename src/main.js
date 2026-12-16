@@ -86,6 +86,7 @@ const PAD_NODE = {
 
 // ───────── editor ─────────
 const editor = new Editor($('#editor'), { onEval: evaluate });
+editor.onBack = () => goBack();
 
 // ───────── instruments ─────────
 const tabs = $('#inst-tabs');
@@ -137,7 +138,30 @@ const env = (bar, dry, fresh) => ({
   log: dry ? () => {} : (m) => log('» ' + m),
 });
 
-function evaluate(code) {
+// which line an error points at: the stack for runtime errors, the pattern text for pattern errors,
+// and for syntax errors the first line after which the code stops being merely unfinished
+function errorLine(code, e) {
+  const lines = code.split('\n');
+  const st = /<anonymous>:(\d+):\d+/.exec(e.stack || '');
+  if (st && !(e instanceof SyntaxError)) return Math.max(0, Math.min(lines.length - 1, +st[1] - 4));   // new Function adds 2 lines + "use strict"
+  const pat = /in pattern '([^']*)'/.exec(e.message || '');
+  if (pat) { const i = lines.findIndex((l) => l.includes(pat[1])); if (i >= 0) return i; }
+  if (e instanceof SyntaxError) {
+    const unfinished = /end of input|missing \) after|Unterminated|unterminated/i;
+    let lastGood = 0;   // the longest prefix that compiles: the trouble starts right after it
+    for (let k = 1; k <= lines.length; k++) {
+      try { compile(lines.slice(0, k).join('\n')); lastGood = k; } catch (x) { if (!unfinished.test(x.message)) return k - 1; }
+    }
+    return Math.min(lastGood, lines.length - 1);
+  }
+  return -1;
+}
+
+// every program that played, newest last: BACK steps through them
+const history = [];
+function remember(code) { if (history[history.length - 1] !== code) { history.push(code); if (history.length > 40) history.shift(); } }
+
+function evaluate(code, { quiet = false } = {}) {
   engine.resume();
   S.warned.clear();
   let fn;
@@ -146,15 +170,28 @@ function evaluate(code) {
     const dry = runCycle(fn, env(Math.floor(clock.step / 16) + 1, true)); // dry run: catch runtime + pattern errors now
     prepVoices(dry.events);  // live voices start speaking their lines now, before the bar comes
   } catch (e) {
-    log('✗ ' + e.message, 'err'); editor.flash('err'); return;
+    const ln = errorLine(code, e);
+    editor.markError(ln);
+    if (!quiet) { log('✗ ' + (ln >= 0 ? `line ${ln + 1}: ` : '') + e.message, 'err'); editor.flash('err'); }
+    return;
   }
+  editor.markError(-1);
+  if (S.fn && S.code && S.code !== code) remember(S.code);
+  S.code = code;
   if (!clock.playing) {
     S.fn = fn; S.pending = null; S.cycle = null; S.fresh = true;
     startTransport();
-    editor.flash('ok'); log('▸ eval · running');
+    editor.flash('ok'); if (!quiet) log('▸ eval · running');
   } else {
-    S.pending = fn; editor.flash('queued'); log('▸ eval · swaps on next bar');
+    S.pending = fn; editor.flash('queued'); if (!quiet) log('▸ eval · swaps on next bar');
   }
+}
+function goBack() {
+  const prev = history.pop();
+  if (prev == null) return log('nothing to go back to yet: BACK returns to the code that played before your last change');
+  S.code = null;   // so this step back isn't itself remembered
+  editor.value = prev; evaluate(prev);
+  log('◂ back to the previous version' + (history.length ? ` (${history.length} more)` : ''), 'ok');
 }
 
 function newCycle(bar, step) {
@@ -271,6 +308,7 @@ space.oninput = () => { engine.setSpace(space.value / 100); $('#space-v').textCo
 const auto = $('#auto');
 const setAuto = (on) => { S.auto = on; auto.classList.toggle('on', on); auto.textContent = on ? 'AUTO-MUTATE ●' : 'AUTO-MUTATE ○'; };
 auto.onclick = () => setAuto(!S.auto);
+$('#back-code').onclick = () => goBack();
 $('#reset-code').onclick = () => { editor.value = inst.code; if (clock.playing) evaluate(inst.code); };
 $('#mutate-now').onclick = () => { engine.resume(); mutator.apply(DEFAULT_RULES[Math.floor(Math.random() * 3)]); };
 
