@@ -308,3 +308,8 @@ html[data-theme] .editor:focus-within .type-hint, html[data-theme] .editor.typed
 .add-row .lbl { margin-right: 4px; }
 .add-row .btn.mini { font-size: 10.5px; padding: 2px 7px; }
 .add-row .btn.mini:hover { border-color: var(--sig); color: var(--sig); }
+/* AUDIO IN menu */
+.in-menu { width: 290px; }
+.in-menu select { font: 13px var(--mono); color: var(--fg); background: var(--code-bg, var(--btn)); border: 1px solid var(--btn-line, var(--line-2)); border-radius: 3px; padding: 5px 7px; width: 100%; }
+.in-menu .seg { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; }
+.in-menu .btn.sig { justify-content: center; }

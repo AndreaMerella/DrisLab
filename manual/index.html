@@ -73,7 +73,7 @@
   <li data-mark="drift"><span class="ui">DRIFT</span> adds tape wobble: pitch wow, loose timing, a wandering top end. <span class="ui">SPACE</span> sets how much goes into the master room.</li>
   <li data-mark="auto"><span class="ui">AUTO-MUTATE</span> lets the piece change its own patch slowly as it plays. <span class="ui">⟁</span> mutates once, now.</li>
   <li data-mark="sync"><span class="ui">SYNC</span> shares the tempo with other open NOKT tabs and MIDI clock. See <a href="#sync">Sync</a>.</li>
-  <li data-mark="mic"><span class="ui">MIC IN</span> plays your microphone live over the music and records it.</li>
+  <li data-mark="mic"><span class="ui">AUDIO IN</span> plays your microphone live over the music and records it.</li>
   <li data-mark="midi"><span class="ui">MIDI</span> maps a controller to any knob or button.</li>
   <li data-mark="bounce"><span class="ui">BOUNCE WAV</span> records exactly what you hear.</li>
   <li data-mark="video"><span class="ui">VIDEO</span> records a clip of the code playing, with the sound.</li>
@@ -170,8 +170,14 @@
   <dd>Records exactly what you hear, including the microphone, until you press it again.</dd>
   <dt><span class="ui">EXPORT LOOP</span></dt>
   <dd>Waits for the next bar line, records exactly 4, 8, 16 or 32 bars and saves a WAV that loops without a click. If NOKT was stopped, it plays one bar first, so the reverb and echoes are already sounding when the loop starts.</dd>
-  <dt><span class="ui">MIC IN</span></dt>
-  <dd>Plays your microphone live over the music, and records it. Press again to stop; the take lands in <span class="ui">TAPES</span>. While the mic is on, <span class="ui">RADIO VOICE</span> appears next to it: it sends your voice out like an intercepted transmission.</dd>
+  <dt><span class="ui">AUDIO IN</span></dt>
+  <dd>Plays a microphone, or anything plugged into your audio interface (a guitar, a record player, a mixer), live over the music, and records it. Pressing it opens three choices:
+    <ul>
+      <li><span class="ui">INPUT</span>: which input to use. The browser names your inputs once you have allowed one.</li>
+      <li><span class="ui">VOICE</span> cancels the echo, so a mic near your speakers does not feed back. <span class="ui">LINE</span> leaves the signal untouched and in stereo, for instruments and records; use headphones.</li>
+      <li><span class="ui">THROUGH</span>: straight to the master, or into one effect of the patch (a guitar into <span class="ui">FILT</span> wobbles with its rate; into <span class="ui">DLY</span> it echoes in time), then on through that effect's cables.</li>
+    </ul>
+    Press again to stop; the take lands in <span class="ui">TAPES</span>. While the mic is on, <span class="ui">RADIO VOICE</span> appears next to it: it sends your voice out like an intercepted transmission.</dd>
   <dt><span class="ui">VIDEO</span></dt>
   <dd>Records a clip of the code lighting up in time with the music, with the sound, ready to post.</dd>
 </dl>
@@ -300,7 +306,7 @@ every(8, () => mix('HIT', { mute: true }))      // the drums drop out every 8th 
   <li>NOKT follows the DAW's tempo and position.</li>
   <li>The plugin window has a SIMPLE and a FULL view, and a code editor that runs the same code as the browser.</li>
   <li>Everything is saved with the DAW project.</li>
-  <li>The standalone app chooses its audio interface and MIDI input under <span class="ui">AUDIO</span>. Its <span class="ui">REC</span> button records to <b>Music/NOKT</b> as a 24-bit WAV. Use headphones with <span class="ui">MIC IN</span>.</li>
+  <li>The standalone app chooses its audio interface and MIDI input under <span class="ui">AUDIO</span>. Its <span class="ui">REC</span> button records to <b>Music/NOKT</b> as a 24-bit WAV. Use headphones with <span class="ui">AUDIO IN</span>.</li>
   <li>In the app, keys <kbd>1</kbd> to <kbd>4</kbd> recall scenes and <kbd>M</kbd> opens the mixer.</li>
 </ul>
 </section>

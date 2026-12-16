@@ -31,7 +31,7 @@ class RadioVoice {
 
  private:
   struct V {
-    bool on = false, clean = false; int line = 0; int64_t start = 0; double rate = 1, vol = 0.9;
+    bool on = false, clean = false; int line = 0; int64_t start = 0; double rate = 1, vol = 0.9, robot = 0;
     double h1 = 0, l1 = 0, l2 = 0, lfo = 0, lfoF = 3, nh = 0, nl = 0;
   };
   std::array<V, 4> v_{};

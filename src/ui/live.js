@@ -45,7 +45,7 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
 
   // ───── tapes ─────
   const shelf = h('div', { class: 'tape-list' });
-  const empty = h('span', { class: 'tape-empty' }, 'nothing recorded yet — MIC IN, BOUNCE WAV and EXPORT LOOP land here');
+  const empty = h('span', { class: 'tape-empty' }, 'nothing recorded yet — AUDIO IN, BOUNCE WAV and EXPORT LOOP land here');
   let tapes = [], playing = null;
   const stopPreview = () => { if (playing) { try { playing.src.stop(); } catch (_) {} playing.btn.textContent = '▶'; playing = null; } };
   async function decode(t) { if (!t.buf) t.buf = await ctx.decodeAudioData(await t.blob.arrayBuffer()); return t.buf; }

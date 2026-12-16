@@ -4,10 +4,11 @@
 //   radio()            next line of the conversation (wraps around)
 //   radio(3)           line 3
 //   radio('numbers')   next line of a scene: nightjar · numbers · tower · all
-//   radio(…, { vol: 0.8, clean: true, pitch: -2 })
+//   radio(…, { vol: 0.8, clean: true, pitch: -2, robot: true | Hz })
 import { driveCurve } from './dsp.js';
 
 export const RADIO_SR = 8000;
+export const robotHz = (r) => (typeof r === 'number' && r > 0 ? Math.min(400, Math.max(20, r)) : 60);   // native radio.cpp mirrors it
 const ULAW = (() => {          // G.711 µ-law → float
   const t = new Float32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -90,7 +91,14 @@ export class RadioVoice {
     if (opts.pitch) src.playbackRate.value = Math.pow(2, opts.pitch / 12);
     const len = src.buffer.duration / src.playbackRate.value;
     const g = c.createGain(); g.gain.value = vol;
-    if (clean) src.connect(g);
+    // robot: ring modulation, the voice multiplied by a low sine (true = 60 Hz, or a number in Hz)
+    let head = src;
+    if (opts.robot) {
+      const ring = c.createGain(), car = c.createOscillator(); ring.gain.value = 0;
+      car.frequency.value = robotHz(opts.robot); car.connect(ring.gain); car.start(t); car.stop(t + len + 0.6);
+      src.connect(ring); head = ring;
+    }
+    if (clean) head.connect(g);
     else {
       const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.9;
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800; lp.Q.value = 1.3;
@@ -98,7 +106,7 @@ export class RadioVoice {
       const fade = c.createGain();     // the signal breathes, like a weak carrier
       const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 2.3 + Math.random() * 2; lg.gain.value = 0.18;
       fade.gain.value = 0.85; lfo.connect(lg).connect(fade.gain); lfo.start(t); lfo.stop(t + len + 0.5);
-      src.connect(hp).connect(sh).connect(lp).connect(fade).connect(g);
+      head.connect(hp).connect(sh).connect(lp).connect(fade).connect(g);
       // static under the voice + squelch open / tail
       const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true;
       const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1700; nf.Q.value = 0.5;
