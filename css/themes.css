@@ -284,3 +284,6 @@ html[data-theme] #bounce.nudge::before, html[data-theme] #mic.nudge::before { an
 .vid-preview.min .vp-view, .vid-preview.min .vp-foot { display: none; }
 .vid-preview.min { width: auto; }
 @media (max-width: 700px) { .vid-preview.tall { width: 140px; } .vid-preview.wide { width: 230px; } .vid-preview { right: 8px; bottom: 8px; } }
+.vid-menu .vid-field { display: grid; gap: 3px; font: 600 10px var(--ui); letter-spacing: 0.08em; color: var(--dim); }
+.vid-menu .vid-field input { font: 13px var(--mono); color: var(--fg); background: var(--code-bg, var(--btn)); border: 1px solid var(--btn-line, var(--line-2)); border-radius: 3px; padding: 5px 7px; width: 100%; box-sizing: border-box; }
+.vid-menu .vid-field input:focus { outline: none; border-color: var(--sig); }
