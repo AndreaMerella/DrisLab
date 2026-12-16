@@ -45,7 +45,7 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
 
   // ───── tapes ─────
   const shelf = h('div', { class: 'tape-list' });
-  const empty = h('span', { class: 'hint tape-empty' }, 'renders and recordings land here — play them, save them, or ⟲ turn them into a new source');
+  const empty = h('span', { class: 'tape-empty' }, 'nothing recorded yet — MIC IN, BOUNCE WAV and EXPORT LOOP land here');
   let tapes = [], playing = null;
   const stopPreview = () => { if (playing) { try { playing.src.stop(); } catch (_) {} playing.btn.textContent = '▶'; playing = null; } };
   async function decode(t) { if (!t.buf) t.buf = await ctx.decodeAudioData(await t.blob.arrayBuffer()); return t.buf; }
@@ -104,7 +104,7 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
   const el = h('div', { class: 'liverow' },
     h('span', { class: 'lbl step', title: 'play it live: moments you can jump between on the bar' }, 'LIVE'),
     h('div', { class: 'scenes' }, ...sBtns), brk, chain,
-    h('span', { class: 'lbl step tapes-lbl' }, 'TAPES'), h('div', { class: 'tapes' }, empty, shelf));
+    h('span', { class: 'lbl step tapes-lbl', title: 'your recordings: ▶ listen · ⤓ WAV saves the file · ⟲ SOURCE plays it as an instrument' }, 'TAPES'), h('div', { class: 'tapes' }, empty, shelf));
 
   return {
     el, add, reveal, scenes,

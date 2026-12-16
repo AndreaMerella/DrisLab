@@ -10,6 +10,8 @@ import { createPad, STYLES } from './pad.js';
 import { welcome, tour, codeGuide, explain, helpCard } from './ui/help.js';
 import { createSimple } from './ui/simple.js';
 import { createLive } from './ui/live.js';
+import { foldHints } from './ui/tips.js';
+import { createGuide } from './ui/guide.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -241,6 +243,7 @@ function stopTransport() {
   radio.stop();
 }
 $('#play').onclick = startTransport;
+const nudges = createGuide({ isPlaying: () => clock.playing });
 $('#stop').onclick = stopTransport;
 clock.onState = () => {
   $('#play').classList.toggle('on', clock.playing);
@@ -432,7 +435,7 @@ const guide = codeGuide({
 });
 $('.pane.code').append(guide.el);
 $('#how').onclick = () => guide.toggle();
-const openHelp = () => helpCard({ onTour: () => tour(), onCode: () => { setView('FULL'); guide.open(); } });
+const openHelp = () => helpCard({ onTour: () => { nudges.reset(); tour(); }, onCode: () => { setView('FULL'); guide.open(); } });
 $('#help').onclick = openHelp;
 // phones: the secondary top-bar controls fold behind ☰ MORE
 $('#more').onclick = () => {
@@ -440,7 +443,11 @@ $('#more').onclick = () => {
   $('#more').classList.toggle('on', open);
   $('#more').setAttribute('aria-expanded', String(open));
 };
-const explainEl = $('#explain b');
+const explainEl = $('#explain b'), explainBtn = $('#explain-btn');
+const showExplain = (on) => { $('#explain').hidden = !on; explainBtn.classList.toggle('on', on); localStorage.setItem('dris:explain', on ? '1' : ''); };
+explainBtn.onclick = () => showExplain($('#explain').hidden);
+showExplain(localStorage.getItem('dris:explain') === '1');
+foldHints();
 const ta = $('#editor textarea');
 const explainNow = () => {
   const v = ta.value, i = ta.selectionStart, s = v.lastIndexOf('\n', i - 1) + 1, e = v.indexOf('\n', i);

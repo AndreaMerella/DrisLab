@@ -187,40 +187,37 @@ rule('rewire', { every: 8, prob: 0.4 })
   P({
     name: 'NIGHT BUS 170', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 3 } }, bpm: 170, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['VERB'], GRAIN: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'HIT.tone': 30, 'HIT.vol': 1.15, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
-      'SUB.len': 0.9, 'SUB.vol': 1, 'VERB.mix': 0.16, 'VERB.size': 2.5, 'DLY.div': 3, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'PAD.style': 0, 'PAD.attack': 1, 'PAD.release': 2.5, 'PAD.cut': 1800, 'PAD.vol': 0.6 },
-    code: `// NIGHT BUS 170 — the break played slice by slice at 170, a rolling sub underneath
+    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
+      'SUB.len': 1.2, 'SUB.vol': 1.45, 'SUB.cut': 90, 'VERB.mix': 0.16, 'VERB.size': 2.5, 'DLY.div': 3, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'PAD.style': 0, 'PAD.attack': 1, 'PAD.release': 2.5, 'PAD.cut': 1800, 'PAD.vol': 0.6 },
+    code: `// NIGHT BUS 170 — the break at 170, a deep rolling sub
 bpm(170)
-source('jungle', 3)              // an amen-style break, synthesised — or FILE your own 2-bar loop
-chords('Fm9 - Dbmaj7 -', { style: 'pad' })
+source('jungle', 3)
+chords('Fm9 - Dbmaj7 -', { style: 'pad', bass: true })
 
-// slices: each number is one 16th of the break. 0 to 31 plays it straight;
-// the edit repeats the snare (12) and rolls it at the end of the phrase
 const straight = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31'
 const edit     = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4'
-slices(choose([straight, straight, straight, edit]), { bars: 2 })
+slices(choose([straight, straight, straight, edit]), { bars: 2 })   // 16ths of the break; 12 = snare
 
 seq('SUB',   '0 . . . | . . . . | . . 0 . | . . -2 . | -4 . . . | . . . . | . . -4 . | . -2 . .', { bars: 2 })
 seq('BAND',  '. . . . | . . 7 . | . . . . | 3 . . .', { bars: 2 })
-seq('STUT',  '. . . . | . . . . | . . . . | . . . x?0.3')
 `,
   }),
   P({
     name: 'DUB SIREN', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 19, fx: ['warm'] } }, bpm: 166, drift: 0.1, space: 0.28,
     chains: { SUB: [], HIT: ['VERB'], GRAIN: ['FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['CHOP', 'DLY', 'VERB'] },
-    params: { 'HIT.tone': 30, 'HIT.vol': 1.1, 'SUB.len': 1.2, 'SUB.vol': 1, 'GRAIN.size': 0.08, 'GRAIN.dens': 2, 'FILT.mode': 2, 'FILT.cut': 1400, 'FILT.res': 3, 'FILT.lfo': 0.4,
+    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'SUB.len': 1.3, 'SUB.vol': 1.45, 'SUB.cut': 90, 'GRAIN.size': 0.08, 'GRAIN.dens': 2, 'FILT.mode': 2, 'FILT.cut': 1400, 'FILT.res': 3, 'FILT.lfo': 0.4,
       'DLY.div': 2, 'DLY.fb': 0.6, 'DLY.wet': 0.4, 'VERB.mix': 0.3, 'VERB.size': 5, 'CHOP.div': 0, 'CHOP.depth': 0.5, 'BAND.q': 35, 'BAND.len': 0.5, 'PAD.style': 2, 'PAD.cut': 2200, 'PAD.vol': 0.55 },
-    code: `// DUB SIREN — ragga-jungle space: the break on the grid, stabs into long echoes, a walking sub
+    code: `// DUB SIREN — ragga-jungle: the break, stabs into long echoes, a walking sub
 bpm(166)
 source('jungle', 19, ['warm'])
 chords('Gm - Ebmaj7 F', { style: 'stab', rhythm: '. . x . | . . . . | . . x . | . . . .' })
 
 const straight = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31'
-const halfway  = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 0 1 2 3 4 5 6 7 8 9 10 11 . . 12 13'   // a gap before the drop
-slices(choose([straight, straight, halfway]), { bars: 2 })
+const gap      = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 0 1 2 3 4 5 6 7 8 9 10 11 . . 12 13'
+slices(choose([straight, straight, gap]), { bars: 2 })
 
 seq('SUB',   '0 . . . | . . . 0 | . . 3 . | . . . . | 5 . . . | . . . 3 | . . 0 . | . . -2 .', { bars: 2 })
-seq('BAND',  '0 . . . | . . . . | 7 . . . | . . 12 .', { bars: 2 })   // the siren: resonant peaks thrown into the echo
+seq('BAND',  '0 . . . | . . . . | 7 . . . | . . 12 .', { bars: 2 })
 every(4, () => set('DLY.fb', choose([0.45, 0.6, 0.72])))
 rule('nudge', { every: 2, target: 'FILT.cut', range: [700, 2600] })
 `,
@@ -243,48 +240,42 @@ rule('shift', { every: 8, voice: 'GRAIN' })
   }),
   // ───────────── DRILL'N'BASS ─────────────
   P({
-    name: 'SUGAR DRILL', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 58 } }, bpm: 182, drift: 0.04, space: 0.18,
+    name: 'SUGAR DRILL', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 58 } }, bpm: 178, drift: 0.04, space: 0.18,
     chains: { SUB: [], HIT: ['STUT', 'VERB'], GRAIN: ['CHOP', 'STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'] },
-    params: { 'HIT.tone': 30, 'HIT.vol': 1.1, 'STUT.len': 45, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
-      'SUB.len': 0.4, 'VERB.mix': 0.18, 'VERB.size': 2.5, 'DLY.div': 1, 'DLY.fb': 0.3, 'DLY.wet': 0.2, 'BAND.q': 40, 'PAD.style': 3, 'PAD.cut': 3200, 'PAD.release': 1.2, 'PAD.vol': 0.7 },
-    code: `// SUGAR DRILL — the break re-edited every two bars, machine-gun rolls, a music-box tune that doesn't notice
-bpm(182)
+    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 1.4, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
+      'SUB.len': 1.1, 'VERB.mix': 0.18, 'VERB.size': 2.5, 'DLY.div': 1, 'DLY.fb': 0.3, 'DLY.wet': 0.2, 'BAND.q': 40, 'PAD.style': 3, 'PAD.cut': 3200, 'PAD.release': 1.2, 'PAD.vol': 0.7 },
+    code: `// SUGAR DRILL — the break holds, then shatters at the end of each phrase; a music-box tune on top
+bpm(178)
 source('jungle', 58)
 chords('Cmaj7 Am7 Fmaj7 G6', { style: 'glass', rhythm: 'x . . x | . . x . | . x . . | x . . .' })
 
-// cut(): start from the straight break (0–31) and swap about a third of the steps
-// for a snare (4, 12, 20) or a kick (0, 16), often as a roll (*2 *3 *4)
+// the first bar and a half stay straight; the last half-bar becomes rolls
 const cut = () => Array.from({ length: 32 }, (_, i) =>
-  Math.random() < 0.35 ? choose([4, 12, 20, 0, 16]) + choose(['', '', '*2', '*3', '*4']) : i).join(' ')
+  i >= 24 && Math.random() < 0.6 ? choose([4, 12, 20, 28]) + choose(['*2', '*3', '*4']) : i).join(' ')
 slices(cut(), { bars: 2 })
 
-seq('SUB',   'X . . . | . . . . | . . X . | . . . .')
-seq('BAND',  '12 . 7 . | 9 . 7 4 | 12 . 7 . | 16 . 14 12')         // the sweet part
-seq('STUT',  '. . . . | . . . . | . x*2 . . | . . x*4 .')
-every(2, () => set('STUT.len', choose([30, 45, 62])))
+seq('SUB',   '0 . . . | . . . . | . . 0 . | . . . . | -5 . . . | . . . . | -3 . . . | . . . .', { bars: 2 })
+seq('BAND',  '12 . 7 . | 9 . 7 4 | 12 . 7 . | 16 . 14 12')
+seq('STUT',  '. . . . | . . . . | . . . . | . . x*4 .')
 `,
   }),
   P({
     name: 'BEDROOM MACHINE', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 7 } }, bpm: 172, drift: 0.12, space: 0.24,
     chains: { SUB: [], HIT: ['CRUSH', 'VERB'], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'HIT.tone': 30, 'CRUSH.bits': 11, 'CRUSH.mix': 0.25, 'STUT.len': 62, 'FILT.mode': 1, 'FILT.cut': 1200, 'FILT.res': 2, 'GRAIN.size': 0.05, 'GRAIN.dens': 3,
-      'SUB.len': 0.7, 'VERB.mix': 0.25, 'VERB.size': 4, 'DLY.div': 4, 'DLY.fb': 0.4, 'DLY.wet': 0.3, 'PAD.style': 0, 'PAD.attack': 0.8, 'PAD.release': 3, 'PAD.cut': 2000, 'PAD.vol': 0.75 },
-    code: `// BEDROOM MACHINE — warm pads, a break that keeps folding back on itself, a tune sliding against it
+    params: { 'HIT.tone': 40, 'SUB.vol': 1.4, 'SUB.cut': 90, 'CRUSH.bits': 11, 'CRUSH.mix': 0.25, 'STUT.len': 62, 'FILT.mode': 1, 'FILT.cut': 1200, 'FILT.res': 2, 'GRAIN.size': 0.05, 'GRAIN.dens': 3,
+      'SUB.len': 1.6, 'VERB.mix': 0.25, 'VERB.size': 4, 'DLY.div': 4, 'DLY.fb': 0.4, 'DLY.wet': 0.3, 'PAD.style': 0, 'PAD.attack': 0.8, 'PAD.release': 3, 'PAD.cut': 2000, 'PAD.vol': 0.75 },
+    code: `// BEDROOM MACHINE — warm pads, a break that folds back on itself, a tune sliding against it
 bpm(172)
 source('jungle', 7)
 chords('Ebmaj9 Cm9 Abmaj9 Bbsus2', { style: 'pad', bars: 2 })
 
-// beats are swapped and played backwards in time, then the last bar stutters
-const fold = choose([
-  '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31',
-  '0 1 2 3 8 9 10 11 4 5 6 7 12 13 14 15 | 16 17 18 19 24 25 26 27 20 21 22 23 28 29 30 31',
-  '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 16 17 18 19 28 29 28 29 28*2 29*2 30*3 31*4',
-])
-slices(fold, { bars: 2 })
+const straight = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31'
+const swapped  = '0 1 2 3 8 9 10 11 4 5 6 7 12 13 14 15 | 16 17 18 19 24 25 26 27 20 21 22 23 28 29 30 31'
+const stutter  = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 16 17 18 19 28 29 28 29 28*2 29*2 30*3 31*4'
+slices(choose([straight, straight, swapped, stutter]), { bars: 2 })
 
 seq('SUB',   '0 . . . | . . . . | . . . . | . . . . | -4 . . . | . . . . | -2 . . . | . . . .', { bars: 2 })
-seq('BAND',  '0 . 3 . 7 | . 10 . 7 . | 12 . . 10 .')     // 15 steps: the tune slides against the beat
-seq('GRAIN', '. . . . | . . . . | . . . . | x*6?0.5 . . .')
+seq('BAND',  '0 . 3 . 7 | . 10 . 7 . | 12 . . 10 .')     // 15 steps against 16
 rule('shift', { every: 4, voice: 'BAND' })
 rule('nudge', { every: 2, target: 'FILT.cut', range: [600, 2400] })
 `,
@@ -328,22 +319,22 @@ rule('dig', { every: 4, voice: 'GRAIN' })
 `,
   }),
   P({
-    name: 'HYMN SHREDDER', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 90 } }, bpm: 192, drift: 0.05, space: 0.26,
+    name: 'HYMN SHREDDER', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 90 } }, bpm: 186, drift: 0.05, space: 0.26,
     chains: { SUB: [], HIT: ['CHOP', 'CRUSH', 'VERB'], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'] },
-    params: { 'HIT.tone': 30, 'HIT.vol': 1.1, 'CHOP.div': 4, 'CHOP.depth': 0.5, 'CHOP.drop': 0.15, 'CRUSH.bits': 9, 'CRUSH.mix': 0.35, 'STUT.len': 30, 'FILT.mode': 1, 'FILT.cut': 1000,
-      'GRAIN.size': 0.06, 'GRAIN.dens': 2, 'SUB.len': 0.5, 'VERB.mix': 0.3, 'VERB.size': 6, 'PAD.style': 4, 'PAD.attack': 0.6, 'PAD.release': 3, 'PAD.vol': 0.8 },
-    code: `// HYMN SHREDDER — a choir holding still while the break is torn apart at 192
-bpm(192)
+    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'SUB.vol': 1.4, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.3, 'CHOP.drop': 0.15, 'CRUSH.bits': 9, 'CRUSH.mix': 0.35, 'STUT.len': 30, 'FILT.mode': 1, 'FILT.cut': 1000,
+      'GRAIN.size': 0.06, 'GRAIN.dens': 2, 'SUB.len': 1.2, 'VERB.mix': 0.3, 'VERB.size': 6, 'PAD.style': 4, 'PAD.attack': 0.6, 'PAD.release': 3, 'PAD.vol': 0.8 },
+    code: `// HYMN SHREDDER — a choir holding still while the break comes apart at the end of every bar
+bpm(186)
 source('jungle', 90)
 chords('Am - F -  C - G -', { style: 'choir' })
 
-// shred(): half the steps become snare rolls and kick stabs; a new cut every two bars
+// beats 1–2 of each bar stay whole; beats 3–4 are cut into snare and kick rolls
 const shred = () => Array.from({ length: 32 }, (_, i) =>
-  Math.random() < 0.5 ? choose([4, 12, 20, 28, 0]) + choose(['*2', '*3', '*4', '*8', '']) : i).join(' ')
+  i % 16 >= 8 && Math.random() < 0.45 ? choose([4, 12, 20, 28, 0]) + choose(['', '*2', '*3', '*4']) : i).join(' ')
 slices(shred(), { bars: 2 })
 
-seq('SUB',   'X . . X | . . . . | . . X . | X . x*2 .')
-seq('STUT',  '. . . . | . . . x*3 | . . . . | . . x*4 .')
+seq('SUB',   '0 . . . | . . . . | . . 0 . | . . . . | -4 . . . | . . . . | -2 . . . | . . . .', { bars: 2 })
+seq('STUT',  '. . . . | . . . . | . . . . | . . x*4 .')
 `,
   }),
   // ───────────── GLITCH ─────────────
@@ -529,7 +520,7 @@ const G = {
   DRILLNBASS: {
     bpm: [165, 172, 176, 182, 188], sources: ['jungle', 'jungle', 'break'], tools: [[], ['shuf'], [], ['warm']],
     styles: [['glass', 3], ['glass', 3], ['keys', 1], ['pad', 0]], rhythms: ['x . . x | . . x . | . x . . | x . . .', 'x . x . | . . x . | x . . . | . x . .'],
-    drift: [0.03, 0.12], space: [0.16, 0.24], recut: [1], lenJump: true, liveCut: true, editRate: 0.35, rolls: ['', '', '*2', '*3', '*4'],
+    drift: [0.03, 0.12], space: [0.16, 0.24], recut: [1], lenJump: true, liveCut: true, editRate: 0.3, rolls: ['*2', '*3', '*4'],
     kick: ['X . . . | . . . . | . . X . | . . . .', 'X . . X | . . . . | . . X . | . . . .', 'X . . . | . . x . | . . X . | x . . .'],
     breakHits: ['x x . x | x . x*2 x | . x x x*3 | x x*4 . x*2', 'x . x x | . x . x*3 | x x . x | x*2 . x*4 x', 'x*2 x . x | x x*3 . x | x . x*2 x | x*4 x*2 x x*3'],
     hats: ['. . . . | . . x*8 . | . . . . | x*16?0.5 . . .', 'x*3 . . . | . . x*6 . | . . . . | x*12?0.5 . . .', '. . x*4 . | . . . . | . x*8 . . | . . x*16 .'],
@@ -542,7 +533,7 @@ const G = {
     nudges: [['STUT.len', 30, 90], ['CHOP.drop', 0.05, 0.35], ['FILT.cut', 700, 2600]],
   },
   BREAKCORE: {
-    bpm: [175, 180, 186, 192, 200], sources: ['break', 'break', 'jungle'], recut: [1, 2], liveCut: true, editRate: 0.45, rolls: ['', '*2', '*3', '*4', '*8'], tools: [[], ['shuf'], [], ['warm']],
+    bpm: [175, 180, 186, 192, 200], sources: ['break', 'break', 'jungle'], recut: [1, 2], liveCut: true, editRate: 0.45, rolls: ['', '*2', '*3', '*4'], tools: [[], ['shuf'], [], ['warm']],
     styles: [['pad', 0], ['choir', 4], ['pad', 0], ['keys', 1]], bass: 0.6, drift: [0.04, 0.1], space: [0.18, 0.25],
     kick: ['X . . . | . . . . | . . X . | . . . .', 'X . . . | . . . . | . . X . | . . x? .', 'X . . x | . . . . | . . X . | . . . .'],
     breakHits: ['x . x . | x . . x | . x x . | x x*3 . x', 'x . x x | . x . x | x . x . | x*4 . x x', 'x x . x | . x x . | x . x x | x x*3 x x*2'],
@@ -625,14 +616,14 @@ export function randomPatch(genre) {
     const ST = Array.from({ length: 32 }, (_, i) => i);
     const fmt = (a) => a.slice(0, 16).join(' ') + ' | ' + a.slice(16).join(' ');
     const edit = () => { const a = ST.slice(); for (let i = 0; i < 32; i++) if (i % 16 >= 8 && chance((g.editRate || 0.15) * 2)) a[i] = pick([4, 12, 20, 0, 16]) + pick(g.rolls || ['', '*2']); return fmt(a); };
-    params['HIT.tone'] = 30;
+    Object.assign(params, { 'HIT.tone': 40, 'HIT.vol': 1, 'SUB.vol': 1.4, 'SUB.cut': 90, 'SUB.len': r(1, 1.4) });
     if (g.liveCut) {
-      add(`// the break, re-cut every two bars: about ${Math.round((g.editRate || 0.3) * 100)}% of its 16ths become snare/kick hits and rolls`,
+      add(`// the break: beats 1–2 stay whole, beats 3–4 get cut into rolls (a new cut every two bars)`,
         `const cut = () => Array.from({ length: 32 }, (_, i) =>`,
-        `  Math.random() < ${g.editRate} ? choose([4, 12, 20, 0, 16]) + choose([${(g.rolls || ['']).map((x) => `'${x}'`).join(', ')}]) : i).join(' ')`,
+        `  i % 16 >= 8 && Math.random() < ${g.editRate} ? choose([4, 12, 20, 28]) + choose([${(g.rolls || ['']).map((x) => `'${x}'`).join(', ')}]) : i).join(' ')`,
         `slices(cut(), { bars: 2 })`);
     } else {
-      add(`// the break, slice by slice: 0–31 plays it straight, the edit repeats and rolls snares`,
+      add(`// the break, slice by slice (16ths): straight, or an edit at the end of the phrase`,
         `const straight = '${fmt(ST)}'`, `const edit     = '${edit()}'`,
         `slices(choose([straight, straight, edit]), { bars: 2 })`);
     }
