@@ -11,7 +11,9 @@
 //   x*4         ratchet (4 hits inside the step)
 //   x?0.75      probability   (bare ? = 0.5)
 //   7  -12      pitched hit, semitone offset
-//   combine: X*2?0.3   7*3   |  is a visual separator
+//   x(3,8)      euclidean: 3 hits over 8 steps (x(3,8,2) rotated)
+//   [x x]       several steps squeezed into one       <0 7 -5>  one of them per bar, in turn
+//   combine: X*2?0.3   7*3   [x <x x*2>]   |  is a visual separator
 //
 // slices('0 1 2 3 4 5 6 7 | …', { bars: 2 }) — a breakbeat sequencer: numbers are 16th slices of
 //   the source (break, jungle, or your own 1- or 2-bar loop from FILE), re-pitched to the tempo.
@@ -57,27 +59,56 @@ export function mixKey(channel, field) {
 }
 
 const GHOST = new Set(['GRAIN', 'HIT', 'CRACK', 'PINK', 'SCAN']);
-const TOKEN = /^([+-]?\d+|[xXo]|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?$/;
+const TOKEN = /^([+-]?\d+|[xXo]|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?(?:\((\d+),(\d+)(?:,(-?\d+))?\))?$/;
 const patCache = new Map();
+// Pattern grammar (one string = one bar, or `bars` bars):
+//   step   x X . 7 -12, with *N ratchet, ?P probability, (k,n[,r]) euclidean: x(3,8) = 8 steps, 3 hits
+//   [a b]  several steps squeezed into one          <a b c>  one of them per bar, in turn
+// A step is null (rest), an atom { vel, pitch, ratchet, prob, at:[start,len] }, { sub: [...] } or { alt: [...] }.
 export function parsePattern(src) {
   if (Array.isArray(src)) src = src.map((v) => (v ? 'x' : '.')).join(' ');   // euclidean() arrays
   src = String(src);
   if (patCache.has(src)) return patCache.get(src);
-  const spans = [...src.matchAll(/[^\s|]+/g)].map((m) => [m.index, m[0].length]);   // where each token sits (the editor lights it up)
-  const steps = src.replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean).map((t) => {
+  let i = 0;
+  const fail = (msg) => { throw new Error(`${msg} in pattern '${src}'`); };
+  const atom = (t, at) => {
     const m = TOKEN.exec(t);
-    if (!m) throw new Error(`bad pattern token "${t}" in '${src}'`);
+    if (!m) fail(`bad step "${t}"`);
     const head = m[1];
-    if ('.-~_'.includes(head)) return null;
-    const pitched = /\d/.test(head);
-    return {
+    const one = '.-~_'.includes(head) ? null : {
       vel: head === 'X' ? 1 : 0.75,
-      pitch: pitched ? parseInt(head, 10) : 0,
+      pitch: /\d/.test(head) ? parseInt(head, 10) : 0,
       ratchet: m[2] ? Math.max(1, Math.min(16, +m[2])) : 1,
       prob: t.includes('?') ? (m[3] != null ? +m[3] : 0.5) : 1,
+      at,
     };
-  });
-  steps.spans = spans; steps.src = src;
+    if (!m[5]) return [one];
+    const k = +m[4], n = Math.max(1, Math.min(64, +m[5])), r = +(m[6] || 0);   // x(3,8) → 8 steps
+    const hit = (q) => (q * Math.min(k, n)) % n < Math.min(k, n);   // the Tidal / Bjorklund spread: x(3,8) = x . . x . . x .
+    return Array.from({ length: n }, (_, q) => (hit((((q - r) % n) + n) % n) && one ? one : null));
+  };
+  const seq = (close) => {
+    const out = [];
+    while (i < src.length) {
+      const c = src[i];
+      if (/\s|\|/.test(c)) { i++; continue; }
+      if (c === close) { i++; return out; }
+      if (c === ']' || c === '>') fail(`unexpected "${c}"`);
+      if (c === '[' || c === '<') {
+        i++;
+        const inner = seq(c === '[' ? ']' : '>');
+        if (!inner.length) fail(`empty ${c}${c === '[' ? ']' : '>'}`);
+        out.push(c === '[' ? { sub: inner } : { alt: inner });
+        continue;
+      }
+      const start = i;
+      while (i < src.length && !/[\s|[\]<>]/.test(src[i])) { if (src[i] === '(') { while (i < src.length && src[i] !== ')') i++; } i++; }
+      out.push(...atom(src.slice(start, i), [start, i - start]));
+    }
+    if (close) fail(`missing "${close}"`);
+    return out;
+  };
+  const steps = seq(null);
   patCache.set(src, steps);
   return steps;
 }
@@ -96,10 +127,10 @@ export function runCycle(fn, env) {
   let cur = 0, chordEnd = 0, rampEnd = 0;
   const up = (s) => String(s).toUpperCase();
   const api = {
-    seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), opts }); },
+    seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), src: String(pattern), opts }); },
     // slices('0 1 2 3 …', { bars, of, fit, voice }) — play the source as a chopped break: each number
     // is a 16th slice of the sample, played on that step (re-pitched to the tempo unless fit: false)
-    slices(pattern, opts = {}) { const { voice = 'HIT', ...o } = opts; seqs.push({ target: up(voice), steps: parsePattern(pattern), opts: { ...o, sliced: true } }); },
+    slices(pattern, opts = {}) { const { voice = 'HIT', ...o } = opts; seqs.push({ target: up(voice), steps: parsePattern(pattern), src: String(pattern), opts: { ...o, sliced: true } }); },
     chords(prog, opts = {}) {
       const list = [], psrc = String(prog);
       for (const m of psrc.matchAll(/[^\s|]+/g)) {
@@ -114,7 +145,7 @@ export function runCycle(fn, env) {
         const span = c.n * per * 16;
         if (rhythm && rhythm.length) {
           const len = 16 / rhythm.length;
-          for (let b = 0; b < span; b += 16) rhythm.forEach((tok, i) => {
+          for (let b = 0; b < span; b += 16) rhythm.forEach((tk, i) => { const tok = tk && (tk.alt ? tk.alt[0] : tk.sub ? tk.sub[0] : tk);
             if (!tok || b + i * len >= span || Math.random() >= tok.prob) return;
             events.push({ pos: pos + b + i * len, target: 'PAD', hl: c.hl, opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1) } });
           });
@@ -184,29 +215,36 @@ export function runCycle(fn, env) {
     const n = s.steps.length; if (!n) continue;
     const span = (s.opts.bars || 1) * 16, len = span / n;
     const rot = ((env.rot[s.target] || 0) % n + n) % n;
-    const dens = env.density ?? 0.5, ghost = GHOST.has(s.target);
+    const dens = env.density ?? 0.5, ghost = GHOST.has(s.target), sl = s.opts.sliced;
+    // one step (atom, [group] or <alternation>) over [pos, pos+w)
+    const emit = (tok, pos, w, round) => {
+      if (!tok) return;
+      if (tok.alt) return emit(tok.alt[((round % tok.alt.length) + tok.alt.length) % tok.alt.length], pos, w, Math.floor(round / tok.alt.length));
+      if (tok.sub) { const m = tok.sub.length; tok.sub.forEach((t, k) => emit(t, pos + (k * w) / m, w / m, round)); return; }
+      if (Math.random() >= tok.prob) return;
+      if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) return;
+      const hl = tok.at ? [s.src, tok.at[0], tok.at[1]] : undefined;
+      for (let r = 0; r < tok.ratchet; r++) {
+        events.push({
+          pos: pos + (r * w) / tok.ratchet,
+          target: s.target, hl,
+          opts: sl
+            ? { ...s.opts, slice: tok.pitch, vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
+            : { ...s.opts, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
+        });
+      }
+    };
     for (let b = 0; b < bars; b += s.opts.bars || 1) {
+      const round = Math.floor(((env.bar || 1) - 1 + b) / (s.opts.bars || 1));   // which turn of <a b>
       for (let i = 0; i < n; i++) {
         const tok = s.steps[(i + rot) % n];
         // DENSITY macro: above the middle adds soft ghost hits to texture voices, below it thins unaccented hits
         if (!tok) {
-          if (s.opts.sliced) continue;
+          if (sl) continue;
           if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
           continue;
         }
-        if (Math.random() >= tok.prob) continue;
-        if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) continue;
-        const sp = s.steps.spans && s.steps.spans[(i + rot) % n], hl = sp ? [s.steps.src, sp[0], sp[1]] : undefined;
-        for (let r = 0; r < tok.ratchet; r++) {
-          const sl = s.opts.sliced;
-          events.push({
-            pos: b * 16 + i * len + (r * len) / tok.ratchet,
-            target: s.target, hl,
-            opts: sl
-              ? { ...s.opts, slice: tok.pitch, vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: len / tok.ratchet }
-              : { ...s.opts, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: len / tok.ratchet },
-          });
-        }
+        emit(tok, b * 16 + i * len, len, round);
       }
     }
   }

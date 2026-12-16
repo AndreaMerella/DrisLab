@@ -255,7 +255,7 @@ or remove a cable; you can also drag. Click a cable to cut it. Cycles are refuse
 ## Code-to-music
 
 **HOW TO CODE** (in the code pane) explains this in plain language, with the pattern alphabet and
-16 recipes you can add with one click. The **THIS LINE** strip under the editor explains whichever
+29 recipes you can add with one click. The **THIS LINE** strip under the editor explains whichever
 line the cursor is on.
 
 The program is a **cycle**: it re-runs on every bar line, so `rand()`/`prob()` re-roll each bar.
@@ -293,7 +293,8 @@ slices(choose([straight, straight, edit]), { bars: 2 })
 **Triplets:** a 12-token pattern is an 8th-note triplet grid (6 = quarter triplets, 24 = 16th triplets); `x*3` is a triplet roll inside one step.
 
 **Pattern tokens:** `x` hit · `X` accent · `.` `-` `~` `_` rest · `x*4` ratchet · `x?0.75` chance
-(`?` alone = 0.5) · `7` / `-12` pitch · `|` visual separator. A pattern spans one bar, or `{ bars: n }` bars.
+(`?` alone = 0.5) · `7` / `-12` pitch · `|` visual separator · `x(3,8)` euclidean (3 hits over 8 steps, `x(3,8,2)` rotated)
+· `[x x]` several steps in one · `<0 7 -5>` one per bar, in turn. Groups nest: `[x <x [x x]>]`. A pattern spans one bar, or `{ bars: n }` bars.
 `euclidean(16, 5)` arrays work as patterns too.
 
 **Original verbs still work** (they play on `KIT`): `play('kick'|'snare'|'hihat'|'perc'|'clap'|'rim')`,

@@ -4,7 +4,7 @@ name: native
 
 on:
   push:
-    paths: ['native/**', 'src/lang.js', 'src/presets.js', 'src/chains.js', '.github/workflows/native.yml']
+    paths: ['native/**', 'src/lang.js', 'src/presets.js', 'src/chains.js', 'tests/**', '.github/workflows/native.yml']
   pull_request:
     paths: ['native/**', 'src/lang.js', 'src/presets.js']
   workflow_dispatch:
@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tests/patterns.test.mjs
       - run: node native/scripts/bundle-js.mjs
       - name: lang.js / presets.js changed? re-run the bundle script and commit the header
         run: git diff --exit-code native/core/generated/dris_js.h

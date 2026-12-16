@@ -88,6 +88,9 @@ slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26
   ['Vaporwave electric piano', `chords('Fmaj7 Em7 Dm7 Cmaj7', { style: 'keys', rhythm: 'x . . . | . . . x | . . x . | . . . .' })`],
   ['Glass bells, one chord per 2 bars', `chords('Cmaj9 Am9 Fmaj9 G6', { style: 'glass', bars: 2, rhythm: 'x . . x | . . x . | . . . . | . . . .' })`],
   ['A melody that changes every bar', `seq('BAND', choose(['0 . 3 . | 7 . . . | . . . . | . . . .', '7 . 5 . | 3 . . . | 0 . . . | . . . .', '12 . . 10 | . . 7 . | . . . . | . . . .']))`],
+  ['Five hits spread evenly over the bar', `seq('GRAIN', 'x(5,16)')`],
+  ['A bassline that changes note every bar', `seq('SUB', '<0 7 -5 3> . . . | . . 0 . | . . . . | . . . .')`],
+  ['A jungle edit with doubled hits', `slices('0 1 [2 2] 3 | 4 5 6 7 | 8 9 10 11 | 12 [13 13] 14 15')`],
   ['A stutter fill every 4th bar', `every(4, () => seq('STUT', '. . . . | . . . . | . . . . | x*4 . . .'))`],
   ['Swap the sound for a forest', `source('forest', 3)`],
   ['Slow the sound down, vaporwave style', `source('rhodes', 2, ['vapor'])`],
@@ -124,6 +127,8 @@ That line plays SUB on beat 1 and beat 3.</p>
 <tr><td><code>.</code></td><td>silence</td><td><code>x*3</code></td><td>a roll: 3 fast hits inside one step</td></tr>
 <tr><td><code>x?0.5</code></td><td>50% chance to play</td><td><code>x?</code></td><td>same as ?0.5</td></tr>
 <tr><td><code>7</code></td><td>play 7 semitones higher</td><td><code>-12</code></td><td>an octave lower</td></tr>
+<tr><td><code>x(3,8)</code></td><td>3 hits spread over 8 steps</td><td><code>[x x]</code></td><td>two hits squeezed into one step</td></tr>
+<tr><td><code>&lt;0 7 -5&gt;</code></td><td>one of them each bar, in turn</td><td><code>x(5,16,2)</code></td><td>the same spread, turned by 2</td></tr>
 </table>
 <p><b>12 steps = triplets</b> (swingy, rolling): <code>'x x x | x x x | x x x | x x x'</code>.
 Any other count is stretched across the bar — 10 steps against 16 makes a polyrhythm.
