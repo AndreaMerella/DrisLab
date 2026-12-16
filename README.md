@@ -17,7 +17,7 @@
   <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-Linux.zip">Linux</a>
 </p>
 
-<p align="center"><sub>Built automatically from <code>main</code>. Not code-signed yet: macOS and Windows will warn the first time — <code>INSTALL.txt</code> in the zip shows how to open it.</sub></p>
+<p align="center"><sub>Built automatically from <code>main</code>. Not code-signed yet: macOS and Windows will warn the first time — unzip and open <b>START HERE</b>: an installer does the rest.</sub></p>
 
 ---
 

@@ -1,0 +1,14 @@
+NOKT for Windows: how to install
+
+1. Double-click "NOKT Setup.exe".
+
+2. Windows may show "Windows protected your PC". This build isn't code-signed
+   yet. Click "More info", then "Run anyway".
+
+3. Follow the installer. It puts:
+     the VST3 plugin   in C:\Program Files\Common Files\VST3
+     the NOKT app      in Program Files, with a Start menu shortcut
+
+4. Rescan plug-ins in your DAW. NOKT appears as an instrument.
+
+The full guide (MIDI, shortcuts, files) is in "NOKT guide.txt".

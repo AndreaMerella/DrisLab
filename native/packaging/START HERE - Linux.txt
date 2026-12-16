@@ -1,0 +1,9 @@
+NOKT for Linux: how to install
+
+In a terminal, in this folder:
+    ./install.sh
+
+It puts the VST3 plugin in ~/.vst3 and the app in ~/.local/bin.
+Rescan plug-ins in your DAW, or run the app with: NOKT
+
+The full guide (MIDI, shortcuts, files) is in "NOKT guide.txt".

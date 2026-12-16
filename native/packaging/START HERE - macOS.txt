@@ -1,0 +1,17 @@
+NOKT for macOS: how to install
+
+1. Double-click "Install NOKT.pkg".
+
+2. macOS may say it can't verify the developer. This build isn't notarised
+   by Apple yet. To continue:
+     open System Settings > Privacy & Security, scroll down,
+     click "Open Anyway" next to "Install NOKT.pkg", then confirm.
+
+3. Follow the installer. It puts:
+     the VST3 plugin   in /Library/Audio/Plug-Ins/VST3
+     the Audio Unit    in /Library/Audio/Plug-Ins/Components
+     the NOKT app      in Applications
+
+4. Rescan plug-ins in your DAW. NOKT appears as an instrument.
+
+The full guide (MIDI, shortcuts, files) is in "NOKT guide.txt".

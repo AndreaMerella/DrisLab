@@ -37,6 +37,8 @@ jobs:
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
+          # a third-party apt source on the runner sometimes refuses; NOKT needs only Ubuntu's own
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
           sudo apt-get update -qq
           sudo apt-get install -y -qq libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev \
             libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libgl1-mesa-dev xvfb ninja-build
@@ -45,7 +47,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: deps-${{ matrix.os }}-juce8.0.4-qjs0.10.1
+          key: deps-nokt-${{ matrix.os }}-juce8.0.4-qjs0.10.1   # 'nokt': caches from before the repo rename hold old paths
 
       - name: Configure
         shell: bash
@@ -78,25 +80,43 @@ jobs:
           V=$(/usr/bin/find build -type d -name 'NOKT.vst3' -path '*Release*' | head -1)
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$H" "$V"; else "$H" "$V"; fi
 
+      # What people download: an installer plus a START HERE note (raw files only on Linux)
       - name: Package
         shell: bash
         run: |
           A=$(dirname "$(/usr/bin/find build -type d -name 'NOKT.vst3' -path '*Release*' | head -1)")/..
-          mkdir -p dist/"NOKT"
-          cp -R "$A/VST3/NOKT.vst3" dist/"NOKT"/
+          P=native/packaging
+          R=$(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1)
+          mkdir -p dist/NOKT out/NOKT
+          cp native/INSTALL.txt "out/NOKT/NOKT guide.txt"
+          cp "$P/START HERE - ${{ matrix.name }}.txt" out/NOKT/
           if [ "$RUNNER_OS" = macOS ]; then
-            cp -R "$A/AU/NOKT.component" dist/"NOKT"/
-            cp -R "$A/Standalone/NOKT.app" dist/"NOKT"/
-            codesign --force --deep -s - dist/"NOKT"/*.vst3 dist/"NOKT"/*.component dist/"NOKT"/*.app
+            mkdir -p dist/vst3 dist/au dist/app dist/pk
+            cp -R "$A/VST3/NOKT.vst3" dist/vst3/; cp -R "$A/AU/NOKT.component" dist/au/; cp -R "$A/Standalone/NOKT.app" dist/app/
+            codesign --force --deep -s - dist/vst3/NOKT.vst3 dist/au/NOKT.component dist/app/NOKT.app
+            # dris-render goes inside the app, for people who want it from Terminal
+            cp "$R" dist/app/NOKT.app/Contents/MacOS/dris-render
+            codesign --force --deep -s - dist/app/NOKT.app
+            for k in vst3:/Library/Audio/Plug-Ins/VST3 au:/Library/Audio/Plug-Ins/Components app:/Applications; do
+              n=${k%%:*}; loc=${k#*:}
+              pkgbuild --analyze --root dist/$n dist/$n.plist
+              plutil -replace 0.BundleIsRelocatable -bool NO dist/$n.plist
+              pkgbuild --root dist/$n --component-plist dist/$n.plist --identifier live.nokt.$n --version 1.0 --install-location "$loc" dist/pk/$n.pkg
+            done
+            productbuild --distribution $P/macos-distribution.xml --resources $P --package-path dist/pk "out/NOKT/Install NOKT.pkg"
+            pkgutil --payload-files "out/NOKT/Install NOKT.pkg" | head -5
           elif [ "$RUNNER_OS" = Windows ]; then
-            cp "$A/Standalone/NOKT.exe" dist/"NOKT"/
+            cp -R "$A/VST3/NOKT.vst3" dist/NOKT/; cp "$A/Standalone/NOKT.exe" "$R" native/INSTALL.txt dist/NOKT/
+            ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+            [ -f "$ISCC" ] || { choco install innosetup -y --no-progress >/dev/null; }
+            "$ISCC" //Q "//DSrcDir=$(cygpath -w "$PWD/dist/NOKT")" "//O$(cygpath -w "$PWD/out/NOKT")" "$(cygpath -w $P/windows-setup.iss)"
           else
-            cp "$A/Standalone/NOKT" dist/"NOKT"/
+            cp -R "$A/VST3/NOKT.vst3" out/NOKT/; cp "$A/Standalone/NOKT" "$R" out/NOKT/
+            cp $P/linux-install.sh out/NOKT/install.sh; chmod +x out/NOKT/install.sh
           fi
-          cp $(/usr/bin/find build -type f \( -name dris-render -o -name dris-render.exe \) | head -1) dist/"NOKT"/
-          cp native/INSTALL.txt dist/"NOKT"/
-          # zip here, so app bundles keep their symlinks and executable bits
-          cd dist
+          ls -la out/NOKT
+          # zip here, so app bundles and scripts keep their bits
+          cd out
           if [ "$RUNNER_OS" = macOS ]; then ditto -c -k --sequesterRsrc --keepParent "NOKT" ../NOKT-${{ matrix.name }}.zip
           elif [ "$RUNNER_OS" = Windows ]; then 7z a -tzip ../NOKT-${{ matrix.name }}.zip "NOKT" >/dev/null
           else zip -qry ../NOKT-${{ matrix.name }}.zip "NOKT"; fi
@@ -125,7 +145,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           ls -la dl
-          NOTES="NOKT as a plugin (AU · VST3) and a desktop app. Built from ${GITHUB_SHA::7}. Install steps: INSTALL.txt inside each zip."
+          NOTES="NOKT as a plugin (AU · VST3) and a desktop app. Built from ${GITHUB_SHA::7}. Unzip and open START HERE: macOS and Windows come with an installer."
           if gh release view app-latest -R "$REPO" >/dev/null 2>&1; then
             gh release edit app-latest -R "$REPO" --title "NOKT — plugin + app (latest)" --notes "$NOTES"
             # downloads from before the rename
