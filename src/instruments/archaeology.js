@@ -15,9 +15,12 @@ import { bank, RADIO_SR } from '../radio.js';
 const SR = 44100, LEN_S = 4;
 const VOICES = ['HIT', 'SUB', 'BAND', 'GRAIN'];
 // wob() bass (native voices.cpp mirrors these numbers)
-const wobOpts = (o) => ({ cut: clamp(o.cut ?? 160, 30, 4000), res: clamp(o.res ?? 6, 0.5, 18), depth: clamp(o.depth ?? 0.75, 0, 1), grit: clamp(o.grit ?? 0.5, 0, 1) });
+const wobOpts = (o) => ({ shape: Math.round(clamp(o.shape || 0, 0, 3)), cut: clamp(o.cut ?? 160, 30, 4000), res: clamp(o.res ?? 6, 0.5, 18), depth: clamp(o.depth ?? 0.75, 0, 1), grit: clamp(o.grit ?? 0.5, 0, 1) });
 // cutoff after `ph` wobbles: closed at the start of each, fully open halfway, up to 5 octaves above cut
-const wobCut = (W, ph) => Math.min(16000, W.cut * Math.pow(2, W.depth * 5 * (0.5 - 0.5 * Math.cos(2 * Math.PI * ph))));
+// shapes: 0 sine (wub) · 1 down (opens at once, closes over the cycle) · 2 up (yoy) · 3 square (gated, edges softened)
+const wobShape = (s, ph) => { const p = ph - Math.floor(ph);
+  return s === 1 ? Math.pow(1 - p, 1.6) : s === 2 ? p * p : s === 3 ? 0.5 + 0.5 * Math.tanh(6 * Math.sin(2 * Math.PI * p)) : 0.5 - 0.5 * Math.cos(2 * Math.PI * p); };
+const wobCut = (W, ph) => Math.min(16000, W.cut * Math.pow(2, W.depth * 5 * wobShape(W.shape, ph)));
 // grit: tanh drive on the saw, 1x … 13x into the curve (keeps its edge, adds weight)
 const gritCurves = new Map();
 const gritCurve = (amt) => {
@@ -557,14 +560,17 @@ class Archaeology {
       g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * 0.95, time + 0.002);
       g.gain.exponentialRampToValueAtTime(0.001, time + v.len);
       s.connect(hp).connect(g).connect(out); s.start(time, at(v.pos, v.len)); s.stop(time + v.len + 0.03);
-    } else if (voice === 'SUB' && o.wob) {
+    } else if (voice === 'SUB' && o.wob != null) {
       // wob(): a clean sine sub under a driven saw that goes through a resonant low-pass that opens and closes o.wob times per bar,
       // restarting with the note (mirrored in native voices.cpp)
-      const W = wobOpts(o), dur = Math.max(0.03, o.dur || 0.25), bar = (o.step16 || 0.11) * 16, cps = o.wob / bar;
-      const f = this.subF * Math.pow(2, (v.pitch + 12 + (o.pitch || 0)) / 12) * Math.pow(2, this.e.driftCents() / 1200);
+      const W = wobOpts(o); if (!o.wob) W.depth = 0;   // 0: a plain held note, filter closed
+      const dur = Math.max(0.03, o.dur || 0.25), bar = (o.step16 || 0.11) * 16, cps = o.wob / bar;
+      const base = (o.hz || this.subF) * Math.pow(2, (v.pitch + 12) / 12) * Math.pow(2, this.e.driftCents() / 1200);
+      const f = base * Math.pow(2, (o.pitch || 0) / 12), f0 = o.from != null ? base * Math.pow(2, o.from / 12) : f, gl = o.from != null ? Math.max(0.005, o.glide || 0.06) : 0;
+      const glideTo = (p) => { p.setValueAtTime(f0, time); if (gl) p.exponentialRampToValueAtTime(f, time + gl); };
       const osc = c.createOscillator(), pre = c.createGain(), ws = c.createWaveShaper(), lp = c.createBiquadFilter();
-      osc.type = 'sawtooth'; osc.frequency.value = f; pre.gain.value = vel * 0.8; ws.curve = gritCurve(W.grit);
-      const sub = c.createOscillator(), sg = c.createGain(); sub.frequency.value = f; sg.gain.value = vel * 0.6;
+      osc.type = 'sawtooth'; glideTo(osc.frequency); pre.gain.value = vel * 0.8; ws.curve = gritCurve(W.grit);
+      const sub = c.createOscillator(), sg = c.createGain(); glideTo(sub.frequency); sg.gain.value = vel * 0.6;
       lp.type = 'lowpass'; lp.Q.value = W.res;
       const n = Math.min(4000, Math.max(8, Math.ceil(dur * cps * 48))), curve = new Float32Array(n + 1);
       for (let i = 0; i <= n; i++) curve[i] = wobCut(W, (i / n) * dur * cps);
@@ -576,7 +582,7 @@ class Archaeology {
     } else if (voice === 'SUB') {
       // clean sine body tuned to the source's own low fundamental, with a short pitch drop for punch
       const semis = v.pitch + 12 + (o.pitch || 0);
-      const f = this.subF * Math.pow(2, semis / 12) * Math.pow(2, this.e.driftCents() / 1200);
+      const f = (o.hz || this.subF) * Math.pow(2, semis / 12) * Math.pow(2, this.e.driftCents() / 1200);
       const osc = c.createOscillator(), og = c.createGain();
       osc.frequency.setValueAtTime(f * 2.4, time); osc.frequency.exponentialRampToValueAtTime(f, time + 0.04);
       og.gain.setValueAtTime(0.0001, time); og.gain.exponentialRampToValueAtTime(vel * 0.95, time + 0.004);
@@ -590,8 +596,10 @@ class Archaeology {
       g.gain.setTargetAtTime(0.0001, time + v.len * 0.3, v.len * 0.2);
       s.connect(lp).connect(ws).connect(g).connect(out); s.start(time, s.loopStart); s.stop(time + v.len * 1.6 + 0.05);
     } else if (voice === 'BAND') {
-      const f = clamp(this.an.peaks[Math.round(v.peak) % 8].f * rate, 30, 16000);
-      const s = src(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter();
+      // in a key(): the slice is re-pitched so its spectral peak lands on the key's root (nearest octave)
+      const pk = this.an.peaks[Math.round(v.peak) % 8].f, kr = o.hz ? o.hz * Math.pow(2, Math.round(Math.log2(pk / o.hz))) / pk : 1;
+      const f = clamp(pk * rate * kr, 30, 16000);
+      const s = src(rate * kr), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter();
       b1.type = b2.type = 'bandpass'; b1.frequency.value = b2.frequency.value = f; b1.Q.value = v.q; b2.Q.value = v.q * 0.5;
       g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * (0.5 + Math.sqrt(v.q) * 0.24), time + 0.004);
       g.gain.exponentialRampToValueAtTime(0.001, time + v.len);

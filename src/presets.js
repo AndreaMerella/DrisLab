@@ -15,7 +15,7 @@ export const GENRES = [
   { id: 'AMBIENT', tip: 'slow and wide: places, pads, long reverbs (70–85 bpm)' },
   { id: 'IDM', tip: 'Autechre-leaning: cold metallic grids, euclidean rhythms that rotate and rewire themselves (95–140 bpm)' },
   { id: 'JUNGLE', tip: 'jungle / drum & bass: a syncopated break re-cut every bar, ghost snares, rolls, deep sub (160–175 bpm)' },
-  { id: 'DUBSTEP', tip: 'halftime at 140: a deep sub, the snare on 3 and a bass that wobbles on the grid — slow and heavy, or a growl that changes every step (138–142 bpm)' },
+  { id: 'DUBSTEP', label: 'DEEP 140', tip: 'halftime at 140: sub pressure, space between the hits, the snare on 3 in a big room, dub echoes; the bass holds, slides or wobbles (138–142 bpm)' },
   { id: 'DRILLNBASS', label: "DRILL'N'BASS", tip: 'Aphex-style: hyper-edited breaks, machine-gun rolls and stutters under a sweet, naive melody (165–190 bpm)' },
   { id: 'BREAKCORE', tip: 'louder and messier than jungle: shuffled, shredded breaks under sad, huge chords (175–200 bpm)' },
   { id: 'GLITCH', tip: 'clicks and cuts: microsound stutters and broken machines, clean and never harsh' },
@@ -239,57 +239,94 @@ rule('nudge', { every: 2, target: 'CHOP.drop', range: [0, 0.5] })
 rule('shift', { every: 8, voice: 'GRAIN' })
 `,
   }),
-  // ───────────── DUBSTEP ─────────────
+  // ───────────── DEEP 140 ─────────────
   P({
-    name: 'HALF STEP', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 140, drift: 0.06, space: 0.2,
-    chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'HIT.len': 0.26, 'HIT.tone': 180, 'HIT.vol': 1.15, 'SUB.len': 0.7, 'SUB.vol': 1, 'GRAIN.size': 0.04, 'GRAIN.dens': 2, 'GRAIN.vol': 0.8,
-      'CHOP.div': 2, 'CHOP.depth': 0.4, 'CHOP.drop': 0.1, 'VERB.mix': 0.25, 'VERB.size': 2.8, 'DLY.div': 4, 'DLY.fb': 0.4, 'DLY.wet': 0.25, 'BAND.q': 30,
-      'FILT.mode': 0, 'FILT.cut': 900, 'FILT.res': 4, 'FILT.lfo': 0.45, 'FILT.rate': 2, 'PAD.style': 4, 'PAD.cut': 1800, 'PAD.attack': 1.2, 'PAD.vol': 0.45 },
-    code: `// HALF STEP — 140, halftime: the kick on 1, the snare on 3, and a slow, heavy wobble
-// wob(): each number is a held bass note and how many times its filter opens per bar
-// (2 = half notes, 4 = quarters, 8t = eighth triplets). - holds the note, . is silence.
+    name: 'SOUTH OF THE RIVER', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 140, drift: 0.08, space: 0.3,
+    chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'VERB'] },
+    params: { 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
+      'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 900, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 900, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.3,
+      'MIX.ECHO.FB': 0.6 },
+    code: `// SOUTH OF THE RIVER — 140, halftime, almost nothing: a kick, one snare in a big room, and the sub.
+// The drums are slices of the break (0 = its kick, 4 = its snare, 2 = a hat). key() tunes the sub to the chords.
 bpm(140)
+key('E')
 
-seq('SUB',   'X . . . | . . . . | . . . . | . . x?0.3 .')     // kick
-seq('HIT',   '. . . . | . . . . | X . . . | . . . .')         // snare on 3
-seq('GRAIN', 'x . x . | x . x x | x . x . | x . x .', { vel: 0.5 })
+seq('SUB', 'X . . . | . . . . | . . . . | . . x?0.3 .')       // the kick (SUB, tuned to E)
+slices('. . . . | . . . . | 4 . . . | . . . .')               // the snare on 3, in the room
+slices('. . 2 . | . . . . | . . 2 . | . 2 . .', { vel: 0.4 })  // a few hats, far away
 
-// the wobble: two bars, slow then speeding up into the turn
-wob('2 - - - | 4 - 8 - | 2 - - - | 8t - 16 -', { notes: '0 0 0 0 -2 -2', cut: 120, res: 8, bars: 2 })
+// the sub: plain held notes (0 = no wobble) that slide into each other
+wob('0 - - - | - - - . | . . 0 - | - - 0 - | 0 - - - | - - - - | . . . . | 0 - 0 -', { notes: '0 0 -2 0 3', glide: 0.12, bars: 2 })
 
-// a dark choir far back; the patch wobbles it too (FILT rate 1/4)
-chords('Fm9 - Dbmaj7 -', { style: 'choir', bars: 2, vel: 0.5 })
-seq('BAND',  '. . . . | . . . . | . . . . | 7 . . .', { bars: 2 })
+// a dark pad, barely there: E minor to F (the flat second)
+chords('Em - Fmaj7 -', { style: 'pad', bars: 2, vel: 0.35 })
+seq('BAND', '. . . . | . . . . | . . . . | . . . . | . . . . | . . . . | 7 . . . | . . . .', { bars: 2 })
 
-rule('nudge', { every: 4, target: 'FILT.cut', range: [600, 1400] })
+every(4, () => mix('HIT', { echo: [0.8, 0] }, { over: 1 }))   // every 4th bar the snare is thrown into the echo
 `,
   }),
   P({
-    name: 'GROWL MACHINE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'metal', seed: 31 } }, bpm: 140, drift: 0.03, space: 0.16,
-    chains: { SUB: [], HIT: ['CRUSH', 'VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['STUT', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'HIT.len': 0.22, 'HIT.tone': 220, 'HIT.vol': 1.15, 'SUB.len': 0.6, 'SUB.vol': 1, 'CRUSH.bits': 10, 'CRUSH.mix': 0.3, 'GRAIN.size': 0.03, 'GRAIN.dens': 3,
-      'STUT.len': 62, 'VERB.mix': 0.2, 'VERB.size': 2.2, 'DLY.div': 1, 'DLY.fb': 0.35, 'DLY.wet': 0.2,
-      'FILT.mode': 0, 'FILT.cut': 1200, 'FILT.res': 5, 'FILT.lfo': 0.5, 'FILT.rate': 6, 'PAD.style': 2, 'PAD.cut': 2200, 'PAD.vol': 0.4 },
-    code: `// GROWL MACHINE — 140, halftime, and a bass that talks: a new wobble speed on every step
-// numbers = wobbles per bar (16 = sixteenths, 32 = thirty-seconds, t = triplets), . = silence
+    name: 'TRIBAL FOG', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 21 } }, bpm: 140, drift: 0.1, space: 0.28,
+    chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['VERB'] },
+    params: { 'HIT.tone': 80, 'HIT.vol': 1.05, 'SUB.len': 0.45, 'SUB.vol': 1.1, 'VERB.mix': 0.36, 'VERB.size': 3.6, 'DLY.div': 2, 'DLY.fb': 0.4, 'DLY.wet': 0.22,
+      'BAND.q': 9, 'BAND.len': 0.16, 'BAND.vol': 0.85, 'GRAIN.vol': 0.45, 'CHOP.div': 1, 'CHOP.depth': 0.5, 'PAD.style': 4, 'PAD.cut': 1300, 'PAD.attack': 2.5, 'PAD.release': 4, 'PAD.vol': 0.32 },
+    code: `// TRIBAL FOG — hand drums in threes over a halftime beat, an eastern minor, a sub that bends.
 bpm(140)
+key('G')
 
-seq('SUB',   'X . . . | . . . . | . . . . | . . . .')         // kick
-seq('HIT',   '. . . . | . . . . | X . . . | . . . x?0.4')     // snare on 3
-seq('GRAIN', 'x x x . | x . x*2 . | x x x . | x*3 . x .', { vel: 0.45 })
-seq('STUT',  '. . . . | . . . . | . . . . | . . x*3 .')        // a stutter into the next bar
+seq('SUB', 'X . . . | . . . . | . . . . | . . . .')                // the kick
+slices('. . . . | . . . . | 4 . . . | . . . .')                    // the snare on 3
+slices('2 . 2 | . 2 . | 2 . 2 | 2 . 2', { vel: 0.35 })             // shaker in triplets
 
-// the growl: octave jumps (12) and a high grit; a different call every other bar
-wob(choose([
-  '16 8t 32 . | 4t 16t 8 32 | 16 . 32 8t | 2 - 16t 32',
-  '32 32 . 16 | 8t - 32 . | 16t 16t 4 - | 8 . 32 16t',
-]), { notes: '0 0 12 0 3 0 -2 12', grit: 0.9, res: 11, depth: 0.9, cut: 140 })
+// hand drums: BAND, short and tuned, 12 steps = triplets (0 low, 7 mid, 12 high)
+seq('BAND', '0 . . | 7 . 0 | . . 12 | 7 . . ', { vel: 0.8 })
+seq('BAND', '. . . | . . . | . . . | . . 7*2', { vel: 0.5 })
 
-// stabs that wobble through the patch (FILT rate 1/16)
-chords('Em - C D', { style: 'stab', rhythm: '. . . . | . . . . | . . x . | . . . .', vel: 0.6 })
+// the sub: held notes with a flat second (1) for the eastern colour, sliding
+wob('0 - - - | - - 0 - | . . 0 - | 0 - - - | 0 - - - | - - - - | . . 0 - | 0 - 0 -', { notes: '0 0 1 0 0 -2 1 0', glide: 0.08, bars: 2 })
 
-every(4, () => set('FILT.rate', choose([4, 6, 7])))   // the patch wobble changes speed every 4 bars
+chords('Gm - Abmaj7 -', { style: 'choir', bars: 2, vel: 0.4 })
+`,
+  }),
+  P({
+    name: 'DUBPLATE PRESSURE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 7 } }, bpm: 140, drift: 0.06, space: 0.24,
+    chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['VERB'], PAD: ['DLY', 'VERB'] },
+    params: { 'HIT.tone': 90, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.05, 'VERB.mix': 0.32, 'VERB.size': 3.2, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.3,
+      'BAND.q': 26, 'BAND.len': 0.4, 'BAND.vol': 0.6, 'PAD.style': 2, 'PAD.cut': 1700, 'PAD.vol': 0.45, 'MIX.ECHO.FB': 0.55 },
+    code: `// DUBPLATE PRESSURE — a slow rolling wobble (one or two per note), skanking hats, stabs into the echo.
+bpm(140)
+key('D')
+
+seq('SUB', 'X . . . | . . . . | . . . . | . . . .')                // the kick
+slices('. . . . | . . 2 . | 4 . . . | . . 2 .')                    // snare on 3, the skank around it
+slices('2 . . . | 2 . . 2 | . . . . | 2 . . .', { vel: 0.3 })
+
+// the roll: a gentle sine wobble, 1 or 2 per note, low and round
+wob('2 - - - | - - - - | 4 - - - | 2 - 0 - | 2 - - - | - - - - | 1 - - - | - - 4 -', { notes: '0 0 5 3 0 -2', depth: 0.45, cut: 90, res: 5, glide: 0.06, bars: 2 })
+
+// stabs on the offbeat, thrown into the echo
+chords('Dm - Bbmaj7 -', { style: 'stab', bars: 2, rhythm: '. . . . | . . x . | . . . . | . . . .', vel: 0.55 })
+every(8, () => mix('PAD', { echo: [0.9, 0.2] }, { over: 2 }))
+`,
+  }),
+  P({
+    name: 'WOBBLE DOCTRINE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 31 } }, bpm: 140, drift: 0.05, space: 0.2,
+    chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['STUT', 'VERB'], PAD: ['FILT', 'VERB'] },
+    params: { 'HIT.tone': 100, 'HIT.vol': 1.1, 'SUB.len': 0.45, 'SUB.vol': 1, 'VERB.mix': 0.28, 'VERB.size': 2.8, 'DLY.div': 1, 'DLY.fb': 0.35, 'DLY.wet': 0.2,
+      'FILT.mode': 0, 'FILT.cut': 1100, 'FILT.res': 4, 'FILT.lfo': 0.4, 'FILT.rate': 2, 'PAD.style': 4, 'PAD.cut': 1500, 'PAD.vol': 0.3 },
+    code: `// WOBBLE DOCTRINE — four kinds of wobble, one per bar: sine (wub), down (opens hard, closes slow),
+// up (yoy) and square (gated). Same notes, same key; only the movement changes.
+bpm(140)
+key('F')
+
+seq('SUB', 'X . . . | . . . . | . . . . | . . x?0.3 .')
+slices('. . . . | . . . . | 4 . . . | . . . .')
+slices('. . 2 . | 2 . 2 . | . . 2 . | 2 2 . 2', { vel: 0.35 })
+
+const shapes = ['sine', 'down', 'up', 'square']
+wob('4 - 8 - | 8t - - - | 4 - 16 - | 2 - - -', { notes: '0 0 3 -2 0', shape: shapes[bar % 4], glide: 0.05, depth: 0.7, cut: 110, res: 7 })
+
+chords('Fm - Dbmaj7 -', { style: 'choir', bars: 2, vel: 0.35 })
 `,
   }),
   // ───────────── DRILL'N'BASS ─────────────
@@ -535,7 +572,7 @@ const chance = (p) => Math.random() < p;
 const PROGS = {
   AMBIENT: ['Cmaj9 Am9 Fmaj9 G6', 'Dmaj9 Bm9 Gmaj9 Aadd9', 'Ebmaj9 Cm9 Abmaj9 Bbsus2', 'Fmaj9 - Dm9 -', 'Am9 Fmaj7 Cmaj9 Gadd9', 'Emaj9 C#m9 Amaj9 Bsus4', 'Gmaj9 Em9 Cmaj9 D6'],
   IDM: ['Am9 Em7 Fmaj7 Dm9', 'Cm9 Abmaj7 Ebmaj7 Bbsus2', 'F#m9 Dmaj7 Bm9 C#m7', 'Gm9 Ebmaj7 Bbmaj9 Fsus2', 'Dm9 Am7 Bbmaj7 C6'],
-  DUBSTEP: ['Fm - Dbmaj7 -', 'Gm - Ebmaj7 -', 'Em - C -', 'Am - F G', 'Dm - Bbmaj7 -'],
+  DUBSTEP: ['Fm - Dbmaj7 -', 'Gm - Abmaj7 -', 'Em - Fmaj7 -', 'Em - C -', 'Dm - Bbmaj7 -', 'Am - - Bbmaj7', 'Cm - Abmaj7 -'],
   JUNGLE: ['Fm9 - Dbmaj7 -', 'Am9 - Fmaj7 -', 'Gm - Ebmaj7 F', 'Cm9 - Abmaj9 -', 'Dm9 Bbmaj7 Gm9 A7', 'Ebm9 - Bmaj7 -'],
   DRILLNBASS: ['Cmaj7 Am7 Fmaj7 G6', 'Ebmaj9 Cm9 Abmaj9 Bbsus2', 'Fmaj9 Dm9 Bbmaj7 C6', 'Gmaj7 Em9 Cmaj7 D6', 'Dmaj9 Bm9 Gmaj9 A6'],
   BREAKCORE: ['Am Fmaj7 C G', 'Em Cmaj7 G Dsus4', 'Dm Bbmaj7 F C', 'Bm G D Asus4', 'F#m D A E', 'Cm Abmaj7 Eb Bb'],
@@ -576,27 +613,31 @@ const G = {
     nudges: [['FILT.cut', 700, 4000], ['CHOP.drop', 0.05, 0.4], ['DLY.fb', 0.25, 0.55]],
   },
   DUBSTEP: {
-    bpm: [138, 140, 140, 142], sources: ['break', 'metal', 'hum', 'glitch', 'radio'], tools: [[], [], ['warm']],
-    styles: [['choir', 4], ['stab', 2], ['pad', 0]], rhythms: ['. . . . | . . . . | . . x . | . . . .', 'x . . . | . . . . | . . . . | . . x .'], chordChance: 0.6,
-    drift: [0.03, 0.1], space: [0.15, 0.24],
-    kick: ['X . . . | . . . . | . . . . | . . . .', 'X . . . | . . . . | . . . . | . . x? .', 'X . . . | . . . x? | . . . . | . . . .'],
-    snare: ['. . . . | . . . . | X . . . | . . . .', '. . . . | . . . . | X . . . | . . . x?0.4'],
-    hats: ['x . x . | x . x . | x . x . | x . x .', 'x . x x | x . x . | x x x . | x . x x', '. . x . | . . x . | . . x . | . . x*3 .'],
+    bpm: [138, 140, 140, 140, 142], sources: ['break', 'break', 'jungle', 'hum', 'radio'], tools: [[], [], ['warm']], deep: true,
+    styles: [['choir', 4], ['stab', 2], ['pad', 0], ['pad', 0]], rhythms: ['. . . . | . . x . | . . . . | . . . .', '. . . . | . . . . | . . x . | . . . .'], bars: [2], chordChance: 0.7,
+    drift: [0.04, 0.1], space: [0.24, 0.32],
+    kick: ['X . . . | . . . . | . . . . | . . . .', 'X . . . | . . . . | . . . . | . . x?0.3 .', 'X . . . | . . . . | . . . . | . x?0.4 . .', 'X . . . | . . . x?0.3 | . . . . | . . . .'],
+    // halftime from the break: 4 = its snare (on 3), 2 = a hat, 0 = its kick
+    deepSnare: ['. . . . | . . . . | 4 . . . | . . . .', '. . . . | . . . . | 4 . . . | . . . 4?0.3', '. . . . | . . 2 . | 4 . . . | . . 2 .'],
+    deepHats: ['. . 2 . | . . . . | . . 2 . | . 2 . .', '2 . . 2 | . . 2 . | . 2 . . | 2 . 2 .', '2 . 2 | . 2 . | 2 . 2 | 2 . 2', '. . 2 . | 2 . 2 . | . . 2 . | 2 2 . 2'],
+    snare: ['. . . . | . . . . | X . . . | . . . .'],
+    hats: ['. . x . | . . . . | . . x . | . x . .', 'x . . x | . . x . | . x . . | x . x .', 'x . x | . x . | x . x | x . x'],
     wob: [
-      ["2 - - - | 4 - 8 - | 2 - - - | 8t - 16 -", "notes: '0 0 0 0 -2 -2', cut: 120, res: 8, bars: 2"],
-      ["4 - 8 - | 8t - 16 -", "notes: '0 0 -2 3'"],
-      ["2 - - - | . . 8 - | 4t - - - | 16 - 8 .", "notes: '0 0 5 3', cut: 140, res: 7, bars: 2"],
-      ["16 8t 32 . | 4t 16t 8 32 | 16 . 32 8t | 2 - 16t 32", "notes: '0 0 12 0 3 0 -2 12', grit: 0.9, res: 11, depth: 0.9"],
-      ["32 32 . 16 | 8t - 32 . | 16t 16t 4 - | 8 . 32 16t", "notes: '0 12 0 0 -2 0 3 12', grit: 0.85, res: 10, depth: 0.85"],
+      ["0 - - - | - - - . | . . 0 - | - - 0 - | 0 - - - | - - - - | . . . . | 0 - 0 -", "notes: '0 0 -2 0 3', glide: 0.12, bars: 2"],
+      ["0 - - - | - - 0 - | . . 0 - | 0 - - - | 0 - - - | - - - - | . . 0 - | 0 - 0 -", "notes: '0 0 1 0 0 -2 1 0', glide: 0.08, bars: 2"],
+      ["2 - - - | - - - - | 4 - - - | 2 - 0 - | 2 - - - | - - - - | 1 - - - | - - 4 -", "notes: '0 0 5 3 0 -2', depth: 0.45, cut: 90, res: 5, glide: 0.06, bars: 2"],
+      ["1 - - - | - - - - | 2 - - - | - - - - | 1 - - - | - - - - | 4t - - - | - - 2 -", "notes: '0 0 -2 0 3', shape: 'down', depth: 0.6, cut: 100, bars: 2"],
+      ["4 - 8 - | 8t - - - | 4 - 16 - | 2 - - -", "notes: '0 0 3 -2 0', shape: choose(['sine', 'down', 'up', 'square']), glide: 0.05, depth: 0.7, cut: 110, res: 7"],
+      ["2 - - - | - - 4t - | - - - - | 8 - 0 -", "notes: '0 0 -2 0', shape: 'up', depth: 0.65, cut: 120, res: 8, glide: 0.04"],
     ],
-    melBars: 2, melDens: [0.06, 0.14],
-    chains: () => ({ SUB: [], HIT: [pick(['VERB', 'CRUSH']), 'VERB'], GRAIN: [pick(['CHOP', 'STUT']), 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['FILT', 'VERB'] }),
-    params: () => ({ 'HIT.len': r(0.2, 0.28), 'HIT.tone': pick([150, 200, 250]), 'HIT.vol': 1.15, 'SUB.len': r(0.5, 0.8), 'SUB.vol': 1, 'CRUSH.mix': r(0.2, 0.35),
-      'FILT.mode': 0, 'FILT.cut': pick([700, 1000, 1400]), 'FILT.res': r(2, 5), 'FILT.lfo': r(0.35, 0.55), 'FILT.rate': pick([2, 4, 5, 6]),
-      'GRAIN.size': r(0.03, 0.06), 'GRAIN.dens': 2, 'CHOP.div': 2, 'CHOP.depth': r(0.3, 0.5), 'STUT.len': pick([45, 62, 90]),
-      'VERB.mix': r(0.18, 0.28), 'VERB.size': r(2, 3.5), 'DLY.div': pick([1, 2, 4]), 'DLY.fb': r(0.3, 0.5), 'DLY.wet': r(0.18, 0.3), 'BAND.q': r(20, 35),
-      'PAD.cut': pick([1600, 2000]), 'PAD.vol': r(0.4, 0.55) }),
-    nudges: [['FILT.cut', 500, 1600], ['DLY.fb', 0.3, 0.55]],
+    melBars: 2, melDens: [0.05, 0.12],
+    chains: () => ({ SUB: [], HIT: ['VERB'], GRAIN: [pick(['CHOP', 'STUT', 'FILT']), 'VERB'], BAND: ['DLY', 'VERB'], PAD: [pick(['FILT', 'DLY']), 'VERB'] }),
+    params: () => ({ 'HIT.len': r(0.2, 0.28), 'HIT.tone': pick([60, 80, 100]), 'HIT.vol': 1.1, 'SUB.len': r(0.45, 0.6), 'SUB.vol': 1.05,
+      'FILT.mode': 0, 'FILT.cut': pick([800, 1100, 1400]), 'FILT.res': r(2, 4), 'FILT.lfo': r(0.2, 0.4), 'FILT.rate': pick([0, 1, 2]),
+      'GRAIN.size': r(0.03, 0.06), 'GRAIN.dens': 2, 'CHOP.div': 1, 'CHOP.depth': r(0.3, 0.5), 'STUT.len': pick([62, 90]),
+      'VERB.mix': r(0.3, 0.42), 'VERB.size': r(3, 4.5), 'VERB.damp': r(0.5, 0.7), 'DLY.div': pick([2, 4, 5]), 'DLY.fb': r(0.4, 0.58), 'DLY.wet': r(0.22, 0.35), 'BAND.q': r(18, 30),
+      'MIX.ECHO.FB': r(0.45, 0.6), 'MIX.MASTER': -2.5, 'PAD.cut': pick([900, 1300, 1700]), 'PAD.vol': r(0.3, 0.45) }),
+    nudges: [['FILT.cut', 500, 1600], ['DLY.fb', 0.35, 0.6]],
   },
   JUNGLE: {
     bpm: [160, 165, 168, 170, 172, 174], sources: ['jungle', 'jungle', 'jungle', 'break'], tools: [[], [], ['warm'], ['shuf']],
@@ -691,7 +732,7 @@ export function randomPatch(genre) {
   const src = pick(g.sources), fx = pick(g.tools);
   const [style, styleIdx] = pick(g.styles);
   const prog = pick(PROGS[id]);
-  const scale = g.sweet ? pick([SCALES.maj, [0, 2, 4, 7, 9, 12, 14, 16]]) : pick(Object.values(SCALES));
+  const scale = g.sweet ? pick([SCALES.maj, [0, 2, 4, 7, 9, 12, 14, 16]]) : g.deep ? pick([SCALES.minor, SCALES.penta, [0, 1, 3, 7, 8, 12]]) : pick(Object.values(SCALES));
   const params = { ...g.params(), 'PAD.style': styleIdx };
   const withChords = chance(g.chordChance ?? 1);
   const L = [];
@@ -699,6 +740,7 @@ export function randomPatch(genre) {
   add(`// RANDOM ${GENRES.find((x) => x.id === id).label || id} #${seed} — ${src}${fx.length ? ' (' + fx.join(' + ') + ')' : ''} · ${bpm} bpm`,
     `// press RANDOM again for another, or change a line and press Ctrl/Cmd+Enter`, `bpm(${bpm})`,
     `source('${src}', ${seed}${fx.length ? `, [${fx.map((t) => `'${t}'`).join(', ')}]` : ''})`, '');
+  if (g.deep) add(`key('${prog.match(/^[A-G][#b]?/)[0]}')  // the sub and the melody play in the key of the chords`, '');
   if (withChords) {
     const o = [`style: '${style}'`];
     if (g.bars) { const b = pick(g.bars); if (b !== 1) o.push(`bars: ${b}`); }
@@ -708,7 +750,12 @@ export function randomPatch(genre) {
   }
   add('// the beat');
   add(seqLine('SUB', pick(g.kick), g.kickBars ? `{ bars: ${g.kickBars} }` : null));
-  if (g.breakHits && (src === 'jungle' || src === 'break')) {
+  if (g.deep && (src === 'jungle' || src === 'break')) {
+    // halftime, cut from the break: its snare on 3, a few of its hats far away
+    Object.assign(params, { 'HIT.tone': 60, 'HIT.vol': 1.1 });
+    add(`slices('${pick(g.deepSnare)}')`, `slices('${pick(g.deepHats)}', { vel: 0.35 })`);
+    if (chance(0.5)) add(`every(4, () => mix('HIT', { echo: [0.8, 0] }, { over: 1 }))   // the snare thrown into the echo`);
+  } else if (g.breakHits && (src === 'jungle' || src === 'break')) {
     // the break played slice by slice (16ths of the source), straight or edited
     const ST = Array.from({ length: 32 }, (_, i) => i);
     const fmt = (a) => a.slice(0, 16).join(' ') + ' | ' + a.slice(16).join(' ');
@@ -732,9 +779,10 @@ export function randomPatch(genre) {
     const sn = pick(g.snare || [null]);
     if (sn) { add(seqLine('HIT', sn)); if (g.snareRev) params['HIT.rev'] = chance(0.6) ? 1 : 0; }
   }
-  add(seqLine('GRAIN', pick(g.hats)), '');
-  if (g.wob) { const [w, o] = pick(g.wob); add('// the wobble bass: each number is a held note and how many times it wobbles per bar', `wob('${w}', { ${o} })`, ''); }
-  add('// the melody (numbers = semitones above the note BAND found)');
+  if (!(g.deep && (src === 'jungle' || src === 'break'))) add(seqLine('GRAIN', pick(g.hats)));
+  add('');
+  if (g.wob) { const [w, o] = pick(g.wob); add('// the bass: each number is a held note and how many times it wobbles per bar (0 = no wobble, just the sub)', `wob('${w}', { ${o} })`, ''); }
+  add(g.deep ? '// the melody (numbers = semitones above the key)' : '// the melody (numbers = semitones above the note BAND found)');
   const n = pick([16, 16, 12]);
   add(seqLine('BAND', melody(scale, r(...(g.melDens || [0.2, 0.4])), n), g.melBars ? `{ bars: ${g.melBars} }` : null));
   if (g.stut || chance(0.4)) add(seqLine('STUT', `. . . . | . . . . | . . . . | . . ${pick(['x', 'x*3', 'x?', 'x*2'])} .`));
