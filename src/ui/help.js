@@ -27,8 +27,8 @@ const STEPS = [
   ['.grp.view', '1 · TWO VIEWS', '<b>SIMPLE</b> = style, sound, four knobs, the patch and EXPORT LOOP — everything you need to make a loop. <b>FULL</b> adds the four voices, sample tools and the code. Switch any time (key <kbd>V</kbd>).'],
   ['#soundbar', '2 · PICK A STYLE', 'Each style has hand-made presets. <b>⚄ RANDOM</b> writes a brand-new piece in that style — press it (or the <kbd>R</kbd> key) until you hear something you love.'],
   ['.srcbar.main', '3 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, forest, waves…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
-  ['.macros', '4 · FOUR KNOBS + EXPORT LOOP', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ EXPORT LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for Sound Lab or any DAW.'],
-  ['.liverow', '5 · LIVE + TAPES', '<b>+ A … + D</b> save moments as scenes; click one and it takes over <b>on the next bar</b>. <b>BREAK</b> drops the drums for a pause, <b>CHAIN</b> walks through your scenes by itself. Every render and recording lands in <b>TAPES</b>: play it, save it, or <b>⟲ SOURCE</b> to recycle it into a new sound.'],
+  ['.macros', '4 · FOUR KNOBS + EXPORT LOOP', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ EXPORT LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for any DAW.'],
+  ['.liverow', '5 · LIVE + TAPES', '<b>+ A … + D</b> save moments as scenes; click one and it takes over <b>on the next bar</b>. <b>BREAK</b> drops the drums for a pause, <b>CHAIN</b> walks through your scenes by itself. Every recording lands in <b>TAPES</b>: <b>MIC</b> (the mix with you on it) and <b>VOICE</b> (you alone), <b>BOUNCE</b>, <b>LOOP</b>. ▶ listens, <b>⤓ WAV</b> saves the file, <b>⟲ SOURCE</b> turns it into a new instrument.'],
   ['.srcbar.tools', '6 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
   ['.pads', '7 · FOUR VOICES', 'HIT, SUB, BAND and GRAIN play the same sample four ways. Click a pad (or keys <kbd>1</kbd>–<kbd>4</kbd>) to hear it. <b>Drag any number up/down</b>, double-click to reset. <b>◀ REV</b> plays that voice backwards. Drag on the waveform to choose <i>where</i> a voice digs.'],
   ['#graph', '8 · THE PATCH', 'Sound flows left → right through effects into OUT. Click a cable to cut it. Click a filled ● then an empty ○ to connect. Drag the numbers. A <span class="mut">red flash</span> is the patch mutating itself — AUTO-MUTATE in the top bar turns that off.'],
@@ -79,6 +79,9 @@ export function tour(start = 0) {
 const RECIPES = [
   ['A heartbeat kick on every beat', `seq('SUB', 'X . . . | X . . . | X . . . | X . . .')`],
   ['Triplet hats (12 steps = triplets)', `seq('GRAIN', 'x x x | x x x | x x x | x x*3 x')`],
+  ['A jungle break, slice by slice (source: jungle, break, or your own 2-bar loop)', `source('jungle', 3)
+slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31', { bars: 2 })`],
+  ['Edit the break: repeat the snare and roll it', `slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4', { bars: 2 })`],
   ['A breakcore roll at the end of the bar', `seq('GRAIN', '. . . . | . . . . | . . . . | x*8 . x*4 .')`],
   ['Hits that only sometimes happen', `seq('HIT', 'x?0.3 . x?0.5 . | x?0.3 . . x?0.6 | . x?0.4 . . | x?0.5 . x?0.3 .')`],
   ['A sad chord progression with bass', `chords('Am Fmaj7 C G', { style: 'pad', bass: true })`],
@@ -245,6 +248,8 @@ export function explain(line) {
     if (m[1] === 'shift') return `${when}: rotate ${v ? v[1] : 'a voice'}'s pattern so it lands differently`;
     if (m[1] === 'rewire') return `${when}: move one cable in the patch`;
   }
+  if (/^slices\(/.test(l)) return 'slices: plays the source as a chopped break — each number is one 16th of the sample, so 0 1 2 … 31 is the break straight and anything else is an edit (12*4 = roll slice 12)';
+  if (/^const \w+\s*=/.test(l)) return 'names a value (a pattern, a helper) so the lines below can use it';
   if (/^say\(/.test(l)) return 'say: speaks your words with a live voice (as: a character name keeps the same voice)';
   if (/^radio\(/.test(l)) return 'radio: puts a spoken line on air — squelch, static, a voice through a radio band (radio() = the next line)';
   if ((m = /^mix\(\s*['"](\w+)['"]/.exec(l))) return /\[[^\]]*,[^\]]*\]/.test(l) ? `the mixer: ${m[1]} glides to a new setting (over: how many bars)` : `the mixer: sets ${m[1]}'s level / pan / sends — the same controls as the MIXER`;
@@ -257,11 +262,11 @@ export function explain(line) {
 
 // ───────────── HELP card: workflows + entry points ─────────────
 const FLOWS = [
-  ['MAKE A LOOP FOR A TRACK', 'for Sound Lab, Ableton, any DAW', [
+  ['MAKE A LOOP FOR A TRACK', 'for any DAW', [
     'Pick a <b>STYLE</b>, then a preset or <b>⚄ RANDOM</b> until something grabs you.',
     'Shape it with the four knobs: <b>MOOD · DENSITY · SPACE · CHAOS</b>. Try other <b>SOURCE</b> sounds.',
     'Choose a length (8 or 16 bars) and press <b>⤓ EXPORT LOOP</b>. It records the next bars exactly, so the WAV loops without a click.',
-    'The loop appears in <b>TAPES</b>: ▶ listen, ⤓ save, then drop the WAV into Sound Lab (Break Core / arranger) or your DAW.']],
+    'The loop appears in <b>TAPES</b>: ▶ listen, ⤓ save, then drop the WAV into your DAW.']],
   ['PLAY IT LIVE', 'an endless set with pauses and moments', [
     'Find a sound you like and click <b>+ A</b> to save that moment as a scene. Change things (knobs, preset, source) and save <b>+ B</b>, <b>+ C</b>, <b>+ D</b>: e.g. intro, groove, peak, outro.',
     'Press <b>PLAY</b>. Click a scene: it switches <b>on the next bar</b>, never mid-beat.',
@@ -272,10 +277,10 @@ const FLOWS = [
     'Render or bounce anything. It appears in <b>TAPES</b>.',
     'Press <b>⟲ SOURCE</b> on it: your recording becomes the new raw sound, and the four voices carve it again.',
     'Edit it (REV, SLOW, VAPOR, SHUF…), render again, recycle again. Each pass gets stranger.']],
-  ['ADD VISUALS IN VNGRD', 'the track drives the picture', [
-    '<b>After:</b> bounce your set (or a render) and open it in VNGRD VJ with <b>♪ MUSIC</b>. The visuals follow its beat.',
-    '<b>Live, one computer:</b> send the browser\'s sound to a virtual cable (BlackHole on Mac, VB-Cable on Windows) and pick that cable as VNGRD\'s <b>SOUND IN</b>.',
-    '<b>Live, two machines:</b> NOKT\'s computer audio out → the VJ machine\'s audio interface in.']],
+  ['PLAY IT FROM A CONTROLLER', 'any MIDI keyboard, pad or fader box', [
+    'Plug the controller in and press <b>MIDI</b>.',
+    'Click a knob, a scene, <b>BREAK</b> or any button, then move a knob or hit a pad on the controller. It\'s mapped.',
+    'Press <b>MIDI</b> again when you\'re done. The mappings are remembered. In the desktop app and the plugin, CC 21–24 already turn the four knobs, C0–D#0 launch the scenes, and program changes switch presets.']],
 ];
 
 export function helpCard({ onTour, onCode }) {

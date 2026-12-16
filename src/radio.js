@@ -54,8 +54,8 @@ export class RadioVoice {
   constructor(engine, voices = null) {
     this.voices = voices;
     this.e = engine; const c = (this.c = engine.ctx);
-    this.out = c.createGain(); this.out.gain.value = 0.9;
-    this.out.connect(engine.bus);
+    // speech is dense next to music: sit it lower, on its own mixer strip (RADIO) so mix('RADIO', { level }) rides it
+    this.out = c.createGain(); this.out.gain.value = 0.5;
     const sp = c.createGain(); sp.gain.value = 0.35; this.out.connect(sp).connect(engine.spaceSend); // a little of the master room
     this.cursors = {}; this.bufs = new Map(); this.live = new Set();
     const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), nd = nb.getChannelData(0);

@@ -14,6 +14,8 @@ import { bank, RADIO_SR } from '../radio.js';
 
 const SR = 44100, LEN_S = 4;
 const VOICES = ['HIT', 'SUB', 'BAND', 'GRAIN'];
+// rhythm sources are drummed on a 16th grid: seconds per 16th (break 120 bpm, jungle 136 bpm)
+const SLICE_SEC = { break: 0.125, jungle: 60 / 136 / 4 };
 const TAU = Math.PI * 2;
 
 // ---------- offline sources (seeded, deterministic) ----------
@@ -81,24 +83,33 @@ const SOURCES = {
       if (i % 2 === 0) hat(at, i % 4 ? 0.6 : 1, r() < 0.08); else if (r() < 0.35) hat(at, 0.3);
     }
   },
-  jungle(r, d) { // 2-bar syncopated jungle break, amen-STYLE but fully synthesised (no sample): kick, tuned snare + ghosts, ride
-    const st = 0.125 * SR, hit = (at, fn, len) => { for (let j = 0; j < len && at + j < d.length; j++) d[at + j] += fn(j / SR, j); };
-    const kick = (a) => hit(a, (t) => Math.sin(TAU * (52 * t + (120 / 30) * (1 - Math.exp(-t * 30)))) * Math.exp(-t * 9) * 0.9 + (t < 0.002 ? 0.3 : 0), SR * 0.3);
+  jungle(r, d) { // 2 bars of an amen-STYLE break at 136 bpm on a straight 16th grid, synthesised (no sample):
+    // tight kick, ringing snare with ghosts, ride with bell, crash — slices() plays it at any tempo
+    const st = (60 / 136 / 4) * SR, hit = (at, fn, len) => { for (let j = 0; j < len && at + j < d.length; j++) d[at + j] += fn(j / SR, j); };
+    const kick = (a, g) => hit(a, (t) => (Math.sin(TAU * (58 * t + (140 / 40) * (1 - Math.exp(-t * 40)))) * Math.exp(-t * 16) + (t < 0.0015 ? 0.4 : 0)) * 0.95 * g, SR * 0.22);
     let sp = 0;
-    const snare = (a, g) => hit(a, (t) => { const n = r() * 2 - 1, y = n - sp * 0.6; sp = n; return Math.tanh(((Math.sin(TAU * 185 * t) * 0.55 + Math.sin(TAU * 330 * t) * 0.25) * Math.exp(-t * 30) + y * 0.75 * Math.exp(-t * 16)) * 1.6) * g * 0.8; }, SR * 0.22);
-    const RF = [3150, 4210, 5290, 6340, 7570, 8810];
+    const snare = (a, g) => hit(a, (t) => { const n = r() * 2 - 1, y = n - sp * 0.85; sp = n;
+      const body = Math.sin(TAU * 196 * t) * 0.6 + Math.sin(TAU * 362 * t + 1) * 0.25 + Math.sin(TAU * 524 * t) * 0.12;
+      return Math.tanh((body * Math.exp(-t * 26) + y * 0.9 * Math.exp(-t * 11)) * 1.7) * 0.78 * g; }, SR * 0.3);
+    const RF = [3120, 4307, 5280, 6421, 7533, 9017];
     let rp = 0;
-    const ride = (a, g) => hit(a, (t) => { let m = 0; for (const f of RF) m += Math.sin(TAU * f * t) > 0 ? 1 : -1; const n = r() * 2 - 1, x = m / 6 * 0.6 + n * 0.4, y = x - rp; rp = x; return y * Math.exp(-t * 9) * 0.16 * g; }, SR * 0.3);
-    const K = [0, 2, 10, 11, 16, 18, 26];
-    const S = { 4: 1, 7: 0.42, 9: 0.5, 12: 1, 15: 0.45, 20: 1, 23: 0.42, 25: 0.5, 28: 0.95 };
-    if (r() < 0.5) { S[29] = 0.35; S[30] = 0.55; S[31] = 0.75; } else { S[30] = 0.9; K.push(27); }   // bar-2 ending: a roll, or the late snare
+    const ride = (a, g, bell) => hit(a, (t) => { let m = 0; for (const f of RF) m += Math.sin(TAU * f * t) > 0 ? 1 : -1;
+      const n = r() * 2 - 1, x = (m / 6) * 0.55 + n * 0.45, y = x - rp; rp = x;
+      return (y * Math.exp(-t * 7) * 0.15 + (bell ? Math.sin(TAU * 1180 * t) * Math.exp(-t * 9) * 0.07 : 0)) * g; }, SR * 0.45);
+    const crash = (a, g) => hit(a, (t) => { const n = r() * 2 - 1, y = n - rp; rp = n; return y * Math.exp(-t * 3.2) * 0.22 * g; }, SR * 1.2);
+    // bar 1 is the classic: K . K . S . . S . S K K . S . S ; bar 2 moves the last snare and drops a crash
+    const K = { 0: 1, 2: 0.9, 10: 0.9, 11: 0.85, 16: 1, 18: 0.9, 26: 0.9 };
+    const S = { 4: 1, 7: 0.5, 9: 0.55, 12: 1, 15: 0.5, 20: 1, 23: 0.5, 25: 0.55, 30: 0.9 };
+    if (r() < 0.5) K[27] = 0.8; else { S[28] = 0.45; S[31] = 0.4; }
+    const crashAt = r() < 0.6 ? 26 : -1;
     for (let i = 0; i < 32; i++) {
-      const at = Math.floor(i * st + (i % 2 ? st * 0.04 : 0));
-      if (K.includes(i)) kick(at);
-      if (S[i]) snare(at, S[i]); else if (r() < 0.1) snare(at, 0.18);
-      if (i % 2 === 0) ride(at, i % 4 ? 0.7 : 1); else if (r() < 0.25) ride(at, 0.35);
+      const at = Math.floor(i * st);
+      if (K[i]) kick(at, K[i]);
+      if (S[i]) snare(at, S[i]); else if (r() < 0.08) snare(at, 0.16);
+      if (i === crashAt) crash(at, 1);
+      else if (i % 2 === 0) ride(at, i % 4 ? 0.75 : 1, i % 8 === 0); else if (r() < 0.2) ride(at, 0.3, false);
     }
-    for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * 1.3) / 1.1;
+    for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * 1.25) / 1.05;
   },
   chord(r, d) { // detuned minor-9 saw pad with slow swell and dust
     const root = 41.2 * Math.pow(2, Math.floor(r() * 7) / 12), iv = [0, 12, 15, 19, 22, 26];
@@ -449,6 +460,7 @@ class Archaeology {
     SOURCES[kind](rng(seed), d);
     this.source = { kind, seed, name: `${kind.toUpperCase()} #${seed}`, fx: [...fx] };
     this.fileB64 = null;
+    this.sliceFrac = SLICE_SEC[kind] ? SLICE_SEC[kind] / LEN_S : null;   // where the 16ths sit, for slices()
     this.orig = d; this.origSR = SR;
     this._apply();
   }
@@ -486,7 +498,7 @@ class Archaeology {
     for (let ch = 0; ch < dec.numberOfChannels; ch++) { const s = dec.getChannelData(ch); for (let i = 0; i < len; i++) d[i] += s[i] / dec.numberOfChannels; }
     normalize(d);
     this.source = { kind: 'file', name: file.name.slice(0, 40).toUpperCase(), fx: [] };
-    this.orig = d.slice(); this.origSR = dec.sampleRate;
+    this.orig = d.slice(); this.origSR = dec.sampleRate; this.sliceFrac = null;
     this._apply();
     // compact copy for .DRIS (mono 22.05 kHz PCM16)
     const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 22050), 22050);
@@ -516,7 +528,19 @@ class Archaeology {
     // where a slice starts: mirrored when the voice plays reversed, so it digs the same spot
     const at = (pos, len) => (R ? clamp(D - pos * D - len, 0, D * 0.999) : pos * D * 0.999);
     const g = c.createGain();
-    if (voice === 'HIT') {
+    if (voice === 'HIT' && o.slice != null) {
+      // slices(): the source as a chopped break — slice k on its step, re-pitched so a 16th of the
+      // sample lasts a 16th of the song, gated at the step (or the slice end) with tiny fades
+      const sl0 = this.sliceFrac ? this.sliceFrac * D : D / 32, N = o.of ? Math.max(1, Math.round(o.of)) : Math.max(1, Math.floor(D / sl0 + 1e-6));
+      const sl = o.of ? D / N : sl0, k = ((Math.round(o.slice) % N) + N) % N;
+      const r = rate * (o.fit === false || !o.step16 ? 1 : sl / o.step16);
+      const gate = Math.max(0.012, Math.min(o.dur || sl / r, sl / r));
+      const s = src(r), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = v.tone <= 400 ? v.tone : 20;   // a whole break: only a low cut, if you set one
+      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel, time + 0.0015);
+      g.gain.setValueAtTime(vel, time + gate - 0.006); g.gain.linearRampToValueAtTime(0, time + gate);
+      const off = R ? clamp(D - (k + 1) * sl, 0, D * 0.999) : k * sl;
+      s.connect(hp).connect(g).connect(out); s.start(time, off); s.stop(time + gate + 0.01);
+    } else if (voice === 'HIT') {
       const s = src(), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = v.tone;
       g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * 0.95, time + 0.002);
       g.gain.exponentialRampToValueAtTime(0.001, time + v.len);
@@ -641,7 +665,7 @@ class Archaeology {
     if (s.source.kind === 'file' && s.sample) {
       const f = fromB64(s.sample), buf = this.c.createBuffer(1, f.length, 22050);
       buf.getChannelData(0).set(f);
-      this.source = { fx: [], ...s.source }; this.fileB64 = s.sample; this.orig = f; this.origSR = 22050; this._apply();
+      this.source = { fx: [], ...s.source }; this.fileB64 = s.sample; this.orig = f; this.origSR = 22050; this.sliceFrac = null; this._apply();
     } else if (SOURCES[s.source.kind]) this.synth(s.source.kind, s.source.seed || 1, s.source.fx || []);
   }
 

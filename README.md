@@ -47,7 +47,7 @@ code are the score. Styles: **ambient, IDM, jungle, drill'n'bass, breakcore, gli
 
 ## Two views
 
-**SIMPLE** is the default. It shows the style bar, the sound picker, four macro knobs, the patch and **⤓ RENDER LOOP**.
+**SIMPLE** is the default. It shows the style bar, the sound picker, four macro knobs, the patch and **⤓ EXPORT LOOP**.
 
 | knob | turns | what it moves |
 |---|---|---|
@@ -65,22 +65,22 @@ How the knobs behave:
 **⤓ RENDER LOOP** records 4 / 8 / 16 / 32 bars as a sample-accurate WAV that loops seamlessly:
 
 - If playback is stopped, it plays one bar first, so reverb and echo tails are already inside the loop.
-- The file is named after the preset, tempo and length, for example `lullaby-core-174bpm-16bars.wav`. It's ready for Sound Lab or any DAW.
+- The file is named after the preset, tempo and length, for example `lullaby-core-174bpm-16bars.wav`. It's ready for any DAW.
 - **⤓ RENDER** in the top bar does the same from either view.
 
 **FULL** adds the instrument tabs, the sample tools, the four voice pads and the code editor. Press `V` to switch views.
 
 ## Four workflows (also under ? HELP)
 
-1. **Make a loop for a track.** Pick a style and a preset or RANDOM, shape it with the knobs, then **⤓ RENDER LOOP** (8 or 16 bars). The WAV lands in **TAPES**; save it and drop it into Sound Lab or any DAW.
+1. **Make a loop for a track.** Pick a style and a preset or RANDOM, shape it with the knobs, then **⤓ RENDER LOOP** (8 or 16 bars). The WAV lands in **TAPES**; save it and drop it into any DAW.
 2. **Play it live.**
    - **Scenes:** save moments as scenes **A–D** (`+ A`…). Clicking a scene switches to it **on the next bar**.
    - **BREAK** (key `B`) drops the drums for a pause and opens up the room; press again to bring them back.
    - **CHAIN 8 / 16** walks through the scenes by itself, sometimes with a break before a change, so the set keeps going.
    - **BOUNCE WAV** records the whole performance.
-   - **MIC IN** puts your voice live in the mix (echo cancellation on, so phone and laptop speakers don't feed back). Everything you send is recorded: press MIC IN again and the take lands in TAPES. **RADIO VOICE** (shown while the mic is on, and on by default with the RADIO source) makes you sound like an intercepted transmission.
+   - **MIC IN** puts your voice live in the mix (echo cancellation on, so phone and laptop speakers don't feed back). While it records, the button turns red, fills with your level and counts the time (on a phone, **MORE** turns red too). Press **REC · STOP** and two WAVs land in TAPES: **MIC + MIX** (the music with you on it) and **VOICE** (just you). **RADIO VOICE** (shown while the mic is on, and on by default with the RADIO source) makes you sound like an intercepted transmission.
 3. **Recycle.** Every render and bounce is kept in **TAPES** (the last 12, stored in IndexedDB). **⟲ SOURCE** loads a tape as the new source so the voices carve your own output again.
-4. **Visuals in VNGRD.** Load the bounced WAV in VNGRD VJ with **♪ MUSIC**. To play live, route the browser audio through a virtual cable (BlackHole / VB-Cable) into VJ's **SOUND IN**.
+4. **Play it from a controller.** Press **MIDI**, click any knob, scene or button, then move a knob or hit a pad on your controller. In the desktop app and the plugin it works with no setup: CC 21–24 (or 70–73) turn the four knobs, C0–D#0 launch scenes A–D, E0 is BREAK, F0 is CHAIN, and program changes switch presets.
 
 ## What happens when you open the page
 
@@ -155,7 +155,7 @@ Pick a **STYLE**, then one of its presets or **⚄ RANDOM** (key `R`).
 | GLITCH | clicks and cuts: microsound stutters and broken machines | GLITCH CHOIR · BROKEN TAPE · DATA RAIN · STATIC GARDEN |
 | VAPORWAVE | slowed, warm, wobbling electric piano | MALL AT 3AM · SUNSET.EXE · POOL LOBBY |
 
-The jungle styles use the `jungle` source: a two-bar break in the amen tradition (kick, tuned snare with ghost notes, rolls, ride), synthesised from scratch, so there is no sampled recording in it.
+The jungle styles play the `jungle` source with `slices()`: a two-bar break in the amen tradition at 136 bpm (tight kick, ringing snare with ghost notes, ride with bell, crash), synthesised from scratch, so there is no sampled recording in it. Sliced and re-pitched to 160–190 bpm it keeps the groove. To use a real break, drop your own loop onto the source and keep the same `slices()` line.
 
 RANDOM writes a new piece in the current style, as commented code you can keep editing. It chooses:
 
@@ -255,7 +255,7 @@ or remove a cable; you can also drag. Click a cable to cut it. Cycles are refuse
 ## Code-to-music
 
 **HOW TO CODE** (in the code pane) explains this in plain language, with the pattern alphabet and
-14 recipes you can add with one click. The **THIS LINE** strip under the editor explains whichever
+16 recipes you can add with one click. The **THIS LINE** strip under the editor explains whichever
 line the cursor is on.
 
 The program is a **cycle**: it re-runs on every bar line, so `rand()`/`prob()` re-roll each bar.
@@ -274,6 +274,20 @@ rule('nudge',  { every: 2, target: 'FOLD.amt', range: [0, .8] })
 rule('dig',    { every: 8, voice: 'GRAIN' })                  // instrument-specific
 rule('shift',  { every: 8, voice: 'HIT' })                    // rotate a pattern
 rule(({ bar, set, connect }) => connect('SUB', 'FOLD'), { every: 16 })
+```
+
+**Breaks:** `slices(pattern, { bars })` plays the source as a chopped break. Each number is one
+16th of the sample, played on its step and re-pitched so it fits the tempo, as jungle producers did
+with sped-up breaks. `'0 1 2 … 31'` with `{ bars: 2 }` is the break straight; repeat, reorder or
+ratchet slices to edit it (`12*4` rolls the snare). It works on `break`, `jungle`, or your own
+one- or two-bar loop dropped onto the source (`{ of: 16 }` for a one-bar loop; `fit: false` keeps
+its original pitch).
+
+```js
+source('jungle', 3)
+const straight = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31'
+const edit     = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4'
+slices(choose([straight, straight, edit]), { bars: 2 })
 ```
 
 **Triplets:** a 12-token pattern is an 8th-note triplet grid (6 = quarter triplets, 24 = 16th triplets); `x*3` is a triplet roll inside one step.
@@ -351,28 +365,3 @@ Next candidates, kept lean:
    cellular automaton each bar. Voices: `TAPE1..3`, `SPLICE`. `dig()` steps the automaton rule
    (e.g. 30 → 110). `rule('ca', { every: 1 })` makes the rewriting itself patternable.
 
-## NOKT and VNGRD Sound Lab
-
-They complement each other. NOKT should stay a separate page, not become a Sound Lab mode.
-
-| | Sound Lab (VNGRD) | NOKT |
-|---|---|---|
-| job | finishing a track: Break Forge drums, keys, Bass Forge 303, Break Core slicer, stems, arranger, mastering | inventing sound: atmospheres, textures, chord beds, mangled breaks |
-| input | drum machines and synths | one sound (a place, an instrument, a file or the mic) |
-| workflow | grid, arranger, mixer | live code + self-mutating patch |
-
-**How they connect:**
-
-- **Today:** **BOUNCE WAV** in NOKT, then load that WAV into Sound Lab's Break Core slicer or arranger.
-- **Tempo:** NOKT speaks `BroadcastChannel('vngrd-clock')` and MIDI clock. Sound Lab currently listens to neither, so tempo sync needs one small listener added there.
-
-**Why not merge them:**
-
-- Sound Lab is already a ~4,600-line `window`-global script with a strict load order.
-- NOKT is ES modules.
-- Merging would mean rewriting one of the two for no gain to the user.
-
-**Possible trims on the Sound Lab side:**
-
-- Its Noize CHAOS engine overlaps NOKT's NOISE instrument and the GLITCH style. One of the two could go.
-- A "→ NOKT" link in Sound Lab's mode switcher would make the pair feel like one product.

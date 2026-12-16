@@ -33,6 +33,6 @@ target_link_libraries(DrisLab
 # a tiny host that loads the built VST3 and plays it against a fake DAW playhead (used by CI)
 juce_add_console_app(plugin-host-test PRODUCT_NAME "plugin-host-test")
 target_sources(plugin-host-test PRIVATE ../tools/plugin-host-test.cpp)
-target_compile_definitions(plugin-host-test PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_compile_definitions(plugin-host-test PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
 target_link_libraries(plugin-host-test PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_gui_basics
   PUBLIC juce::juce_recommended_config_flags)

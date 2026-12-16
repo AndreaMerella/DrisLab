@@ -247,6 +247,16 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
     if (auto* h = juce::StandalonePluginHolder::getInstance()) h->showAudioSettingsDialog();
 #endif
   };
+  addAndMakeVisible(midiBtn);
+  midiBtn.setClickingTogglesState(false);
+  midiBtn.setColour(juce::TextButton::buttonOnColourId, ACC);
+  midiBtn.setTooltip(U("MIDI LEARN — click a knob, scene or button, then move a knob or hit a pad on your controller. Right-click forgets. Works with no setup too: CC 21–24 turn the knobs, C0–D#0 launch scenes, program change picks a preset."));
+  midiBtn.onClick = [this] { setLearning(!learn.isVisible()); };
+  learn.armed = [this] { return proc.learnTarget.load(); };
+  learn.mapping = [this](int t) { return proc.mappingOf(t); };
+  learn.onArm = [this](int t) { proc.learnTarget = t; proc.learnedCode = -1; learnedSeen_ = -1; addLog(U("MIDI: move a knob or hit a pad for ") + DrisProcessor::targetName(t), 0); };
+  learn.onForget = [this](int t) { proc.forget(t); addLog(U("MIDI: ") + DrisProcessor::targetName(t) + U(" forgotten"), 3); };
+  addChildComponent(learn);
   help.setTooltip("how it works  (?)");
   help.onClick = [this] { showOverlay(false); };
   addAndMakeVisible(bpm);
@@ -389,6 +399,12 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   setDesk(appData().getChildFile("mixer").existsAsFile());
   setView(juce::File(appData().getChildFile("full")).existsAsFile());
   setWantsKeyboardFocus(true);
+  learn.font = look.ui(10.5f, true);
+  for (int m = 0; m < knobs.size(); m++) learn.targets.push_back({knobs[m], m});
+  learn.targets.push_back({&brk, DrisProcessor::T_BREAK});
+  for (int i = 0; i < scenes.size(); i++) learn.targets.push_back({scenes[i], DrisProcessor::T_SCENE + i});
+  learn.targets.push_back({&chain, DrisProcessor::T_CHAIN});
+  if (proc.isStandalone()) learn.targets.push_back({&play, DrisProcessor::T_PLAY});
   startTimerHz(30);
   if (standalone && !appData().getChildFile("seen").existsAsFile()) { appData().getChildFile("seen").create(); showOverlay(true); }
 }
@@ -431,6 +447,48 @@ void DrisEditor::evaluate() {
   if (!err.empty()) addLog(U("✗ ") + juce::String::fromUTF8(err.c_str()) + U("  — the old code keeps playing"), 2);
   else { edited_ = false; if (proc.isStandalone() && !proc.engine.playing) proc.engine.play(); }
 }
+
+void DrisEditor::setLearning(bool on) {
+  learn.setVisible(on);
+  if (on) learn.toFront(false);
+  midiBtn.setToggleState(on, juce::dontSendNotification);
+  if (!on) proc.learnTarget = -1;
+  addLog(on ? U("MIDI LEARN: click a knob, scene or button, then move a control on your controller. Right-click forgets.") : U("MIDI LEARN off. Mappings saved."), on ? 0 : 3);
+}
+
+namespace drisui {
+int LearnLayer::targetAt(juce::Point<int> p) const {
+  for (auto& [c, t] : targets)
+    if (c->isShowing() && getLocalArea(c->getParentComponent(), c->getBounds()).expanded(3).contains(p)) return t;
+  return -1;
+}
+void LearnLayer::paint(juce::Graphics& g) {
+  const int a = armed ? armed() : -1;
+  g.setFont(font);
+  for (auto& [c, t] : targets) {
+    if (!c->isShowing()) continue;
+    auto r = getLocalArea(c->getParentComponent(), c->getBounds()).toFloat().expanded(3.f);
+    const bool on = t == a;
+    if (on) {  // armed: breathes, like the web's next-step hint
+      const float k = 0.5f + 0.5f * std::sin(float(juce::Time::getMillisecondCounter()) * 0.0024f);
+      g.setColour(ACC.withAlpha(0.10f + 0.12f * k)); g.fillRoundedRectangle(r, 5.f);
+    }
+    g.setColour(ACC.withAlpha(on ? 0.95f : 0.45f)); g.drawRoundedRectangle(r, 5.f, on ? 1.6f : 1.f);
+    const auto m = mapping ? mapping(t) : juce::String();
+    if (m.isNotEmpty()) {
+      auto tag = r.withHeight(14.f).withY(r.getY() - 7.f).withTrimmedLeft(r.getWidth() - float(font.getStringWidth(m)) - 14.f).withTrimmedRight(4.f);
+      g.setColour(ACC); g.fillRoundedRectangle(tag, 3.f);
+      g.setColour(ON_ACC); g.drawText(m, tag, juce::Justification::centred);
+    }
+  }
+}
+void LearnLayer::mouseDown(const juce::MouseEvent& e) {
+  const int t = targetAt(e.getPosition());
+  if (t < 0) return;
+  if (e.mods.isPopupMenu()) { if (onForget) onForget(t); } else if (onArm) onArm(t);
+  repaint();
+}
+}  // namespace drisui
 
 void DrisEditor::togglePlay() { if (proc.engine.playing) proc.engine.stop(); else proc.engine.play(); }
 
@@ -557,6 +615,14 @@ void DrisEditor::timerCallback() {
   auto& e = proc.engine;
   if (!focused_ && isShowing()) { focused_ = true; if (overlay) overlay->grabKeyboardFocus(); else grabKeyboardFocus(); }
   for (auto& l : e.takeLog()) addLog(juce::String::fromUTF8(l.text.c_str()), l.kind);
+  if (learn.isVisible()) {
+    const int lc = proc.learnedCode.load();
+    if (lc >= 0 && lc != learnedSeen_) {
+      learnedSeen_ = lc;
+      addLog(U("MIDI: ") + (lc < 128 ? "CC " + juce::String(lc) : juce::MidiMessage::getMidiNoteName(lc - 128, true, true, 3)) + U(" mapped. Click another control, or MIDI to finish"), 1);
+    }
+    learn.repaint();
+  }
   const juce::String pn = juce::String::fromUTF8(e.presetName().c_str());
   if (pn != lastPreset) {
     lastPreset = pn;
@@ -744,6 +810,7 @@ void DrisEditor::resized() {
   topArea = r.removeFromTop(54);
   statusArea = r.removeFromBottom(26);
   if (overlay) overlay->setBounds(getLocalBounds());
+  learn.setBounds(getLocalBounds());
   {
     auto t = topArea.reduced(14, 10);
     t.removeFromLeft(150);
@@ -754,6 +821,7 @@ void DrisEditor::resized() {
     tapBtn.setBounds(t.removeFromLeft(tapBtn.isVisible() ? 54 : 0)); t.removeFromLeft(18);
     help.setBounds(t.removeFromRight(34)); t.removeFromRight(6);
     if (audio.isVisible()) { audio.setBounds(t.removeFromRight(76)); t.removeFromRight(6); }
+    midiBtn.setBounds(t.removeFromRight(62)); t.removeFromRight(6);
     save.setBounds(t.removeFromRight(70)); t.removeFromRight(6);
     open.setBounds(t.removeFromRight(70)); t.removeFromRight(14);
     view.setBounds(t.removeFromRight(86)); t.removeFromRight(14);

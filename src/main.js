@@ -10,6 +10,8 @@ import { createPad, STYLES } from './pad.js';
 import { welcome, tour, codeGuide, explain, helpCard } from './ui/help.js';
 import { createSimple } from './ui/simple.js';
 import { createLive } from './ui/live.js';
+import { foldHints } from './ui/tips.js';
+import { createGuide } from './ui/guide.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -38,6 +40,7 @@ loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'ra
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
 const padOut = mixer.strip('PAD', pad.output, 0);
+mixer.strip('RADIO', radio.out, 0).connect(engine.bus);   // radio() and say() voices: mix('RADIO', { level: -6 })
 const rot = {};
 const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1 };
 let inst = null, instDef = null;
@@ -183,7 +186,7 @@ function dispatch(ev, t, dur) {
     S.srcKey = key;
     try { const m = inst.setSource(ev.src, ev.seed, ev.fx); if (m) log('◇ ' + m); } catch (e) { warnOnce(e.message); }
   });
-  const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur };
+  const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur, step16: dur };
   if (S.brk && BREAK_MUTE.test(tg)) return;
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
   if (tg === 'RADIO') { try { const l = radio.trigger(t, ev.opts); if (l) engine.at(t, () => log((l.pending ? '📻 tuning in… ' : '📻 ') + l.text, l.pending ? '' : undefined)); } catch (e) { warnOnce(e.message); } return; }
@@ -241,6 +244,7 @@ function stopTransport() {
   radio.stop();
 }
 $('#play').onclick = startTransport;
+const nudges = createGuide({ isPlaying: () => clock.playing });
 $('#stop').onclick = stopTransport;
 clock.onState = () => {
   $('#play').classList.toggle('on', clock.playing);
@@ -283,15 +287,15 @@ bounceBtn.onclick = async () => {
   if (!engine.canRecord) return log('✗ bounce needs AudioWorklet support', 'err');
   if (!rec) {
     if (!clock.playing) startTransport();
-    engine.startRecording(); rec = performance.now();
+    engine.startRecording(); rec = performance.now(); document.body.classList.add('recording');
     bounceBtn.classList.add('rec'); log('● recording master — press again to stop');
   } else {
-    const secs = ((performance.now() - rec) / 1000).toFixed(1); rec = null;
+    const secs = ((performance.now() - rec) / 1000).toFixed(1); rec = null; document.body.classList.toggle('recording', engine.micLive);
     bounceBtn.classList.remove('rec'); bounceBtn.textContent = 'BOUNCE WAV';
     const blob = await engine.stopRecording();
-    const bname = `${($('#now-playing').textContent || 'dris').replace(/[^\w.#-]+/g, '-').toLowerCase()}-take-${stamp().slice(8)}.wav`;
+    const bname = `${(($('#now-playing').textContent || '').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-take-${stamp().slice(8)}.wav`;
     download(blob, bname);
-    live.add(blob, bname, +secs);
+    await live.add(blob, bname, +secs, 'bounce'); live.reveal();
     log(`▾ bounced ${secs}s → WAV`, 'ok');
   }
 };
@@ -299,28 +303,40 @@ bounceBtn.onclick = async () => {
 const micBtn = $('#mic'), micRadio = $('#mic-radio');
 const showRadio = () => { micRadio.hidden = !engine.micLive; micRadio.classList.toggle('on', engine.micRadio); };
 let micTick = null;
+const micIdle = () => { clearInterval(micTick); document.body.classList.toggle('recording', !!rec); micBtn.classList.remove('on', 'rec'); micBtn.style.removeProperty('--lvl'); micBtn.textContent = 'MIC IN'; };
 micBtn.onclick = async () => {
   await engine.resume();
   if (engine.micLive) {
-    clearInterval(micTick); micBtn.classList.remove('on'); micBtn.textContent = 'MIC IN';
-    const take = await engine.micOff(); showRadio();
-    if (!take) { log('MIC IN off'); return; }
+    micIdle(); micBtn.textContent = 'SAVING…';
+    const take = await engine.micOff(); showRadio(); micIdle();
+    if (!take) { log('MIC IN off (nothing kept: the take was under half a second)'); return; }
     try {
-      const dec = await engine.ctx.decodeAudioData(await take.blob.arrayBuffer());
-      const chs = [dec.getChannelData(0), dec.numberOfChannels > 1 ? dec.getChannelData(1) : dec.getChannelData(0)];
-      const name = `mic-${stamp().slice(8)}.wav`;
-      live.add(encodeWav(chs, dec.sampleRate), name, +take.secs.toFixed(1));
-      log(`MIC IN off — your ${take.secs.toFixed(1)} s take is in TAPES (play it, save it, or ⟲ make it the SOURCE)`, 'ok');
+      const t = stamp().slice(8), secs = +take.secs.toFixed(1);
+      // the voice-only take first, then the full mix on top, so the mix is the first card you see
+      if (take.voice) {
+        let v = take.voice;
+        if (!/wav/.test(v.type)) { const dec = await engine.ctx.decodeAudioData(await v.arrayBuffer()); v = encodeWav([dec.getChannelData(0), dec.numberOfChannels > 1 ? dec.getChannelData(1) : dec.getChannelData(0)], dec.sampleRate); }
+        await live.add(v, `mic-voice-${t}.wav`, secs, 'voice');
+      }
+      if (take.mix) await live.add(take.mix, `mic-mix-${t}.wav`, secs, 'mic');
+      live.reveal();
+      log(`■ MIC take saved: ${secs} s → TAPES${take.mix ? ' (MIX = music + you, VOICE = just you)' : ''}. ▶ to listen, ⤓ to save the WAV, ⟲ SOURCE to play it as an instrument`, 'ok');
     } catch (e) { log('MIC IN off (could not keep the take: ' + e.message + ')', 'warn'); }
     return;
   }
   try {
     const radio = inst && inst.source && inst.source.kind === 'radio';
-    await engine.micOn({ radio }); micBtn.classList.add('on'); showRadio();
-    const t0 = performance.now();
-    micTick = setInterval(() => (micBtn.textContent = `● MIC ${((performance.now() - t0) / 1000).toFixed(0)}s`), 500);
-    log(`MIC IN on — you're in the mix and being recorded${radio ? ' · RADIO VOICE' : ''}. Press again to stop: the take goes to TAPES.`, 'ok');
+    await engine.micOn({ radio }); micBtn.classList.add('on', 'rec'); showRadio();
+    const t0 = performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    let k = 0;
+    micTick = setInterval(() => {
+      micBtn.style.setProperty('--lvl', Math.min(1, engine.micLevel() * 2.2).toFixed(2));   // the button fills with your level
+      if (k++ % 5 === 0) micBtn.textContent = `REC ${mmss((performance.now() - t0) / 1000)} · STOP`;
+    }, 100);
+    micBtn.textContent = 'REC 0:00 · STOP'; document.body.classList.add('recording');
+    log(`● MIC IN — you're live in the mix and recording${radio ? ' · RADIO VOICE' : ''}. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
   } catch (e) {
+    micIdle();
     log('✗ MIC IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no microphone found' : e.message), 'err');
     micBtn.textContent = '✗ MIC BLOCKED'; setTimeout(() => (micBtn.textContent = 'MIC IN'), 2500);
   }
@@ -420,7 +436,7 @@ const guide = codeGuide({
 });
 $('.pane.code').append(guide.el);
 $('#how').onclick = () => guide.toggle();
-const openHelp = () => helpCard({ onTour: () => tour(), onCode: () => { setView('FULL'); guide.open(); } });
+const openHelp = () => helpCard({ onTour: () => { nudges.reset(); tour(); }, onCode: () => { setView('FULL'); guide.open(); } });
 $('#help').onclick = openHelp;
 // phones: the secondary top-bar controls fold behind ☰ MORE
 $('#more').onclick = () => {
@@ -428,7 +444,11 @@ $('#more').onclick = () => {
   $('#more').classList.toggle('on', open);
   $('#more').setAttribute('aria-expanded', String(open));
 };
-const explainEl = $('#explain b');
+const explainEl = $('#explain b'), explainBtn = $('#explain-btn');
+const showExplain = (on) => { $('#explain').hidden = !on; explainBtn.classList.toggle('on', on); localStorage.setItem('dris:explain', on ? '1' : ''); };
+explainBtn.onclick = () => showExplain($('#explain').hidden);
+showExplain(localStorage.getItem('dris:explain') === '1');
+foldHints();
 const ta = $('#editor textarea');
 const explainNow = () => {
   const v = ta.value, i = ta.selectionStart, s = v.lastIndexOf('\n', i - 1) + 1, e = v.indexOf('\n', i);
@@ -484,7 +504,7 @@ function startRenderAt(time) {
   engine.recordWindow(time, secs).then((blob) => {
     clearInterval(tick);
     download(blob, file);
-    live.add(blob, file, secs);
+    live.add(blob, file, secs, 'loop').then(() => live.reveal());
     simple.progress(1, `${file} — in TAPES below (loops seamlessly)`);
     log(`▾ rendered ${file}`, 'ok');
     rendering = null; $('#render-top').classList.remove('rec');

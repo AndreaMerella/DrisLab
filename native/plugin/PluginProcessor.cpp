@@ -19,6 +19,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout DrisProcessor::layout() {
     ps.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{kMacroNames[m], 1}, juce::String(kMacroNames[m]) + " (" + tips[m] + ")",
                                                              juce::NormalisableRange<float>(0.f, 1.f), 0.5f));
   ps.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"BREAK", 1}, "BREAK (drums out)", false));
+  ps.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"SCENE", 1}, "SCENE (launch on the next bar)", juce::StringArray{"-", "A", "B", "C", "D"}, 0));
+  ps.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"CHAIN", 1}, "CHAIN (walk the scenes every N bars)", juce::StringArray{"OFF", "8 BARS", "16 BARS"}, 0));
   return {ps.begin(), ps.end()};
 }
 
@@ -28,9 +30,15 @@ DrisProcessor::DrisProcessor()
       apvts(*this, nullptr, "DRIS", layout()) {
   for (int m = 0; m < M_COUNT; m++) apvts.addParameterListener(kMacroNames[m], this);
   apvts.addParameterListener("BREAK", this);
+  apvts.addParameterListener("SCENE", this);
+  apvts.addParameterListener("CHAIN", this);
+  for (auto& a : ccMap_) a = -1;
+  for (auto& a : noteMap_) a = -1;
+  for (auto& a : pendMacro_) a = -1.f;
+  { std::string e; Json j = Json::parse(userFolder().getChildFile("midi.json").loadFileAsString().toStdString(), &e); loadMidiMap(&j); }
   engine.prepare(48000, 512);  // loads the first preset now, so the editor has a patch even before audio starts
   recThread_.startThread();
-  startTimerHz(10);
+  startTimerHz(30);
 }
 
 DrisProcessor::~DrisProcessor() {
@@ -40,10 +48,18 @@ DrisProcessor::~DrisProcessor() {
   renderPool_.removeAllJobs(true, 4000);
   for (int m = 0; m < M_COUNT; m++) apvts.removeParameterListener(kMacroNames[m], this);
   apvts.removeParameterListener("BREAK", this);
+  apvts.removeParameterListener("SCENE", this);
+  apvts.removeParameterListener("CHAIN", this);
 }
 
 void DrisProcessor::parameterChanged(const juce::String& id, float v) {
   if (id == "BREAK") { engine.setBreak(v >= 0.5f); return; }
+  if (id == "SCENE") {  // v is the choice index here
+    const int i = int(v + 0.5f) - 1;
+    if (i >= 0 && i < 4 && i != engine.sceneCur.load() && i != engine.sceneQueued.load() && engine.sceneFilled[i].load()) engine.launchScene(i);
+    return;
+  }
+  if (id == "CHAIN") { const int bars[3] = {0, 8, 16}, b = bars[juce::jlimit(0, 2, int(v + 0.5f))]; if (b != engine.chainBars.load()) engine.setChain(b); return; }
   for (int m = 0; m < M_COUNT; m++) if (id == kMacroNames[m]) engine.setMacro(m, v);
 }
 
@@ -121,7 +137,9 @@ void DrisProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
   hostPlaying = haveHost && ht.playing;
   for (const auto meta : midi) {
     const auto msg = meta.getMessage();
-    if (!msg.isNoteOn()) continue;
+    bool used = false;
+    handleMidi(msg, used);
+    if (used || !msg.isNoteOn()) continue;
     const int note = msg.getNoteNumber(); const float vel = msg.getFloatVelocity();
     const char* tg = note == 36 ? "SUB" : note == 38 || note == 37 ? "HIT" : note == 40 || note == 39 ? "BAND" : note == 42 || note == 44 ? "GRAIN" : note == 46 ? "STUT" : note >= 48 ? "PAD" : nullptr;
     if (tg) engine.triggerNow(tg, meta.samplePosition, vel, note >= 48 ? float(note - 60) : 0.f);
@@ -147,6 +165,15 @@ void DrisProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
 
 // a patch or scene put the knobs back in the middle: show that on the host's parameters too
 void DrisProcessor::timerCallback() {
+  runMidiActions();
+  if (auto* p = apvts.getParameter("CHAIN")) {
+    const int c = engine.chainBars.load(), idx = c == 0 ? 0 : c <= 8 ? 1 : 2;
+    if (int(p->convertFrom0to1(p->getValue()) + 0.5f) != idx) p->setValueNotifyingHost(p->convertTo0to1(float(idx)));
+  }
+  if (auto* p = apvts.getParameter("SCENE")) {
+    const int q = engine.sceneQueued.load(), c = q >= 0 ? q : engine.sceneCur.load();
+    if (int(p->convertFrom0to1(p->getValue()) + 0.5f) != c + 1) p->setValueNotifyingHost(p->convertTo0to1(float(c + 1)));
+  }
   const uint32_t ep = engine.macroEpoch.load();
   if (ep == epochSeen_) return;
   epochSeen_ = ep;
@@ -223,7 +250,9 @@ void DrisProcessor::loadPatch(const Json& p) {
 }
 
 void DrisProcessor::getStateInformation(juce::MemoryBlock& dest) {
-  const std::string s = engine.snapshot().dump();
+  Json snap = engine.snapshot();
+  snap.o.emplace_back("midi", midiMapJson());
+  const std::string s = snap.dump();
   dest.append(s.data(), s.size());
 }
 void DrisProcessor::setStateInformation(const void* data, int size) {
@@ -231,6 +260,7 @@ void DrisProcessor::setStateInformation(const void* data, int size) {
   Json j = Json::parse(std::string(static_cast<const char*>(data), size_t(size)), &err);
   if (j.type != Json::OBJ) return;
   applyWholeState(j);
+  if (auto* mm = j.get("midi")) loadMidiMap(mm);
   if (auto* m = j.get("macros"))
     for (int k = 0; k < M_COUNT; k++)
       if (auto* p = apvts.getParameter(kMacroNames[k])) p->setValueNotifyingHost(float(m->num(kMacroNames[k], 0.5)));
@@ -256,6 +286,118 @@ void DrisProcessor::renderToFile(int bars, const juce::File& out, std::function<
     const bool ok = writeWav(out.getFullPathName().toStdString(), oL, oR, int(sr), 24);
     juce::MessageManager::callAsync([done, ok, out] { done(ok, out.getFullPathName()); });
   });
+}
+
+// ───────── MIDI control ─────────
+juce::String DrisProcessor::targetName(int t) {
+  if (t >= 0 && t < M_COUNT) return kMacroNames[t];
+  if (t == T_BREAK) return "BREAK";
+  if (t >= T_SCENE && t < T_SCENE + 4) return juce::String("SCENE ") + char('A' + t - T_SCENE);
+  if (t == T_CHAIN) return "CHAIN";
+  if (t == T_PLAY) return "PLAY";
+  return {};
+}
+
+// works out of the box: the knob banks most controllers send, and the lowest octave for performance
+int DrisProcessor::defaultTarget(bool cc, int n) const {
+  if (cc) {
+    if (n >= 21 && n <= 24) return n - 21;
+    if (n >= 70 && n <= 73) return n - 70;
+    return -1;
+  }
+  if (n >= 24 && n <= 27) return T_SCENE + (n - 24);
+  if (n == 28) return T_BREAK;
+  if (n == 29) return T_CHAIN;
+  return -1;
+}
+
+// audio thread: map, or learn, and leave the work for the timer
+void DrisProcessor::handleMidi(const juce::MidiMessage& m, bool& consumed) {
+  if (m.isProgramChange()) { pendProgram_ = m.getProgramChangeNumber(); consumed = true; return; }
+  const bool cc = m.isController(), on = m.isNoteOn();
+  if (!cc && !on) return;
+  const int n = cc ? m.getControllerNumber() : m.getNoteNumber();
+  const int lt = learnTarget.load();
+  if (lt >= 0 && (on || (cc && m.getControllerValue() > 0))) {
+    for (auto& a : ccMap_) if (a.load() == lt) a = -1;
+    for (auto& a : noteMap_) if (a.load() == lt) a = -1;
+    (cc ? ccMap_ : noteMap_)[n] = int8_t(lt);
+    learnedCode = cc ? n : 128 + n;
+    learnTarget = -1;
+    consumed = true;
+    return;
+  }
+  int t = (cc ? ccMap_ : noteMap_)[n].load();
+  if (t < 0) t = defaultTarget(cc, n);
+  if (t < 0) return;
+  consumed = true;
+  if (cc) {
+    const int v = m.getControllerValue(), was = ccLast_[n];
+    ccLast_[n] = uint8_t(v);
+    if (t < M_COUNT) { pendMacro_[t] = float(v) / 127.f; return; }
+    if (!(v > 63 && was <= 63)) return;  // buttons fire as the CC crosses the middle going up
+  }
+  pendFire_.fetch_or(1u << t);
+}
+
+// message thread (timer): knobs go through the host parameters, so the DAW sees and records them
+void DrisProcessor::runMidiActions() {
+  const int pg = pendProgram_.exchange(-1);  // first: a new preset puts the knobs back in the middle
+  if (pg >= 0 && pg < getNumPrograms()) { setCurrentProgram(pg); updateHostDisplay(ChangeDetails().withProgramChanged(true)); }
+  for (int m = 0; m < M_COUNT; m++) {
+    const float v = pendMacro_[m].exchange(-1.f);
+    if (v >= 0.f) if (auto* p = apvts.getParameter(kMacroNames[m])) p->setValueNotifyingHost(v);
+  }
+  const uint32_t f = pendFire_.exchange(0);
+  if (f & (1u << T_BREAK)) if (auto* b = apvts.getParameter("BREAK")) b->setValueNotifyingHost(b->getValue() >= 0.5f ? 0.f : 1.f);
+  for (int i = 0; i < 4; i++)
+    if (f & (1u << (T_SCENE + i))) {
+      if (engine.sceneFilled[i].load()) engine.launchScene(i);
+      else engine.saveScene(i);  // an empty scene pad stores the current sound, like clicking it
+    }
+  if (f & (1u << T_CHAIN)) engine.setChain(engine.chainBars.load() ? 0 : 8);
+  if ((f & (1u << T_PLAY)) && isStandalone()) { if (engine.playing) engine.stop(); else engine.play(); }
+  if (learnedCode.load() >= 0 && learnTarget.load() < 0) saveMidiMap();
+}
+
+void DrisProcessor::forget(int t) {
+  for (auto& a : ccMap_) if (a.load() == t) a = -1;
+  for (auto& a : noteMap_) if (a.load() == t) a = -1;
+  saveMidiMap();
+}
+
+juce::String DrisProcessor::mappingOf(int t) const {
+  for (int k = 0; k < 128; k++) if (ccMap_[k].load() == t) return "CC " + juce::String(k);
+  for (int k = 0; k < 128; k++) if (noteMap_[k].load() == t) return juce::MidiMessage::getMidiNoteName(k, true, true, 3);
+  for (int k = 0; k < 128; k++) if (ccMap_[k].load() < 0 && defaultTarget(true, k) == t) return "CC " + juce::String(k);
+  for (int k = 0; k < 128; k++) if (noteMap_[k].load() < 0 && defaultTarget(false, k) == t) return juce::MidiMessage::getMidiNoteName(k, true, true, 3);
+  return {};
+}
+
+Json DrisProcessor::midiMapJson() const {
+  auto num = [](double v) { Json x; x.type = Json::NUM; x.n = v; return x; };
+  Json cc, nt, j; cc.type = nt.type = j.type = Json::OBJ;
+  for (int k = 0; k < 128; k++) {
+    if (ccMap_[k].load() >= 0) cc.o.emplace_back(std::to_string(k), num(ccMap_[k].load()));
+    if (noteMap_[k].load() >= 0) nt.o.emplace_back(std::to_string(k), num(noteMap_[k].load()));
+  }
+  j.o.emplace_back("cc", cc); j.o.emplace_back("note", nt);
+  return j;
+}
+
+void DrisProcessor::loadMidiMap(const Json* j) {
+  if (!j || j->type != Json::OBJ) return;
+  for (auto& a : ccMap_) a = -1;
+  for (auto& a : noteMap_) a = -1;
+  for (int k = 0; k < 128; k++) {
+    const double c = j->get("cc") ? j->get("cc")->num(std::to_string(k), -1) : -1, n = j->get("note") ? j->get("note")->num(std::to_string(k), -1) : -1;
+    if (c >= 0 && c < T_COUNT) ccMap_[k] = int8_t(c);
+    if (n >= 0 && n < T_COUNT) noteMap_[k] = int8_t(n);
+  }
+}
+
+void DrisProcessor::saveMidiMap() const {
+  userFolder().getChildFile("midi.json").replaceWithText(juce::String::fromUTF8(midiMapJson().dump().c_str()));
 }
 
 juce::AudioProcessorEditor* DrisProcessor::createEditor() { return new DrisEditor(*this); }

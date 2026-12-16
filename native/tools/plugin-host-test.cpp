@@ -69,6 +69,17 @@ int main(int argc, char** argv) {
   for (int k = 0; k < int(sr * 10 / block); k++) { buf.setSize(2, block, false, false, true); buf.clear(); inst->processBlock(buf, midi);
     if (k > int(sr * 8 / block)) for (int i = 0; i < block; i++) tail = std::max(tail, double(std::abs(buf.getSample(0, i)))); }
   std::printf("after stop (8–10 s): peak %.5f\n", tail);
+  // MIDI control with no setup: CC 21 → MOOD, program change → preset (applied on the message thread)
+  juce::AudioProcessorParameter* mood = nullptr;
+  for (auto* p : inst->getParameters()) if (p->getName(64).startsWith("MOOD")) mood = p;
+  auto midiStep = [&](juce::MidiMessage m) {
+    midi.addEvent(m, 0);
+    for (int k = 0; k < 20; k++) { buf.setSize(2, block, false, false, true); inst->processBlock(buf, midi); midi.clear(); juce::MessageManager::getInstance()->runDispatchLoopUntil(15); }
+  };
+  midiStep(juce::MidiMessage::programChange(1, 2));   // the preset loads (knobs back to the middle)…
+  midiStep(juce::MidiMessage::controllerEvent(1, 21, 0));   // …then the first knob of a controller turns MOOD
+  const bool midiOk = mood && mood->getValue() < 0.02f;  // (in VST3 the host sends program changes as its own parameter)
+  std::printf("midi: CC21=0 → MOOD %.2f · program change → %s  %s\n", mood ? mood->getValue() : -1.f, inst->getProgramName(inst->getCurrentProgram()).toRawUTF8(), midiOk ? "ok" : "FAIL");
   juce::MemoryBlock state; inst->getStateInformation(state);
   std::printf("state: %zu bytes, starts %s\n", state.getSize(), juce::String(static_cast<const char*>(state.getData()), 40).toRawUTF8());
   inst->setStateInformation(state.getData(), int(state.getSize()));
@@ -80,7 +91,7 @@ int main(int argc, char** argv) {
   }
   inst->releaseResources();
   inst.reset();
-  const bool ok = !bad && peak > 0.05 && peak < 1.0 && tail < 0.01;
+  const bool ok = !bad && peak > 0.05 && peak < 1.0 && tail < 0.01 && midiOk;
   std::puts(ok ? "PASS" : "FAIL");
   return ok ? 0 : 1;
 }

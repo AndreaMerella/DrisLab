@@ -70,7 +70,18 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
   };
   auto go = [&](Voice& x, double t0, double t1) { x.on = true; x.bus = voice; x.start = int64_t(t0 * sr_); x.stop = int64_t(t1 * sr_); };
 
-  if (voice == V_HIT) {
+  if (voice == V_HIT && o.slice >= 0) {   // slices(): mirrors archaeology.js
+    const double sl0 = smp->sliceFrac > 0 ? smp->sliceFrac * D : D / 32;
+    const int N = o.of > 0 ? o.of : std::max(1, int(std::floor(D / sl0 + 1e-6)));
+    const double sl = o.of > 0 ? D / N : sl0;
+    const int k = ((o.slice % N) + N) % N;
+    const double r = rate * (!o.fit || o.step16 <= 0 ? 1.0 : sl / o.step16);
+    const double gate = std::max(0.012, std::min(o.dur > 0 ? o.dur : sl / r, sl / r));
+    Voice& x = *alloc(); slice(x, R ? clampv(D - (k + 1) * sl, 0.0, D * 0.999) : k * sl, r);
+    x.nf = 1; x.f[0].reset(); x.f[0].set(Biquad::HP, p.tone <= 400 ? double(p.tone) : 20.0, 1, sr_);
+    x.gain.reset(0); x.gain.set(0, t); x.gain.lin(vel, t + 0.0015); x.gain.set(vel, t + gate - 0.006); x.gain.lin(0, t + gate);
+    go(x, t, t + gate + 0.01);
+  } else if (voice == V_HIT) {
     Voice& x = *alloc(); slice(x, at(p.pos, p.len), rate);
     x.nf = 1; x.f[0].reset(); x.f[0].set(Biquad::HP, p.tone, 1, sr_);
     x.gain.reset(0); x.gain.set(0, t); x.gain.lin(vel * 0.95, t + 0.002); x.gain.exp(0.001, t + p.len);

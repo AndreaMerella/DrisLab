@@ -89,7 +89,7 @@ void RadioVoice::render(int64_t t0, int n, float* L, float* R) {
         const double nz = rng_.bi(); v.nh += 0.3 * (nz - v.nh); v.nl += 0.5 * ((nz - v.nh) - v.nl);
         s += v.nl * ng * 0.9;
       }
-      const float o = float(s * v.vol);
+      const float o = float(s * v.vol * 0.55);  // speech is dense next to music: sit it lower (same as the web)
       L[i] += o; R[i] += o;
     }
   }

@@ -287,7 +287,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
     std::string key = ev.src + "|" + std::to_string(ev.seed) + "|";
     for (size_t i = 0; i < ev.fx.size(); i++) key += (i ? "," : "") + ev.fx[i];
     if (key == srcKey_) return;
-    if (!isSource(ev.src)) { warnOnce("no source \"" + ev.src + "\" — try rain forest waves fan hum chord rhodes choir glass break glitch metal"); return; }
+    if (!isSource(ev.src)) { warnOnce("no source \"" + ev.src + "\" — try rain forest waves fan hum radio chord rhodes choir glass break jungle glitch metal"); return; }
     for (auto& t : ev.fx) if (!isTool(t)) { warnOnce("no sample tool \"" + t + "\" — try rev slow vapor warm shuf oct"); return; }
     srcKey_ = key;
     requestSource(ev.src, ev.seed, ev.fx);
@@ -313,6 +313,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
   const int v = voiceIndex(tg);
   if (v >= 0) {
     TrigOpts t; t.vel = o.has("vel") ? float(o.num("vel", 0.85)) : -1; t.pitch = float(o.num("pitch", 0)); t.dur = d;
+    if (o.has("slice")) { t.slice = int(std::lround(o.num("slice", 0))); t.of = int(o.num("of", 0)); t.fit = !(o.has("fit") && !o.truthy("fit")); t.step16 = dur; }
     arch_.trigger(v, at, t, drift_); flash[v]++;
     return;
   }

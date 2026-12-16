@@ -89,28 +89,34 @@ void brk(Rng& r, Buf& d) {
   }
 }
 
-// 2-bar syncopated jungle break, amen-STYLE but fully synthesised (no sample). Mirrors SOURCES.jungle.
+// 2 bars of an amen-STYLE break at 136 bpm on a straight 16th grid, synthesised (no sample). Mirrors SOURCES.jungle.
 void jungle(Rng& r, Buf& d) {
-  const double st = 0.125 * SR; const long n = long(d.size());
+  const double st = 60.0 / 136 / 4 * SR; const long n = long(d.size());
   auto hit = [&](long a, const std::function<double(double)>& fn, long len) { for (long j = 0; j < len && a + j < n; j++) d[a + j] += float(fn(j / SR)); };
-  auto kick = [&](long a) { hit(a, [](double t) { return std::sin(TAU * (52 * t + (120.0 / 30) * (1 - std::exp(-t * 30)))) * std::exp(-t * 9) * 0.9 + (t < 0.002 ? 0.3 : 0); }, long(SR * 0.3)); };
+  auto kick = [&](long a, double g) { hit(a, [g](double t) { return (std::sin(TAU * (58 * t + (140.0 / 40) * (1 - std::exp(-t * 40)))) * std::exp(-t * 16) + (t < 0.0015 ? 0.4 : 0)) * 0.95 * g; }, long(SR * 0.22)); };
   double sp = 0;
-  auto snare = [&](long a, double g) { hit(a, [&](double t) { const double x = r.bi(), y = x - sp * 0.6; sp = x;
-    return std::tanh(((std::sin(TAU * 185 * t) * 0.55 + std::sin(TAU * 330 * t) * 0.25) * std::exp(-t * 30) + y * 0.75 * std::exp(-t * 16)) * 1.6) * g * 0.8; }, long(SR * 0.22)); };
-  static const double RF[6] = {3150, 4210, 5290, 6340, 7570, 8810};
+  auto snare = [&](long a, double g) { hit(a, [&](double t) { const double x = r.bi(), y = x - sp * 0.85; sp = x;
+    const double body = std::sin(TAU * 196 * t) * 0.6 + std::sin(TAU * 362 * t + 1) * 0.25 + std::sin(TAU * 524 * t) * 0.12;
+    return std::tanh((body * std::exp(-t * 26) + y * 0.9 * std::exp(-t * 11)) * 1.7) * 0.78 * g; }, long(SR * 0.3)); };
+  static const double RF[6] = {3120, 4307, 5280, 6421, 7533, 9017};
   double rp = 0;
-  auto ride = [&](long a, double g) { hit(a, [&](double t) { double m = 0; for (double f : RF) m += std::sin(TAU * f * t) > 0 ? 1 : -1;
-    const double x0 = r.bi(), x = m / 6 * 0.6 + x0 * 0.4, y = x - rp; rp = x; return y * std::exp(-t * 9) * 0.16 * g; }, long(SR * 0.3)); };
-  std::vector<int> K = {0, 2, 10, 11, 16, 18, 26};
-  double S[32] = {0}; S[4] = 1; S[7] = 0.42; S[9] = 0.5; S[12] = 1; S[15] = 0.45; S[20] = 1; S[23] = 0.42; S[25] = 0.5; S[28] = 0.95;
-  if (r() < 0.5) { S[29] = 0.35; S[30] = 0.55; S[31] = 0.75; } else { S[30] = 0.9; K.push_back(27); }
+  auto ride = [&](long a, double g, bool bell) { hit(a, [&](double t) { double m = 0; for (double f : RF) m += std::sin(TAU * f * t) > 0 ? 1 : -1;
+    const double x0 = r.bi(), x = m / 6 * 0.55 + x0 * 0.45, y = x - rp; rp = x;
+    return (y * std::exp(-t * 7) * 0.15 + (bell ? std::sin(TAU * 1180 * t) * std::exp(-t * 9) * 0.07 : 0)) * g; }, long(SR * 0.45)); };
+  auto crash = [&](long a, double g) { hit(a, [&](double t) { const double x = r.bi(), y = x - rp; rp = x; return y * std::exp(-t * 3.2) * 0.22 * g; }, long(SR * 1.2)); };
+  double K[32] = {0}, S[32] = {0};
+  K[0] = 1; K[2] = 0.9; K[10] = 0.9; K[11] = 0.85; K[16] = 1; K[18] = 0.9; K[26] = 0.9;
+  S[4] = 1; S[7] = 0.5; S[9] = 0.55; S[12] = 1; S[15] = 0.5; S[20] = 1; S[23] = 0.5; S[25] = 0.55; S[30] = 0.9;
+  if (r() < 0.5) K[27] = 0.8; else { S[28] = 0.45; S[31] = 0.4; }
+  const int crashAt = r() < 0.6 ? 26 : -1;
   for (int i = 0; i < 32; i++) {
-    const long a = long(std::floor(i * st + (i % 2 ? st * 0.04 : 0)));
-    if (std::find(K.begin(), K.end(), i) != K.end()) kick(a);
-    if (S[i] > 0) snare(a, S[i]); else if (r() < 0.1) snare(a, 0.18);
-    if (i % 2 == 0) ride(a, i % 4 ? 0.7 : 1); else if (r() < 0.25) ride(a, 0.35);
+    const long a = long(std::floor(i * st));
+    if (K[i] > 0) kick(a, K[i]);
+    if (S[i] > 0) snare(a, S[i]); else if (r() < 0.08) snare(a, 0.16);
+    if (i == crashAt) crash(a, 1);
+    else if (i % 2 == 0) ride(a, i % 4 ? 0.75 : 1, i % 8 == 0); else if (r() < 0.2) ride(a, 0.3, false);
   }
-  for (auto& x : d) x = float(std::tanh(x * 1.3) / 1.1);
+  for (auto& x : d) x = float(std::tanh(x * 1.25) / 1.05);
 }
 
 void chord(Rng& r, Buf& d) {
@@ -478,6 +484,8 @@ SampleRef makeSource(const std::string& kind, int seed, const std::vector<std::s
   Buf d(LEN, 0.f);
   Rng r{uint32_t(seed)};
   table().at(s->kind)(r, d);
+  if (s->kind == "break") s->sliceFrac = 0.125 / (double(LEN) / SR);
+  if (s->kind == "jungle") s->sliceFrac = (60.0 / 136 / 4) / (double(LEN) / SR);   // mirrors SLICE_SEC in archaeology.js
   return finish(std::move(d), SR, s);
 }
 
