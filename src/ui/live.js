@@ -49,9 +49,14 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
   let tapes = [], playing = null;
   const stopPreview = () => { if (playing) { try { playing.src.stop(); } catch (_) {} playing.btn.textContent = '▶'; playing = null; } };
   async function decode(t) { if (!t.buf) t.buf = await ctx.decodeAudioData(await t.blob.arrayBuffer()); return t.buf; }
+  // what made the tape: a colour + a word, so a shelf of takes reads at a glance
+  const KIND = { mic: 'MIC + MIX', voice: 'VOICE', bounce: 'BOUNCE', loop: 'LOOP', tape: 'TAPE' };
+  const kindOf = (t) => t.kind || (/^mic-/.test(t.name) ? 'voice' : /-loop|loop-/.test(t.name) ? 'loop' : /-take-/.test(t.name) ? 'bounce' : 'tape');
+  const fmtSecs = (x) => (x >= 60 ? `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}` : `${x.toFixed(1)} s`);
   function card(t) {
-    const cv = h('canvas', { width: 120, height: 26 });
-    const play = h('button', { class: 'btn mini', title: 'listen' }, '▶');
+    const kind = kindOf(t);
+    const cv = h('canvas', { width: 360, height: 60, class: 'tape-wave' });
+    const play = h('button', { class: 'btn mini tape-play', title: 'listen' }, '▶');
     play.onclick = async () => {
       if (playing && playing.id === t.id) return stopPreview();
       stopPreview();
@@ -59,24 +64,34 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
       s.onended = () => { if (playing && playing.src === s) stopPreview(); };
       playing = { id: t.id, src: s, btn: play }; play.textContent = '■';
     };
-    const el = h('div', { class: 'tape', title: `${t.name} · ${t.secs.toFixed(1)} s` },
-      cv, h('span', { class: 'tape-name' }, t.name.replace(/\.wav$/, '')),
-      h('div', { class: 'row' }, play,
-        h('button', { class: 'btn mini sig', title: 'recycle: load this recording as the SOURCE and carve it again', onclick: () => onUseTape(t) }, '⟲ SOURCE'),
-        h('button', { class: 'btn mini', title: 'save the WAV', onclick: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(t.blob); a.download = t.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, '⤓'),
-        h('button', { class: 'btn mini ghost', title: 'delete', onclick: async () => { stopPreview(); tapes = tapes.filter((x) => x !== t); el.remove(); empty.hidden = tapes.length > 0; try { await tx('readwrite', (s) => s.delete(t.id)); } catch (_) {} } }, '✕')));
+    const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(t.blob); a.download = t.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+    const el = h('div', { class: `tape k-${kind}`, title: `${t.name} · ${fmtSecs(t.secs)}` },
+      h('div', { class: 'tape-head' }, h('b', { class: 'tape-kind' }, KIND[kind]), h('span', { class: 'tape-len' }, fmtSecs(t.secs))),
+      cv,
+      h('span', { class: 'tape-name' }, t.name.replace(/\.wav$/, '')),
+      h('div', { class: 'tape-actions' }, play,
+        h('button', { class: 'btn mini', title: 'save the WAV to your computer', onclick: save }, '⤓ WAV'),
+        h('button', { class: 'btn mini sig', title: 'recycle: load this recording as the SOURCE and play it as an instrument', onclick: () => onUseTape(t) }, '⟲ SOURCE'),
+        h('button', { class: 'btn mini ghost', title: 'delete this tape', onclick: async () => { stopPreview(); tapes = tapes.filter((x) => x !== t); el.remove(); empty.hidden = tapes.length > 0; try { await tx('readwrite', (s) => s.delete(t.id)); } catch (_) {} } }, '✕')));
     decode(t).then((b) => {
-      const g = cv.getContext('2d'), d = b.getChannelData(0), per = d.length / 120;
-      g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '#8a8a92';
-      for (let x = 0; x < 120; x++) { let m = 0; for (let i = Math.floor(x * per); i < (x + 1) * per; i += 16) m = Math.max(m, Math.abs(d[i] || 0)); g.fillRect(x, 13 - m * 12, 1, Math.max(1, m * 24)); }
-    }).catch(() => {});
+      const g = cv.getContext('2d'), W = cv.width, H = cv.height, d = b.getChannelData(0), per = d.length / W;
+      g.fillStyle = getComputedStyle(el).getPropertyValue('--tape-c').trim() || '#8a8a92';
+      for (let x = 0; x < W; x++) { let m = 0; for (let i = Math.floor(x * per); i < (x + 1) * per; i += 8) m = Math.max(m, Math.abs(d[i] || 0)); const y = Math.max(1, m * (H - 4)); g.fillRect(x, (H - y) / 2, 1, y); }
+    }).catch(() => { cv.replaceWith(h('span', { class: 'hint' }, 'can’t draw this one — ⤓ WAV still saves it')); });
     return el;
   }
-  async function add(blob, name, secs) {
-    const t = { id: Date.now() + Math.random(), name, secs, blob };
-    tapes.unshift(t); shelf.prepend(card(t)); empty.hidden = true;
+  async function add(blob, name, secs, kind) {
+    const t = { id: Date.now() + Math.random(), name, secs, blob, kind };
+    tapes.unshift(t); const el = card(t); el.classList.add('new'); shelf.prepend(el); empty.hidden = true;
+    setTimeout(() => el.classList.remove('new'), 2400);
     while (tapes.length > 12) { const old = tapes.pop(); shelf.lastChild && shelf.lastChild.remove(); try { await tx('readwrite', (s) => s.delete(old.id)); } catch (_) {} }
-    try { await tx('readwrite', (s) => s.put({ id: t.id, name, secs, blob })); } catch (_) { /* private mode: session only */ }
+    try { await tx('readwrite', (s) => s.put({ id: t.id, name, secs, blob, kind })); } catch (_) { /* private mode: session only */ }
+  }
+  // bring the shelf into view after a recording, so you see where it went
+  function reveal() {
+    shelf.scrollLeft = 0;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   (async () => {
     try {
@@ -92,7 +107,7 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
     h('span', { class: 'lbl step tapes-lbl' }, 'TAPES'), h('div', { class: 'tapes' }, empty, shelf));
 
   return {
-    el, add, scenes,
+    el, add, reveal, scenes,
     setCurrent(i) { current = i; queued = -1; paint(); },
     setQueued(i) { queued = i; paint(); },
     setBreak(on, pending) { brk.classList.toggle('on', on); brk.classList.toggle('queued', !!pending); brk.textContent = on ? 'BREAK ● BACK IN' : 'BREAK'; },

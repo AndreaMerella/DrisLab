@@ -15,6 +15,10 @@ struct TrigOpts {
   float vel = -1;      // < 0 = voice default
   float pitch = 0;     // semitones
   double dur = 0;      // seconds (seq step length × ratchet)
+  int slice = -1;      // slices(): which 16th of the source to play (HIT)
+  int of = 0;          // slices(): how many slices the sample holds (0 = from the source)
+  bool fit = true;     // slices(): re-pitch so a sample 16th lasts a song 16th
+  double step16 = 0;   // seconds per 16th at the current tempo
 };
 
 struct Drift {  // tape wow shared by all voices (engine owns it)

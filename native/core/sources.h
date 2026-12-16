@@ -19,6 +19,7 @@ struct Sample {
   double sr = 44100;
   Analysis an;
   float subF = 55;            // the source's own low fundamental (SUB voice)
+  double sliceFrac = 0;       // a rhythm source's 16th as a fraction of the buffer (0 = cut into 32), for slices()
   std::string kind, name;
   int seed = 1;
   std::vector<std::string> fx;

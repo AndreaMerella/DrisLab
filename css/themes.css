@@ -163,3 +163,70 @@ html[data-theme] .brand .logo path:last-child { filter: drop-shadow(0 0 3px var(
   html[data-theme] .liverow .btn.brk, html[data-theme] .liverow .btn.chain { flex: 1 1 calc(50% - 4px); }
   html[data-theme] .liverow .tapes-lbl { flex-basis: 100%; margin: 2px 0 0; }
 }
+
+/* ── the way through: five numbered, colour-coded sections (1 STYLE · 2 SOURCE · 3 SHAPE · 4 LIVE · 5 RECORD) ── */
+:root { --rec: #e0342b; --s1: var(--sig); --s2: #13a08d; --s3: #2d6fd6; --s4: #8a55d8; --s5: var(--rec); }
+html[data-theme=tape] { --s3: #5b9bd5; --s4: #b58ae6; --rec: #e85a4a; }
+html[data-theme=receiver] { --s2: #2fc3ad; --s3: #6ea0ff; --s4: #b98cff; --rec: #ff5f4f; }
+#soundbar { --sec: var(--s1); } .srcbar.main { --sec: var(--s2); } body.simple .macros { --sec: var(--s3); } .liverow { --sec: var(--s4); }
+html[data-theme] #soundbar, html[data-theme] .srcbar.main, html[data-theme] body.simple .macros, html[data-theme] .liverow { box-shadow: inset 3px 0 0 var(--sec); }
+html[data-theme] #soundbar > .lbl.step::before, html[data-theme] .srcbar.main > .lbl.step::before,
+html[data-theme] .liverow > .lbl.step::before, html[data-theme] .render .lbl.step::before, html[data-theme] body.simple .macros::before {
+  display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 7px; border-radius: 50%;
+  background: var(--sec); color: #fff; font: 600 10px/1 var(--ui); letter-spacing: 0; vertical-align: 1px;
+}
+html[data-theme] #soundbar > .lbl.step::before { content: '1'; }
+html[data-theme] .srcbar.main > .lbl.step::before { content: '2'; }
+html[data-theme] body.simple .macros::before { content: '3'; position: absolute; margin: 0; left: 14px; top: 10px; }
+html[data-theme] body.simple .macros { position: relative; }
+html[data-theme] body.simple .macros::after { content: 'SHAPE'; position: absolute; left: 38px; top: 11px; font: 600 10px/1 var(--ui); letter-spacing: 0.14em; color: var(--fg); }
+html[data-theme] body.simple .knobs { padding-top: 18px; }
+html[data-theme] .liverow > .lbl.step:first-child::before { content: '4'; }
+html[data-theme] .liverow > .lbl.step.tapes-lbl::before, html[data-theme] .render .lbl.step::before { content: "5"; background: var(--s5); }
+
+/* ── recording is red, everywhere ── */
+html[data-theme] #mic, html[data-theme] #bounce { position: relative; }
+html[data-theme] #mic::before, html[data-theme] #bounce::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); margin-right: 6px; vertical-align: 1px; opacity: 0.85; }
+html[data-theme] #mic.rec, html[data-theme] #bounce.rec {
+  color: #fff; border-color: var(--rec);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rec) 100%, #000 12%) calc(var(--lvl, 0) * 100%), var(--rec) calc(var(--lvl, 0) * 100%));
+  box-shadow: 0 0 0 1px var(--rec), 0 0 14px color-mix(in srgb, var(--rec) 55%, transparent);
+  animation: recpulse 1.2s ease-in-out infinite;
+}
+html[data-theme] #mic.rec::before, html[data-theme] #bounce.rec::before { background: #fff; }
+@keyframes recpulse { 50% { box-shadow: 0 0 0 1px var(--rec), 0 0 4px color-mix(in srgb, var(--rec) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { html[data-theme] #mic.rec, html[data-theme] #bounce.rec { animation: none; } }
+
+/* ── TAPES: your recordings get their own shelf under the LIVE controls ── */
+html[data-theme] .liverow { flex-wrap: wrap; row-gap: 10px; }
+html[data-theme] .liverow > .tapes-lbl { flex-basis: 100%; margin-left: 0; padding-left: 0; border-left: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+html[data-theme] .liverow > .tapes-lbl::after { content: '  your recordings — ▶ listen · ⤓ WAV saves the file · ⟲ SOURCE plays it as an instrument'; white-space: pre; color: var(--dim); font-weight: 400; letter-spacing: 0.02em; text-transform: none; }
+html[data-theme] .tapes { flex: 1 1 100%; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; }
+html[data-theme] .tape-list { gap: 10px; }
+html[data-theme] .tape {
+  --tape-c: var(--dim); width: 216px; flex: none; display: grid; gap: 6px; padding: 9px 10px 10px; scroll-snap-align: start;
+  background: var(--btn); border: 1px solid var(--line-2); border-top: 3px solid var(--tape-c); border-radius: calc(var(--r) * 1.5);
+}
+html[data-theme] .tape.k-mic, html[data-theme] .tape.k-voice { --tape-c: var(--rec); }
+html[data-theme] .tape.k-bounce { --tape-c: var(--sig); }
+html[data-theme] .tape.k-loop { --tape-c: var(--s3); }
+html[data-theme] .tape.new { animation: tapein 2.4s ease-out; }
+@keyframes tapein { 0% { box-shadow: 0 0 0 3px var(--tape-c); transform: translateY(-3px); } 100% { box-shadow: 0 0 0 0 transparent; transform: none; } }
+html[data-theme] .tape-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+html[data-theme] .tape-kind { font: 600 10px/1 var(--ui); letter-spacing: 0.14em; color: var(--tape-c); }
+html[data-theme] .tape-len { font: 500 11px/1 var(--mono); color: var(--fg-2); }
+html[data-theme] .tape canvas.tape-wave { width: 100%; height: 34px; display: block; }
+html[data-theme] .tape-name { font: 10px/1.2 var(--mono); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] .tape-actions { display: grid; grid-template-columns: 32px 1fr 1fr 26px; gap: 4px; }
+html[data-theme] .tape-actions .btn.mini { min-height: 28px; height: 28px; padding: 0 4px; margin: 0; font-size: 10px; letter-spacing: 0.04em; white-space: nowrap; display: grid; place-items: center; }
+@media (max-width: 640px) {
+  html[data-theme] .liverow > .tapes-lbl::after { content: '\A your recordings: listen, save the WAV, or play it as an instrument'; }
+  html[data-theme] .tape { width: min(78vw, 300px); }
+  html[data-theme] .tape-actions .btn.mini { min-height: 36px; height: 36px; font-size: 11px; }
+  html[data-theme] .tape-actions { grid-template-columns: 40px 1fr 1fr 36px; }
+}
+/* on phones the record buttons live under MORE: while anything records, MORE turns red so you can't lose it */
+@media (max-width: 640px) {
+  html[data-theme] body.recording:not(.more-open) .btn.more { background: var(--rec); border-color: var(--rec); color: #fff; animation: recpulse 1.2s ease-in-out infinite; }
+  html[data-theme] body.recording:not(.more-open) .btn.more::after { content: ' ● REC'; }
+}

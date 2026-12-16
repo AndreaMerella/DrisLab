@@ -13,6 +13,11 @@
 //   7  -12      pitched hit, semitone offset
 //   combine: X*2?0.3   7*3   |  is a visual separator
 //
+// slices('0 1 2 3 4 5 6 7 | …', { bars: 2 }) — a breakbeat sequencer: numbers are 16th slices of
+//   the source (break, jungle, or your own 1- or 2-bar loop from FILE), re-pitched to the tempo.
+//   '0 1 2 … 31' plays it straight; repeat, reorder or ratchet slices (12*4) to edit it.
+//   opts: bars, of (number of slices in the sample, default 32), fit (false = no re-pitch), voice.
+//
 // chords('Am9 Fmaj7 - G', { style: 'pad', bars: 1, rhythm: 'x . . x | ...' })
 //   one chord per bar (or per `bars`), '-' holds the previous chord one more slot.
 //   Without rhythm each chord is held; with rhythm it is re-struck on each hit.
@@ -30,7 +35,7 @@
 // say('any words', { as: 'name', vol, pitch, radio: false }) — a live voice, clean by default
 
 export const VERBS = [
-  'seq', 'p', 'hit', 'chords', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
+  'seq', 'p', 'hit', 'chords', 'slices', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
   'noise', 'play', 'synth', 'tone', 'radio', 'say',
   'bpm', 'tempo', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
@@ -90,6 +95,9 @@ export function runCycle(fn, env) {
   const up = (s) => String(s).toUpperCase();
   const api = {
     seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), opts }); },
+    // slices('0 1 2 3 …', { bars, of, fit, voice }) — play the source as a chopped break: each number
+    // is a 16th slice of the sample, played on that step (re-pitched to the tempo unless fit: false)
+    slices(pattern, opts = {}) { const { voice = 'HIT', ...o } = opts; seqs.push({ target: up(voice), steps: parsePattern(pattern), opts: { ...o, sliced: true } }); },
     chords(prog, opts = {}) {
       const list = [];
       for (const t of String(prog).replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean)) {
@@ -179,16 +187,20 @@ export function runCycle(fn, env) {
         const tok = s.steps[(i + rot) % n];
         // DENSITY macro: above the middle adds soft ghost hits to texture voices, below it thins unaccented hits
         if (!tok) {
+          if (s.opts.sliced) continue;
           if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
           continue;
         }
         if (Math.random() >= tok.prob) continue;
         if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) continue;
         for (let r = 0; r < tok.ratchet; r++) {
+          const sl = s.opts.sliced;
           events.push({
             pos: b * 16 + i * len + (r * len) / tok.ratchet,
             target: s.target,
-            opts: { ...s.opts, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: len / tok.ratchet },
+            opts: sl
+              ? { ...s.opts, slice: tok.pitch, vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: len / tok.ratchet }
+              : { ...s.opts, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: len / tok.ratchet },
           });
         }
       }

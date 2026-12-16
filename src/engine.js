@@ -57,6 +57,25 @@ export class Engine {
     }
   }
 
+  // capture(node): record any node to a WAV in the audio thread (no codecs, sample-exact).
+  // returns { stop() → Promise<Blob WAV> }
+  capture(node) {
+    if (!this.hasWorklet) return null;
+    const c = this.ctx, rec = new AudioWorkletNode(c, 'dris-rec', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+    const sink = c.createGain(); sink.gain.value = 0;
+    node.connect(rec); rec.connect(sink).connect(c.destination);
+    const L = [], R = []; let done = null;
+    rec.port.onmessage = (e) => { if (e.data && e.data.done) return done && done(); L.push(e.data[0]); R.push(e.data[1]); };
+    rec.port.postMessage('start');
+    const join = (arr) => { const n = arr.reduce((a, b) => a + b.length, 0), out = new Float32Array(n); let o = 0; for (const a of arr) { out.set(a, o); o += a.length; } return out; };
+    return {
+      stop: () => new Promise((res) => {
+        done = () => { try { node.disconnect(rec); } catch {} rec.disconnect(); sink.disconnect(); res(encodeWav([join(L), join(R)], c.sampleRate)); };
+        rec.port.postMessage('stop');
+      }),
+    };
+  }
+
   resume() { return this.ctx.state === 'running' ? Promise.resolve() : this.ctx.resume(); }
   get now() { return this.ctx.currentTime; }
   // run fn when the audio clock reaches `time` (for UI + control-rate changes)
@@ -113,13 +132,19 @@ export class Engine {
     hiss.connect(hBP).connect(hG).connect(g); hiss.start();
     g.connect(this.glue);                // after DRIFT, into glue + limiter → heard and in BOUNCE
     g.connect(room).connect(this.spaceSend);
-    // record what you send (clean or radio) → TAPES when MIC IN goes off
+    // record while MIC IN is on: your voice alone, and the whole mix (music + you), as WAV in the
+    // audio thread — no browser codecs, so the takes are exact and play everywhere
+    const voice = this.capture(g), mix = this.capture(this.out);
     let rec = null; const chunks = [];
-    if (window.MediaRecorder) {
+    if (!voice && window.MediaRecorder) {   // fallback: no AudioWorklet
       const dest = c.createMediaStreamDestination(); g.connect(dest);
       try { rec = new MediaRecorder(dest.stream); rec.ondataavailable = (e) => e.data.size && chunks.push(e.data); rec.start(250); } catch { rec = null; }
     }
-    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, room], clean, rade, hG, rec, chunks, t0: performance.now() };
+    // a level meter for the button: how loud you are right now
+    const an = c.createAnalyser(); an.fftSize = 512; hp.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    const level = () => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); return m; };
+    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, room, an], clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
     this.setMicRadio(radio);
   }
   setMicRadio(on) {
@@ -136,16 +161,18 @@ export class Engine {
     const m = this.mic; if (!m) return null;
     this.mic = null;
     const secs = (performance.now() - m.t0) / 1000;
-    let blob = null;
-    if (m.rec && m.rec.state !== 'inactive') {
+    let voice = null, mix = null;
+    if (m.voice) { [voice, mix] = await Promise.all([m.voice.stop(), m.mix.stop()]); }
+    else if (m.rec && m.rec.state !== 'inactive') {
       const done = new Promise((res) => (m.rec.onstop = res));
       m.rec.stop(); await done;
-      if (m.chunks.length) blob = new Blob(m.chunks, { type: m.rec.mimeType || 'audio/webm' });
+      if (m.chunks.length) voice = new Blob(m.chunks, { type: m.rec.mimeType || 'audio/webm' });
     }
     m.stream.getTracks().forEach((t) => t.stop());
     for (const n of m.nodes) { try { if (n.stop) n.stop(); } catch {} n.disconnect(); }
-    return blob && secs > 0.5 ? { blob, secs } : null;
+    return (voice || mix) && secs > 0.5 ? { voice, mix, secs } : null;
   }
+  micLevel() { return this.mic ? this.mic.level() : 0; }
   get micLive() { return !!this.mic; }
 
   // --- BOUNCE WAV (realtime capture of the master) ---
