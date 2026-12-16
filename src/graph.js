@@ -121,6 +121,8 @@ export class PatchGraph {
     this._unsubs.forEach((u) => u()); this._unsubs = [];
     this._layout();
     svg.setAttribute('viewBox', `0 0 ${this.vb.w} ${this.vb.h}`);
+    // never smaller than its real size (scroll instead); it may grow when there is room
+    svg.style.minWidth = `${this.vb.w}px`; svg.style.minHeight = `${this.vb.h}px`;
     svg.innerHTML = '';
     const gc = el('g', { class: 'cables' }, svg);
     const gn = el('g', { class: 'nodes' }, svg);
