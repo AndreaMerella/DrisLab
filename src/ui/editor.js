@@ -35,6 +35,30 @@ function highlight(src) {
   return out + esc(src.slice(last)) + '\n';
 }
 
+// what goes inside each call: shown above the line while the cursor is in its brackets
+const SIGS = {
+  seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b>",
+  p: "p('WHO', 'pattern') · short for seq",
+  slices: "slices('0 1 2 3 …', { bars, of, fit, voice }) · numbers are 16th slices of the break; 12*4 rolls one",
+  chords: "chords('Am9 Fmaj7 - G', { style: 'pad', bars, rhythm: 'x . . x', bass: true }) · - holds a chord",
+  mix: "mix('WHO', { level, pan, mute, solo, room, echo }, { over: bars }) · [from, to] glides",
+  source: "source('kind', variation, ['vapor', 'rev', …]) · rain forest waves fan hum radio chord rhodes choir glass break jungle glitch metal",
+  set: "set('NODE.param', value) · e.g. set('FILT.cut', 1200), set('HIT.rev', 1)",
+  rule: "rule('nudge' | 'dig' | 'shift' | 'rewire', { every, target, voice, range, prob })",
+  mutate: "mutate('rewire' | 'dig' | 'shift', { … }) · change the patch now",
+  every: "every(n, () => { … }) · run what's inside every n bars",
+  hit: "hit('WHO', { vel, pitch }) · one hit, at the cursor",
+  radio: "radio(line | 'scene' | 'words', { vol, pitch, clean, as })",
+  say: "say('any words', { as, vol, pitch, radio: true })",
+  bpm: 'bpm(170) · the tempo',
+  euclidean: 'euclidean(steps, hits) · e.g. euclidean(16, 5), use it as a pattern',
+  choose: 'choose([a, b, c]) · one of them, at random each bar',
+  prob: 'prob(0.3, () => { … }) · sometimes',
+  sine: 'sine(bars, low, high) · a slow wave, e.g. sine(8, 400, 4000)',
+  rand: 'rand(low, high) · a random number each bar',
+  loop: 'loop(n, (i) => { … })',
+};
+
 export class Editor {
   constructor(root, { onEval }) {
     this.root = root;
@@ -49,7 +73,11 @@ export class Editor {
     this.errLine = document.createElement('div'); this.errLine.className = 'err-line'; this.errLine.hidden = true; this.glowIn.append(this.errLine);
     this.ta.addEventListener('input', () => { this.markError(-1); this.refresh(); });
     this._dragNumbers();
-    this.ta.addEventListener('scroll', () => this._sync());
+    this.ta.addEventListener('scroll', () => { this._sync(); this._hint(); });
+    this.sig = document.createElement('div'); this.sig.className = 'sig-hint'; this.sig.hidden = true; this.sig.setAttribute('aria-hidden', 'true');
+    this.ta.after(this.sig);
+    for (const ev of ['keyup', 'click', 'input']) this.ta.addEventListener(ev, () => this._hint());
+    this.ta.addEventListener('blur', () => { this.sig.hidden = true; });
     this.ta.addEventListener('keydown', (e) => this._key(e));
     this.refresh();
   }
@@ -103,6 +131,26 @@ export class Editor {
       this.glowIn.append(g);
       setTimeout(() => g.remove(), 420);
     }
+  }
+  // the call the cursor is inside: walk back to the unclosed '(' and read the name before it
+  _hint() {
+    const ta = this.ta, v = ta.value, at = ta.selectionStart;
+    if (document.activeElement !== ta || ta.selectionEnd !== at) { this.sig.hidden = true; return; }
+    let depth = 0, q = null, name = '';
+    for (let i = at - 1; i >= 0 && i > at - 600; i--) {
+      const c = v[i];
+      if (q) { if (c === q && v[i - 1] !== '\\') q = null; continue; }
+      if (c === "'" || c === '"' || c === '`') { q = c; continue; }
+      if (c === ')') depth++;
+      else if (c === '(') { if (depth === 0) { name = (/([A-Za-z_]\w*)\s*$/.exec(v.slice(Math.max(0, i - 30), i)) || [])[1] || ''; break; } depth--; }
+    }
+    const text = SIGS[name];
+    if (!text) { this.sig.hidden = true; return; }
+    const ln = v.slice(0, at).split('\n').length - 1, lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
+    this.sig.textContent = text;
+    const top = 10 + ln * lh - ta.scrollTop;
+    this.sig.style.top = `${top > lh * 1.2 ? top - lh - 4 : top + lh + 4}px`;
+    this.sig.hidden = false;
   }
   // the line an error points at (0-based; -1 clears it)
   markError(ln) {
