@@ -8,7 +8,10 @@ const FPS = 30, MAX_SECS = 180;
 const LOGO = 'brand/nokt-logo-light.svg';
 
 function pickMime() {
-  const opts = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  // H.264 + AAC first: the one MP4 that plays everywhere (iPhone, QuickTime, every social app).
+  // H.264 + Opus next, then whatever MP4 or WebM the browser can write.
+  const opts = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2',
+    'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   return opts.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
 }
 
