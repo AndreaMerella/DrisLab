@@ -1,46 +1,79 @@
-NOKT — native (plugin + app)
-================================
+NOKT
+A live instrument for evolving textures, breaks and chord beds.
+Plugin (VST3, AU) and standalone app.
 
-WHAT'S IN THIS FOLDER
-  NOKT.vst3        the plugin (Ableton Live, Bitwig, Reaper, FL Studio, Cubase, Studio One …)
-  NOKT.component   the Audio Unit (macOS only: Logic, GarageBand, also Live)
-  NOKT.app / .exe  the standalone app — no DAW needed
-  dris-render          command-line renderer (dris-render --help)
 
-INSTALL — macOS
-  1. Copy NOKT.vst3      to  ~/Library/Audio/Plug-Ins/VST3/
+IN THIS FOLDER
+  NOKT.vst3          the VST3 plugin
+  NOKT.component     the Audio Unit (macOS)
+  NOKT.app / .exe    the standalone app, no DAW needed
+  dris-render        command-line renderer (dris-render --help)
+
+
+INSTALL ON MACOS
+  1. Copy NOKT.vst3 to       ~/Library/Audio/Plug-Ins/VST3/
      Copy NOKT.component to  ~/Library/Audio/Plug-Ins/Components/
-  2. The build is not notarised yet, so macOS blocks it the first time. In Terminal:
-       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"NOKT.vst3"
-       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"NOKT.component"
-       xattr -dr com.apple.quarantine "NOKT.app"
-  3. Ableton: Settings → Plug-Ins → turn on "Use VST3 Plug-In System Folders" → Rescan.
+  2. This build is not notarised yet, so macOS blocks it the first time.
+     Open Terminal and run:
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/NOKT.vst3
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/NOKT.component
+       xattr -dr com.apple.quarantine NOKT.app
+  3. Rescan plug-ins in your DAW.
 
-INSTALL — Windows
+INSTALL ON WINDOWS
   1. Copy NOKT.vst3 to  C:\Program Files\Common Files\VST3\
-  2. Ableton: Options → Preferences → Plug-Ins → turn on VST3 system folder → Rescan.
-  3. If Windows SmartScreen warns about the app: More info → Run anyway (it isn't code-signed yet).
+  2. Rescan plug-ins in your DAW.
+  3. If SmartScreen warns about the app, choose More info, then Run anyway.
+     The app isn't code-signed yet.
 
-THE APP (no DAW needed)
-  · First launch shows a short welcome card; press ? any time to see it again.
-  · AUDIO picks your speakers / interface / MIDI keyboard.
-  · STYLE → preset, or RANDOMIZE. Turn MOOD · DENSITY · SPACE · CHAOS.
-  · Scenes A–D: click an empty one to save the moment, click it later to return on the next bar.
-    Shift-click saves over it, right-click clears it. CHAIN 8 / 16 plays your scenes for you.
-  · REC records everything to Music/NOKT. EXPORT LOOP makes a perfect N-bar loop.
-  · MIC IN puts your microphone / instrument live over the music (use headphones) — REC records both.
-    TAKE records the input (press again to stop) and turns it into the SOURCE. Pick the input in AUDIO.
-  · SAVE / OPEN .dris files (scenes included). The app also reopens where you left off.
-  · MIXER (next to PATCH, key M): a console — per voice level, pan, mute, solo, sends to ROOM
-    (reverb) and ECHO (ping-pong delay), the two returns and a master fader. PATCH = the inserts.
-  · FULL shows the code. Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer
-    · Ctrl/Cmd+S save · Ctrl/Cmd+O open · Ctrl/Cmd+Enter run code.
 
-IN THE DAW
-  · Put NOKT on a MIDI/instrument track and press play: it follows the song's tempo and position.
-  · Automate MOOD · DENSITY · SPACE · CHAOS · BREAK like any knob.
-  · MIDI notes play it too:  C1 SUB · D1 HIT · E1 BAND · F#1 GRAIN · A#1 STUT · C3 and up = the current chord, transposed.
-  · The code and the whole patch are saved inside your Live set.
-  · RENDER writes a 24-bit WAV into Music/NOKT — drag it into a track, or into VNGRD for visuals.
+IN A DAW
+  Put NOKT on an instrument track and press play. It follows the song's tempo
+  and position. Everything is saved with your project: the sound, the scenes,
+  the code and your MIDI mappings.
 
-The browser version keeps working exactly as before — same code, same presets.
+  Automatable: MOOD, DENSITY, SPACE, CHAOS, BREAK, SCENE, CHAIN.
+
+  MIDI notes play the voices:
+    C1 SUB · D1 HIT · E1 BAND · F#1 GRAIN · A#1 STUT · C3 and up: the chord, transposed
+
+
+MIDI CONTROL
+  Works with most controllers with no setup:
+    CC 21–24 (or 70–73)   MOOD, DENSITY, SPACE, CHAOS
+    C0 · C#0 · D0 · D#0    scenes A–D (an empty scene saves the current sound)
+    E0                     BREAK
+    F0                     CHAIN
+    Program change         switch preset
+
+  To map anything else, press MIDI, click a knob, scene or button, and move a
+  control on your controller. Right-click a control to forget its mapping.
+  Press MIDI again to finish.
+
+
+THE APP
+  AUDIO          choose your interface, outputs and MIDI input
+  STYLE          pick a style and a preset, or RANDOMIZE
+  KNOBS          MOOD, DENSITY, SPACE, CHAOS. The middle is the preset as designed.
+  SCENES A–D     click an empty one to save the moment, click it later to return
+                 on the next bar. Shift-click saves over it, right-click clears it.
+  CHAIN          plays your scenes for you, every 8 or 16 bars
+  REC            records everything you hear to Music/NOKT as a 24-bit WAV
+  EXPORT LOOP    renders a seamless loop of 4 to 32 bars
+  MIC IN         your microphone or instrument, live over the music (use headphones)
+  TAKE           records the input and turns it into the sound source
+  SAVE / OPEN    .dris files, scenes included. The app also reopens where you left off.
+
+  Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer
+        Ctrl/Cmd+S save · Ctrl/Cmd+O open · Ctrl/Cmd+Enter run code
+
+
+FILES
+  Recordings, takes and loops go to Music/NOKT. Your MIDI mappings are kept
+  there too (midi.json).
+
+
+VISUALS
+  For visuals to go with your sets, try VNGRD, a live visual instrument.
+  Load a NOKT recording and the picture follows its beat.
+  vngrd.live

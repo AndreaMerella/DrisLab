@@ -27,7 +27,7 @@ const STEPS = [
   ['.grp.view', '1 · TWO VIEWS', '<b>SIMPLE</b> = style, sound, four knobs, the patch and EXPORT LOOP — everything you need to make a loop. <b>FULL</b> adds the four voices, sample tools and the code. Switch any time (key <kbd>V</kbd>).'],
   ['#soundbar', '2 · PICK A STYLE', 'Each style has hand-made presets. <b>⚄ RANDOM</b> writes a brand-new piece in that style — press it (or the <kbd>R</kbd> key) until you hear something you love.'],
   ['.srcbar.main', '3 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, forest, waves…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
-  ['.macros', '4 · FOUR KNOBS + EXPORT LOOP', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ EXPORT LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for Sound Lab or any DAW.'],
+  ['.macros', '4 · FOUR KNOBS + EXPORT LOOP', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ EXPORT LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for any DAW.'],
   ['.liverow', '5 · LIVE + TAPES', '<b>+ A … + D</b> save moments as scenes; click one and it takes over <b>on the next bar</b>. <b>BREAK</b> drops the drums for a pause, <b>CHAIN</b> walks through your scenes by itself. Every recording lands in <b>TAPES</b>: <b>MIC</b> (the mix with you on it) and <b>VOICE</b> (you alone), <b>BOUNCE</b>, <b>LOOP</b>. ▶ listens, <b>⤓ WAV</b> saves the file, <b>⟲ SOURCE</b> turns it into a new instrument.'],
   ['.srcbar.tools', '6 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
   ['.pads', '7 · FOUR VOICES', 'HIT, SUB, BAND and GRAIN play the same sample four ways. Click a pad (or keys <kbd>1</kbd>–<kbd>4</kbd>) to hear it. <b>Drag any number up/down</b>, double-click to reset. <b>◀ REV</b> plays that voice backwards. Drag on the waveform to choose <i>where</i> a voice digs.'],
@@ -262,11 +262,11 @@ export function explain(line) {
 
 // ───────────── HELP card: workflows + entry points ─────────────
 const FLOWS = [
-  ['MAKE A LOOP FOR A TRACK', 'for Sound Lab, Ableton, any DAW', [
+  ['MAKE A LOOP FOR A TRACK', 'for any DAW', [
     'Pick a <b>STYLE</b>, then a preset or <b>⚄ RANDOM</b> until something grabs you.',
     'Shape it with the four knobs: <b>MOOD · DENSITY · SPACE · CHAOS</b>. Try other <b>SOURCE</b> sounds.',
     'Choose a length (8 or 16 bars) and press <b>⤓ EXPORT LOOP</b>. It records the next bars exactly, so the WAV loops without a click.',
-    'The loop appears in <b>TAPES</b>: ▶ listen, ⤓ save, then drop the WAV into Sound Lab (Break Core / arranger) or your DAW.']],
+    'The loop appears in <b>TAPES</b>: ▶ listen, ⤓ save, then drop the WAV into your DAW.']],
   ['PLAY IT LIVE', 'an endless set with pauses and moments', [
     'Find a sound you like and click <b>+ A</b> to save that moment as a scene. Change things (knobs, preset, source) and save <b>+ B</b>, <b>+ C</b>, <b>+ D</b>: e.g. intro, groove, peak, outro.',
     'Press <b>PLAY</b>. Click a scene: it switches <b>on the next bar</b>, never mid-beat.',
@@ -277,10 +277,10 @@ const FLOWS = [
     'Render or bounce anything. It appears in <b>TAPES</b>.',
     'Press <b>⟲ SOURCE</b> on it: your recording becomes the new raw sound, and the four voices carve it again.',
     'Edit it (REV, SLOW, VAPOR, SHUF…), render again, recycle again. Each pass gets stranger.']],
-  ['ADD VISUALS IN VNGRD', 'the track drives the picture', [
-    '<b>After:</b> bounce your set (or a render) and open it in VNGRD VJ with <b>♪ MUSIC</b>. The visuals follow its beat.',
-    '<b>Live, one computer:</b> send the browser\'s sound to a virtual cable (BlackHole on Mac, VB-Cable on Windows) and pick that cable as VNGRD\'s <b>SOUND IN</b>.',
-    '<b>Live, two machines:</b> NOKT\'s computer audio out → the VJ machine\'s audio interface in.']],
+  ['PLAY IT FROM A CONTROLLER', 'any MIDI keyboard, pad or fader box', [
+    'Plug the controller in and press <b>MIDI</b>.',
+    'Click a knob, a scene, <b>BREAK</b> or any button, then move a knob or hit a pad on the controller. It\'s mapped.',
+    'Press <b>MIDI</b> again when you\'re done. The mappings are remembered. In the desktop app and the plugin, CC 21–24 already turn the four knobs, C0–D#0 launch the scenes, and program changes switch presets.']],
 ];
 
 export function helpCard({ onTour, onCode }) {

@@ -67,7 +67,7 @@ shortcuts, session restored on launch. Measured against the browser: same loudne
 no hiss above 8 kHz.
 
 Not yet: the BYTES and NOISE instruments (2 of the 16 web presets),
-VNGRD clock sync (`BroadcastChannel` is browser-only — a local OSC/Link bridge is the native
+tab clock sync (`BroadcastChannel` is browser-only; Ableton Link is the native
 equivalent), notarised/signed installers, a WebView UI that reuses the web interface.
 
 Licensing note: JUCE 8 is dual-licensed (AGPLv3 or commercial). Open-source builds are fine
