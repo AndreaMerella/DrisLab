@@ -585,13 +585,45 @@ GENRES.forEach((g) => {
 showGenre(GENRES.some((g) => g.id === genre) ? genre : 'AMBIENT');
 
 // ───────── help: tour · code guide · line explainer ─────────
-const guide = codeGuide({
-  insert(code, title) {
-    editor.value = editor.value.replace(/\s*$/, '') + `\n\n// + ${title}\n${code}\n`;
-    const ta = $('#editor textarea'); ta.scrollTop = ta.scrollHeight;
-    evaluate(editor.value);
-  },
-});
+// add a line to the score and play it from the next bar (recipes, the + buttons)
+function addLines(code, title) {
+  editor.value = editor.value.replace(/\s*$/, '') + `\n\n// + ${title}\n${code}\n`;
+  const ta = $('#editor textarea'); ta.scrollTop = ta.scrollHeight;
+  if (!clock.playing) startTransport();
+  evaluate(editor.value);
+}
+const guide = codeGuide({ insert: addLines });
+
+// NEW: an empty score to build yourself, one + at a time. The sound (SOURCE) stays; BACK undoes it.
+$('#new-code').onclick = () => {
+  remember(editor.value);
+  editor.value = `// a blank score: every voice is cut from the SOURCE above.
+// Add lines with the + buttons under the code, or type your own,
+// then Ctrl/Cmd+Enter: it plays from the next bar.
+bpm(${Math.round(clock.bpm)})
+
+seq('SUB', 'X . . . | . . . . | X . . . | . . . .')   // a kick to start from
+`;
+  if (!clock.playing) startTransport();
+  evaluate(editor.value);
+  $('#editor textarea').focus();
+};
+// + buttons: one line each, written the way you would type it
+const ADD = [
+  ['KICK', 'a kick on the beat', `seq('SUB', 'X . . . | X . . . | X . . . | X . . .')`],
+  ['SNARE', 'a snare on 2 and 4', `seq('HIT', '. . . . | X . . . | . . . . | X . . .')`],
+  ['HATS', 'running hats', `seq('GRAIN', 'x x x x | x x x x | x x x x | x x x x', { vel: 0.6 })`],
+  ['BASS', 'a bassline (numbers are semitones)', `seq('SUB', '0 . . 0 | . . 3 . | 0 . . . | 7 . 5 .')`],
+  ['CHORDS', 'four chords, one per bar', `chords('Am9 Fmaj7 C G', { style: 'pad' })`],
+  ['MELODY', 'a melody sung from the sound', `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .')`],
+  ['BREAK', 'the source cut into 16 slices, in order', `slices('0 1 2 3 | 4 5 6 7 | 8 9 10 11 | 12 13 14 15')`],
+  ['SPREAD', '5 hits spread evenly over the bar', `seq('GRAIN', 'x(5,16)')`],
+];
+for (const [name, what, code] of ADD) {
+  const b = document.createElement('button'); b.className = 'btn mini'; b.textContent = `+ ${name}`; b.title = `${what}:\n${code}`;
+  b.onclick = () => addLines(code, what);
+  $('#add-row').append(b);
+}
 $('.pane.code').append(guide.el);
 $('#how').onclick = () => guide.toggle();
 const openHelp = () => helpCard({ onTour: () => { nudges.reset(); tour(); }, onCode: () => { setView('FULL'); guide.open(); } });
