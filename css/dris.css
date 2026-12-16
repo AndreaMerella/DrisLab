@@ -497,3 +497,7 @@ body.midi-learn #midi { outline: none; }
 .knob .k-tick.lit { stroke: var(--sig); }
 .knob .k-ptr { transition: stroke 0.25s; }
 .knob.drag .k-ptr { stroke: var(--sig); }
+.dl-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.dl-btns .btn { flex: 1 1 auto; text-align: center; }
+.how-install { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; color: var(--fg-2); }
+.how-install b { color: var(--fg); }

@@ -608,7 +608,7 @@ const simple = createSimple({
 });
 $('#inst-body').after(simple.el);
 
-// ───────── MIDI learn · GET THE APP · INSTALL ─────────
+// ───────── MIDI learn · INSTALL ─────────
 const midimap = createMidiMap({ clock, params, setMacro: (n, v) => simple.setMacro(n, v), log, button: $('#midi') });
 let markRaf = 0;  // controls come and go (presets, instruments): re-mark the mapped ones
 new MutationObserver(() => { cancelAnimationFrame(markRaf); markRaf = requestAnimationFrame(midimap.mark); }).observe(document.body, { childList: true, subtree: true });

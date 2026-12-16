@@ -122,7 +122,7 @@ can be automated, MIDI plays it, and RENDER drops WAVs straight into your projec
 The plugin runs this repo's own `lang.js` and `presets.js`, so code and presets work the same
 in both. Builds for macOS, Windows and Linux come from the **native** GitHub Actions workflow.
 Install steps: [`native/INSTALL.txt`](native/INSTALL.txt).
-**GET THE APP** on the site links to the public downloads: every push to `main` refreshes the
+**⤓ INSTALL** on the site adds NOKT to your home screen or dock, and links to the public downloads: every push to `main` refreshes the
 [`app-latest` release](https://github.com/AndreaMerella/NOKT/releases/tag/app-latest).
 
 ## Keys
