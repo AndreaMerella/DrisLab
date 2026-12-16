@@ -136,7 +136,7 @@ export function createVideo({ engine, editor, info }) {
       const type = (mime || 'video/webm').split(';')[0];
       resolveStop({ blob: new Blob(chunks, { type }), ext: type.includes('mp4') ? 'mp4' : 'webm', secs: (performance.now() - t0) / 1000 });
     };
-    rec = { shape, secs: () => (performance.now() - t0) / 1000, stop: () => { if (mr.state !== 'inactive') mr.stop(); rec = null; return done; }, done };
+    rec = { shape, canvas: cv, secs: () => (performance.now() - t0) / 1000, stop: () => { if (mr.state !== 'inactive') mr.stop(); rec = null; return done; }, done };
     return rec;
   }
   return { start, get active() { return rec; }, supported: !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream) };
