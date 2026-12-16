@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://andreamerella.github.io/NOKT/"><b>Open in the browser</b></a> ·
+  <a href="https://nokt.live/"><b>Open in the browser</b></a> ·
   <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-macOS.zip">macOS</a> ·
   <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-Windows.zip">Windows</a> ·
   <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-Linux.zip">Linux</a> ·
-  <a href="https://andreamerella.github.io/NOKT/manual/"><b>Manual</b></a>
+  <a href="https://nokt.live/manual/"><b>Manual</b></a>
 </p>
 
 <p align="center"><sub>Built automatically from <code>main</code>. Not code-signed yet: macOS and Windows will warn the first time — unzip and open <b>START HERE</b>: an installer does the rest.</sub></p>
