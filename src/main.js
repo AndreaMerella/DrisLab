@@ -214,7 +214,12 @@ function newCycle(bar, step) {
 }
 
 function dispatch(ev, t, dur) {
-  if (ev.hl && !S.brk) engine.at(t, () => editor.glow(ev.hl[0], ev.hl[1], ev.hl[2]));
+  if (ev.hl && !S.brk) {
+    // the screen lights up when you hear the step; a VIDEO clip takes its sound straight from the engine,
+    // so its glow follows the engine's clock instead (no speaker delay inside the clip)
+    engine.atHeard(t, () => editor.glow(ev.hl[0], ev.hl[1], ev.hl[2], { screenOnly: true }));
+    if (video.active) engine.at(t, () => editor.glowClip(ev.hl[0], ev.hl[1], ev.hl[2]));
+  }
   if (ev.kind === 'set') return engine.at(t, () => { try { params.set(ev.key, ev.val); } catch (e) { warnOnce(e.message); } });
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
   if (ev.kind === 'source') return engine.at(t, () => {
@@ -236,6 +241,21 @@ function dispatch(ev, t, dur) {
   warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT RADIO`);
 }
 
+// the eclipse in the logo is the instrument's heartbeat: still when stopped, one soft glow on the first
+// beat of every bar while playing (decaying over one beat, so it shows the tempo), solid red while recording
+const logoO = document.querySelector('.top .brand .logo path:last-child');
+const stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// recording = anything is capturing: BOUNCE, the mic, VIDEO or EXPORT LOOP (one truth for the red logo and REC marks)
+function syncRec() { document.body.classList.toggle('recording', !!rec || !!engine.micLive || !!video.active || !!rendering); }
+function logoBeat() {
+  if (!logoO || !clock.playing || stillMotion.matches || document.body.classList.contains('recording') || document.hidden) return;
+  const beat = 60000 / clock.bpm;
+  logoO.animate([
+    { filter: 'drop-shadow(0 0 7px var(--glow-c)) brightness(1.22)' },
+    { filter: 'drop-shadow(0 0 3px var(--glow-c)) brightness(1)' },
+  ], { duration: Math.max(140, Math.min(520, beat * 0.9)), easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' });
+}
+
 clock.onStep = (step, time, dur) => {
   const s16 = step % 16;
   if (s16 === 0) {
@@ -247,7 +267,8 @@ clock.onStep = (step, time, dur) => {
       if (rendering.skip > 0) rendering.skip--;
       else startRenderAt(time);
     }
-    engine.at(time, () => ($('#bar').textContent = String(bar + 1).padStart(3, '0')));
+    engine.atHeard(time, () => ($('#bar').textContent = String(bar + 1).padStart(3, '0')));
+    engine.atHeard(time, logoBeat);
   }
   if (step % 4 === 0) fx.CHOP.beat(time, dur * 4);
   const c = S.cycle;
@@ -330,7 +351,7 @@ bounceBtn.onclick = async () => {
     engine.startRecording(); rec = performance.now(); document.body.classList.add('recording');
     bounceBtn.classList.add('rec'); log('● recording master — press again to stop');
   } else {
-    const secs = ((performance.now() - rec) / 1000).toFixed(1); rec = null; document.body.classList.toggle('recording', engine.micLive);
+    const secs = ((performance.now() - rec) / 1000).toFixed(1); rec = null; syncRec();
     bounceBtn.classList.remove('rec'); bounceBtn.textContent = 'BOUNCE WAV';
     const blob = await engine.stopRecording();
     const bname = `${(($('#now-playing').textContent || '').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-take-${stamp().slice(8)}.wav`;
@@ -343,7 +364,7 @@ bounceBtn.onclick = async () => {
 const micBtn = $('#mic'), micRadio = $('#mic-radio');
 const showRadio = () => { micRadio.hidden = !engine.micLive; micRadio.classList.toggle('on', engine.micRadio); };
 let micTick = null;
-const micIdle = () => { clearInterval(micTick); document.body.classList.toggle('recording', !!rec); micBtn.classList.remove('on', 'rec'); micBtn.style.removeProperty('--lvl'); micBtn.textContent = 'MIC IN'; };
+const micIdle = () => { clearInterval(micTick); syncRec(); micBtn.classList.remove('on', 'rec'); micBtn.style.removeProperty('--lvl'); micBtn.textContent = 'MIC IN'; };
 micBtn.onclick = async () => {
   await engine.resume();
   if (engine.micLive) {
@@ -398,7 +419,7 @@ let vidTimer = 0;
 function closeVidMenu() { document.querySelector('.vid-menu')?.remove(); }
 async function stopVideo() {
   const r = video.active; if (!r) return;
-  clearInterval(vidTimer); videoBtn.classList.remove('rec'); videoBtn.textContent = 'VIDEO'; document.body.classList.remove('recording');
+  clearInterval(vidTimer); videoBtn.classList.remove('rec'); videoBtn.textContent = 'VIDEO'; syncRec();
   const { blob, ext, secs } = await r.stop();
   if (secs < 1 || !blob.size) { vidPreview.close(); return log('✗ the clip is empty — try again', 'err'); }
   const name = `${((vidText().title || $('#now-playing').textContent || 'nokt').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-${r.shape === '9:16' ? 'vertical' : 'wide'}-${stamp().slice(8)}.${ext}`;
@@ -626,7 +647,7 @@ async function render(bars) {
   rendering = { bars, skip: clock.playing ? 0 : 1, from: null };
   if (!clock.playing) startTransport();
   simple.progress(0.001, rendering.skip ? 'warming up one bar…' : 'waiting for the next bar…');
-  $('#render-top').classList.add('rec');
+  $('#render-top').classList.add('rec'); document.body.classList.add('recording');
 }
 function startRenderAt(time) {
   const r = rendering, secs = r.bars * 16 * clock.stepDur;
@@ -644,7 +665,7 @@ function startRenderAt(time) {
     live.add(blob, file, secs, 'loop').then(() => live.reveal());
     simple.progress(1, `${file} — in TAPES below (loops seamlessly)`);
     log(`▾ rendered ${file}`, 'ok');
-    rendering = null; $('#render-top').classList.remove('rec');
+    rendering = null; $('#render-top').classList.remove('rec'); syncRec();
   });
 }
 const clamp01 = (x) => Math.max(0, Math.min(1, x));

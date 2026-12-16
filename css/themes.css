@@ -284,3 +284,6 @@ html[data-theme] #bounce.nudge::before, html[data-theme] #mic.nudge::before { an
 .vid-menu .vid-field { display: grid; gap: 3px; font: 600 10px var(--ui); letter-spacing: 0.08em; color: var(--dim); }
 .vid-menu .vid-field input { font: 13px var(--mono); color: var(--fg); background: var(--code-bg, var(--btn)); border: 1px solid var(--btn-line, var(--line-2)); border-radius: 3px; padding: 5px 7px; width: 100%; box-sizing: border-box; }
 .vid-menu .vid-field input:focus { outline: none; border-color: var(--sig); }
+
+/* the logo's eclipse while anything records: solid red, steady (main.js syncRec) */
+html[data-theme] body.recording .brand .logo path:last-child { fill: var(--rec); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rec) 70%, transparent)); transition: fill 0.2s, filter 0.2s; }
