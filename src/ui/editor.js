@@ -7,6 +7,20 @@ const TOK = new RegExp(
   String.raw`(\/\/.*$)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\`[^\`]*\`)|\b(${VERBS.join('|')})\b|(\b\d+\.?\d*\b)`,
   'gm'
 );
+// [{ text, kind }] per line: the same colouring as the editor (for drawing the code elsewhere)
+export function tokenLines(src) {
+  return src.split('\n').map((line) => {
+    const out = []; let last = 0;
+    line.replace(TOK, (m, com, str, verb, num, idx) => {
+      if (idx > last) out.push({ text: line.slice(last, idx), kind: '' });
+      out.push({ text: m, kind: com ? 'com' : str ? 'str' : verb ? 'verb' : 'num' });
+      last = idx + m.length; return m;
+    });
+    if (last < line.length) out.push({ text: line.slice(last), kind: '' });
+    return out;
+  });
+}
+
 function highlight(src) {
   let out = '', last = 0;
   src.replace(TOK, (m, com, str, verb, num, idx) => {
@@ -62,18 +76,28 @@ export class Editor {
     }
     return (this._lits = { lits, lineStarts });
   }
-  // light up characters [start, start+len) of every literal whose content is `src`
-  glow(src, start, len) {
-    if (!this.root.offsetParent) return;   // code view hidden: nothing to light
+  // where characters [start, start+len) of every literal whose content is `src` sit: [{ ln, col, len }]
+  spotsOf(src, start, len) {
     const { lits, lineStarts } = this._literals(), at = lits.get(src);
-    if (!at) return;
-    const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
-    for (const p of at) {
+    if (!at) return [];
+    return at.map((p) => {
       const abs = p + start;
       let ln = 0, lo = 0, hi = lineStarts.length - 1;
       while (lo <= hi) { const mid = (lo + hi) >> 1; if (lineStarts[mid] <= abs) { ln = mid; lo = mid + 1; } else hi = mid - 1; }
+      return { ln, col: abs - lineStarts[ln], len };
+    });
+  }
+  // light them up (and tell anyone listening, e.g. the video recorder)
+  glow(src, start, len) {
+    const vis = !!this.root.offsetParent;
+    if (!vis && !this.onGlow) return;
+    const spots = this.spotsOf(src, start, len);
+    if (this.onGlow) for (const sp of spots) this.onGlow(sp);
+    if (!vis) return;
+    const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
+    for (const { ln, col } of spots) {
       const g = document.createElement('i');
-      g.style.cssText = `left:${abs - lineStarts[ln]}ch;top:${ln * lh}px;width:${len}ch;height:${lh}px`;
+      g.style.cssText = `left:${col}ch;top:${ln * lh}px;width:${len}ch;height:${lh}px`;
       this.glowIn.append(g);
       setTimeout(() => g.remove(), 420);
     }

@@ -12,6 +12,7 @@ import { createSimple } from './ui/simple.js';
 import { createLive } from './ui/live.js';
 import { foldHints } from './ui/tips.js';
 import { createGuide } from './ui/guide.js';
+import { createVideo } from './ui/video.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -344,6 +345,49 @@ micBtn.onclick = async () => {
 };
 micRadio.onclick = () => { engine.setMicRadio(!engine.micRadio); showRadio(); log(engine.micRadio ? 'RADIO VOICE on — you are the intercepted transmission' : 'RADIO VOICE off — clean mic', 'ok'); };
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+// ───────── ● VIDEO: a clip of the code playing, with the sound ─────────
+const video = createVideo({
+  engine, editor,
+  info: () => ({ name: $('#now-playing').textContent || 'NOKT', bpm: Math.round(clock.bpm), bar: Math.floor(clock.step / 16) + 1, step: clock.step,
+    url: location.protocol === 'https:' ? (location.host + location.pathname).replace(/\/(index\.html)?$/, '') : '' }),
+});
+const videoBtn = $('#video');
+if (!video.supported) videoBtn.hidden = true;
+let vidTimer = 0;
+function closeVidMenu() { document.querySelector('.vid-menu')?.remove(); }
+async function stopVideo() {
+  const r = video.active; if (!r) return;
+  clearInterval(vidTimer); videoBtn.classList.remove('rec'); videoBtn.textContent = 'VIDEO'; document.body.classList.remove('recording');
+  const { blob, ext, secs } = await r.stop();
+  if (secs < 1 || !blob.size) return log('✗ the clip is empty — try again', 'err');
+  const name = `${(($('#now-playing').textContent || 'nokt').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-${r.shape === '9:16' ? 'vertical' : 'wide'}-${stamp().slice(8)}.${ext}`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  log(`● video saved: ${name} (${Math.round(secs)} s, ${(blob.size / 1048576).toFixed(1)} MB)`, 'ok');
+}
+function startVideo(shape) {
+  closeVidMenu(); engine.resume();
+  if (!clock.playing) startTransport();
+  const r = video.start(shape);
+  videoBtn.classList.add('rec'); document.body.classList.add('recording');
+  const tick = () => { const t = Math.floor(r.secs()); videoBtn.textContent = `VIDEO ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · STOP`; };
+  tick(); vidTimer = setInterval(() => { if (!video.active) return stopVideo(); tick(); }, 250);
+  r.done.then(() => { if (videoBtn.classList.contains('rec')) stopVideo(); });
+  log(`● recording a ${shape === '9:16' ? 'vertical' : 'wide'} video — open FULL to play with the code while it records. Press VIDEO again to stop (max 3 min).`, 'ok');
+}
+videoBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (video.active) return stopVideo();
+  if (document.querySelector('.vid-menu')) return closeVidMenu();
+  const r = videoBtn.getBoundingClientRect();
+  const menu = document.createElement('div'); menu.className = 'vid-menu';
+  const opt = (shape, label, sub) => { const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = `${label}<small>${sub}</small>`; b.onclick = () => startVideo(shape); return b; };
+  menu.append(opt('9:16', 'VERTICAL 9:16', 'reels · stories · shorts'), opt('16:9', 'WIDE 16:9', 'YouTube · desktop'));
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - 240, r.left + scrollX))}px`; menu.style.top = `${r.bottom + scrollY + 6}px`;
+  document.body.append(menu);
+  setTimeout(() => addEventListener('click', closeVidMenu, { once: true }), 0);
+};
 
 // ───────── .DRIS patches ─────────
 function snapshot() {

@@ -175,15 +175,15 @@ html[data-theme=tape] { --rec: #e85a4a; }
 html[data-theme=receiver] { --rec: #ff5f4f; }
 
 /* ── recording is red, everywhere ── */
-html[data-theme] #mic, html[data-theme] #bounce { position: relative; }
-html[data-theme] #mic.rec::before, html[data-theme] #bounce.rec::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
-html[data-theme] #mic.rec, html[data-theme] #bounce.rec {
+html[data-theme] #mic, html[data-theme] #bounce, html[data-theme] #video { position: relative; }
+html[data-theme] #mic.rec::before, html[data-theme] #bounce.rec::before, html[data-theme] #video.rec::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+html[data-theme] #mic.rec, html[data-theme] #bounce.rec, html[data-theme] #video.rec {
   color: #fff; border-color: var(--rec);
   background: linear-gradient(90deg, color-mix(in srgb, var(--rec) 100%, #000 12%) calc(var(--lvl, 0) * 100%), var(--rec) calc(var(--lvl, 0) * 100%));
   box-shadow: 0 0 0 1px var(--rec), 0 0 14px color-mix(in srgb, var(--rec) 55%, transparent);
   animation: recpulse 1.2s ease-in-out infinite;
 }
-html[data-theme] #mic.rec::before, html[data-theme] #bounce.rec::before { background: #fff; }
+html[data-theme] #mic.rec::before, html[data-theme] #bounce.rec::before, html[data-theme] #video.rec::before { background: #fff; }
 @keyframes recpulse { 50% { box-shadow: 0 0 0 1px var(--rec), 0 0 4px color-mix(in srgb, var(--rec) 30%, transparent); } }
 @media (prefers-reduced-motion: reduce) { html[data-theme] #mic.rec, html[data-theme] #bounce.rec { animation: none; } }
 
@@ -233,7 +233,7 @@ html[data-theme] .tape-actions .btn.mini { min-height: 28px; height: 28px; paddi
 @media (max-width: 640px) { .info { width: 28px; height: 28px; font-size: 14px; } }
 
 /* the record dot: MIC IN and BOUNCE always carry a small red dot, so recording reads at a glance */
-html[data-theme] #mic:not(.rec)::before, html[data-theme] #bounce:not(.rec)::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); margin-right: 6px; vertical-align: 1px; opacity: 0.85; }
+html[data-theme] #mic:not(.rec)::before, html[data-theme] #bounce:not(.rec)::before, html[data-theme] #video:not(.rec)::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); margin-right: 6px; vertical-align: 1px; opacity: 0.85; }
 
 /* quiet guide: the natural next step breathes slowly in its own language, no halo, no text, gone once done.
    buttons: the border and label warm to the accent · knobs: the tick ring fills with light · record: the red dot breathes */
@@ -252,3 +252,8 @@ html[data-theme] #bounce.nudge::before, html[data-theme] #mic.nudge::before { an
 @keyframes codeglow { from { opacity: 0.9; } to { opacity: 0; } }
 @media (max-width: 760px) { .glow-layer > div { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .glow-layer i { animation-duration: 0.2s; } }
+
+/* VIDEO: pick the shape, then it records */
+.vid-menu { position: absolute; z-index: 60; display: grid; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.vid-menu .btn { justify-content: flex-start; text-align: left; white-space: nowrap; }
+.vid-menu .btn small { color: var(--dim); margin-left: 8px; letter-spacing: 0; text-transform: none; }
