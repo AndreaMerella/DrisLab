@@ -55,6 +55,7 @@ int RadioVoice::trigger(int64_t at, const Json& o, std::string& err) {
   v.vol = o.has("vol") ? o.num("vol", 0.9) : o.num("vel", 0.9);
   v.rate = std::pow(2.0, o.num("pitch", 0) / 12.0);
   v.lfoF = 2.3 + rng_() * 2;
+  if (const Json* r = o.get("robot")) v.robot = r->type == Json::NUM && r->n > 0 ? std::clamp(r->n, 20.0, 400.0) : (o.truthy("robot") ? 60 : 0);   // radio.js robotHz
   *slot = v;
   return i;
 }
@@ -76,6 +77,7 @@ void RadioVoice::render(int64_t t0, int n, float* L, float* R) {
       if (vt >= 0 && vt < len) {
         const double x = vt / sr_ * kRadioSR * v.rate; const size_t i0 = size_t(x); const double f = x - i0;
         s = (i0 < d.size() ? d[i0] : 0) * (1 - f) + (i0 + 1 < d.size() ? d[i0 + 1] : 0) * f;
+        if (v.robot > 0) s *= std::sin(TAU * v.robot * vt / sr_);   // robot: ring modulation
       }
       if (!v.clean) {
         v.h1 += kH * (s - v.h1); s -= v.h1;

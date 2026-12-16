@@ -43,7 +43,7 @@ THE APP
   CHAIN          plays your scenes for you, every 8 or 16 bars
   REC            records everything you hear to Music/NOKT as a 24-bit WAV
   EXPORT LOOP    renders a seamless loop of 4 to 32 bars
-  MIC IN         your microphone or instrument, live over the music (use headphones)
+  AUDIO IN         your microphone or instrument, live over the music (use headphones)
   TAKE           records the input and turns it into the sound source
   SAVE / OPEN    .dris files, scenes included. The app also reopens where you left off.
 

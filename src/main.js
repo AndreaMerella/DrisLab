@@ -365,13 +365,12 @@ bounceBtn.onclick = async () => {
 const micBtn = $('#mic'), micRadio = $('#mic-radio');
 const showRadio = () => { micRadio.hidden = !engine.micLive; micRadio.classList.toggle('on', engine.micRadio); };
 let micTick = null;
-const micIdle = () => { clearInterval(micTick); syncRec(); micBtn.classList.remove('on', 'rec'); micBtn.style.removeProperty('--lvl'); micBtn.textContent = 'MIC IN'; };
-micBtn.onclick = async () => {
-  await engine.resume();
-  if (engine.micLive) {
+const micIdle = () => { clearInterval(micTick); syncRec(); micBtn.classList.remove('on', 'rec'); micBtn.style.removeProperty('--lvl'); micBtn.textContent = 'AUDIO IN'; };
+async function stopMic() {
+  {
     micIdle(); micBtn.textContent = 'SAVING…';
     const take = await engine.micOff(); showRadio(); micIdle();
-    if (!take) { log('MIC IN off (nothing kept: the take was under half a second)'); return; }
+    if (!take) { log('AUDIO IN off (nothing kept: the take was under half a second)'); return; }
     try {
       const t = stamp().slice(8), secs = +take.secs.toFixed(1);
       // the voice-only take first, then the full mix on top, so the mix is the first card you see
@@ -383,12 +382,20 @@ micBtn.onclick = async () => {
       if (take.mix) await live.add(take.mix, `mic-mix-${t}.wav`, secs, 'mic');
       live.reveal();
       log(`■ MIC take saved: ${secs} s → TAPES${take.mix ? ' (MIX = music + you, VOICE = just you)' : ''}. ▶ to listen, ⤓ to save the WAV, ⟲ SOURCE to play it as an instrument`, 'ok');
-    } catch (e) { log('MIC IN off (could not keep the take: ' + e.message + ')', 'warn'); }
-    return;
+    } catch (e) { log('AUDIO IN off (could not keep the take: ' + e.message + ')', 'warn'); }
   }
+}
+// AUDIO IN: pick the input (a mic, or any input of your audio interface: guitar, record player, mixer),
+// VOICE (echo cancelled, for a mic near speakers) or LINE (untouched, stereo: use headphones),
+// and where it goes: straight out, or into an effect of the patch and on through its cables
+const IN_THRU = ['OUT', 'FOLD', 'CRUSH', 'CHOP', 'FILT', 'DLY', 'VERB'];
+const inPrefs = () => { try { return JSON.parse(localStorage.getItem('dris:in') || '{}'); } catch (_) { return {}; } };
+const setIn = (k, v) => { const p = inPrefs(); p[k] = v; localStorage.setItem('dris:in', JSON.stringify(p)); };
+async function startMic() {
+  const P = inPrefs(), thru = IN_THRU.includes(P.thru) ? P.thru : 'OUT';
   try {
-    const radio = inst && inst.source && inst.source.kind === 'radio';
-    await engine.micOn({ radio }); micBtn.classList.add('on', 'rec'); showRadio();
+    const radio = !P.line && inst && inst.source && inst.source.kind === 'radio';
+    await engine.micOn({ radio, deviceId: P.dev || '', line: !!P.line, to: thru === 'OUT' ? null : fx[thru].input }); micBtn.classList.add('on', 'rec'); showRadio();
     const t0 = performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     let k = 0;
     micTick = setInterval(() => {
@@ -396,12 +403,47 @@ micBtn.onclick = async () => {
       if (k++ % 5 === 0) micBtn.textContent = `REC ${mmss((performance.now() - t0) / 1000)} · STOP`;
     }, 100);
     micBtn.textContent = 'REC 0:00 · STOP'; document.body.classList.add('recording');
-    log(`● MIC IN — you're live in the mix and recording${radio ? ' · RADIO VOICE' : ''}. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
+    log(`● AUDIO IN — ${engine.micInfo.label}${P.line ? ' · LINE' : ''}${thru !== 'OUT' ? ' → ' + thru : ''}${radio ? ' · RADIO VOICE' : ''} — live in the mix and recording. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
   } catch (e) {
     micIdle();
-    log('✗ MIC IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no microphone found' : e.message), 'err');
-    micBtn.textContent = '✗ MIC BLOCKED'; setTimeout(() => (micBtn.textContent = 'MIC IN'), 2500);
+    log('✗ AUDIO IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no input found' : e.message), 'err');
+    micBtn.textContent = '✗ MIC BLOCKED'; setTimeout(() => (micBtn.textContent = 'AUDIO IN'), 2500);
   }
+}
+const closeInMenu = () => document.querySelector('.in-menu')?.remove();
+micBtn.onclick = async (e) => {
+  e.stopPropagation();
+  await engine.resume();
+  if (engine.micLive) return stopMic();
+  if (document.querySelector('.in-menu')) return closeInMenu();
+  const P = inPrefs(), r = micBtn.getBoundingClientRect();
+  const menu = document.createElement('div'); menu.className = 'vid-menu in-menu';
+  menu.onclick = (ev) => ev.stopPropagation();
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+  const seg = (label, items, cur, set) => {
+    const l = el('div', 'vid-field', label), s = el('div', 'seg');
+    for (const [v, t, tip] of items) { const b = el('button', 'btn mini' + (v === cur ? ' on' : ''), t); b.title = tip || ''; b.onclick = () => { set(v); [...s.children].forEach((x) => x.classList.toggle('on', x === b)); }; s.append(b); }
+    l.append(s); return l;
+  };
+  // INPUT: the browser only names your inputs once you've allowed it to use one
+  const dl = el('label', 'vid-field', 'INPUT'), sel = el('select');
+  sel.append(new Option('default input', ''));
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default');
+    devs.forEach((d, i) => sel.append(new Option(d.label || `input ${i + 1}`, d.deviceId)));
+    if (devs.length && !devs.some((d) => d.label)) dl.title = 'start once with the default input and allow it: then your inputs show up by name';
+  } catch (_) { /* no device list: the default input still works */ }
+  sel.value = [...sel.options].some((o) => o.value === P.dev) ? P.dev : '';
+  sel.onchange = () => setIn('dev', sel.value);
+  dl.append(sel);
+  const go = el('button', 'btn sig', '● START'); go.onclick = () => { closeInMenu(); startMic(); };
+  menu.append(dl,
+    seg('TYPE', [[false, 'VOICE', 'a mic near your speakers: echo is cancelled so it does not feed back'], [true, 'LINE', 'a guitar, a record player, a mixer: the signal is left untouched and in stereo — use headphones']], !!P.line, (v) => setIn('line', v)),
+    seg('THROUGH', IN_THRU.map((n) => [n, n, n === 'OUT' ? 'straight to the master' : `into ${n}, then on through its cables in the patch`]), IN_THRU.includes(P.thru) ? P.thru : 'OUT', (v) => setIn('thru', v)),
+    go);
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - 300, r.left + scrollX))}px`; menu.style.top = `${r.bottom + scrollY + 6}px`;
+  document.body.append(menu);
+  setTimeout(() => addEventListener('click', closeInMenu, { once: true }), 0);
 };
 micRadio.onclick = () => { engine.setMicRadio(!engine.micRadio); showRadio(); log(engine.micRadio ? 'RADIO VOICE on — you are the intercepted transmission' : 'RADIO VOICE off — clean mic', 'ok'); };
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
@@ -619,6 +661,7 @@ const ADD = [
   ['CHORDS', 'four chords, one per bar', `chords('Am9 Fmaj7 C G', { style: 'pad' })`],
   ['MELODY', 'a melody sung from the sound', `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .')`],
   ['BREAK', 'the source cut into 16 slices, in order', `slices('0 1 2 3 | 4 5 6 7 | 8 9 10 11 | 12 13 14 15')`],
+  ['VOICE', 'your own words, spoken on the radio (live voice)', `radio('This is NOKT. Do you copy?', { as: 'control' })`],
   ['SPREAD', '5 hits spread evenly over the bar', `seq('GRAIN', 'x(5,16)')`],
 ];
 for (const [name, what, code] of ADD) {

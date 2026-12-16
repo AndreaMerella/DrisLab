@@ -110,6 +110,7 @@ set('FILT.lfo', 0.6)    // how far it opens`],
   ['Radio lines without the radio (clean voice, lower)', `radio('tower', { clean: true, pitch: -3 })`],
   ['Your own words on the radio (live voice)', `radio('Bravo six, the package is in the river. Over.', { as: 'bravo' })`],
   ['A conversation you write', `radio('Control, do you copy?', { as: 'bravo' }); beat(8); radio('Copy. Say your position.', { as: 'control' })`],
+  ['A robot reads your words on the radio', `radio('Signal lost. Repeat: signal lost.', { as: 'unit', robot: true })`],
   ['A clean spoken line over the music', `every(4, () => say('we were never here', { as: 'narrator', vol: 0.7 }))`],
 ];
 
@@ -175,8 +176,8 @@ Sounds: rain forest waves fan hum radio · chord rhodes choir glass · break jun
 <p>This is what makes the mix part of the piece: <code>every(8, () =&gt; mix('HIT', { mute: true }))</code> drops the drums on every 8th bar, by itself.</p></section>
 <section><h3>Radio voices</h3>
 <p><code>radio()</code> puts the next line of an intercepted conversation on air — squelch, static, a telephone-thin voice. It walks the conversation in order. <code>radio('numbers')</code> picks a scene: <b>nightjar</b> (lights over the water), <b>numbers</b> (a numbers station), <b>tower</b> (a pilot in trouble), <b>all</b> (the frequency closes). <code>radio(3)</code> is line 3 (0–21), <code>radio('random')</code> any line.</p>
-<p>Options: <code>{ vol: 0.7 }</code> · <code>{ pitch: -3 }</code> in semitones · <code>{ clean: true }</code> without the radio. The <b>RADIO</b> source has the same voices in it, so GRAIN and BAND chop the words. Or record them: <b>MIC IN</b> + <b>RADIO VOICE</b>, or <b>● TAKE</b>.</p>
-<p><b>Live voices</b> — write any words and they're spoken: <code>radio('Bravo six, hold position.', { as: 'bravo' })</code> on the radio, <code>say('we were never here')</code> clean. <code>as</code> names a character, and a name always gets the same voice (or pick one of 904 by number: <code>{ as: 212 }</code>). The first time, the voice downloads once (about 105 MB) and then works offline; a new line takes a second or two to make, so the first pass says <i>tuning in…</i> and it plays from the next time round. Live voices run in the browser; the app plays the 22 built-in lines.</p></section>
+<p>Options: <code>{ vol: 0.7 }</code> · <code>{ pitch: -3 }</code> in semitones · <code>{ clean: true }</code> without the radio. The <b>RADIO</b> source has the same voices in it, so GRAIN and BAND chop the words. Or record them: <b>AUDIO IN</b> + <b>RADIO VOICE</b>, or <b>● TAKE</b>.</p>
+<p><b>Live voices</b> — write any words and they're spoken: <code>radio('Bravo six, hold position.', { as: 'bravo' })</code> on the radio, <code>say('we were never here')</code> clean. <code>{ robot: true }</code> makes any voice a robot (ring modulated; <code>robot: 90</code> sets how low or high it buzzes, in Hz). <code>as</code> names a character, and a name always gets the same voice (or pick one of 904 by number: <code>{ as: 212 }</code>). The first time, the voice downloads once (about 105 MB) and then works offline; a new line takes a second or two to make, so the first pass says <i>tuning in…</i> and it plays from the next time round. Live voices run in the browser; the app plays the 22 built-in lines.</p></section>
 
 <section><h3>Making it move</h3>
 <p><code>every(4, () => …)</code> — do something only every 4th bar. <code>choose([a, b, c])</code> picks one at random each bar. <code>rand(0.2, 0.8)</code> a random number.</p>

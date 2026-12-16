@@ -113,12 +113,21 @@ export class Engine {
   // MIC IN. Echo cancellation stays ON: without it the mic hears the speakers
   // a few ms late and feeds them back = the "everything is flanged" comb sound.
   // While it's on, what you send is recorded; micOff() resolves to that take.
-  async micOn({ radio = false } = {}) {
+  // line: a guitar, a record player, a mixer through your audio interface — nothing touches the signal
+  // (no echo cancelling, stereo kept, no rumble filter), so use headphones. to: an effect's input node,
+  // so the input goes through the patch from there (null = straight to the master).
+  async micOn({ radio = false, deviceId = '', line = false, to = null } = {}) {
     if (this.mic) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('this browser cannot open the microphone (it needs https or localhost)');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    const audio = line
+      ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, latency: { ideal: 0 } }
+      : { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
+    if (deviceId) audio.deviceId = { exact: deviceId };
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio }); }
+    catch (e) { if (!deviceId || e.name !== 'OverconstrainedError') throw e; delete audio.deviceId; stream = await navigator.mediaDevices.getUserMedia({ audio }); }   // that input is gone: use the default
     const c = this.ctx, src = c.createMediaStreamSource(stream);
-    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; hp.Q.value = 0.7; // rumble / handling noise
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = line ? 12 : 70; hp.Q.value = 0.7; // rumble / handling noise (a line keeps its bass)
     const clean = c.createGain();
     // RADIO VOICE: a 450 Hz–2.7 kHz band, driven, with a bed of static
     const rHP = c.createBiquadFilter(); rHP.type = 'highpass'; rHP.frequency.value = 450; rHP.Q.value = 0.9;
@@ -136,8 +145,8 @@ export class Engine {
     hp.connect(clean).connect(g);
     hp.connect(rHP).connect(rLP).connect(rSh).connect(rade).connect(g);
     hiss.connect(hBP).connect(hG).connect(g); hiss.start();
-    g.connect(this.glue);                // after DRIFT, into glue + limiter → heard and in BOUNCE
-    g.connect(room).connect(this.spaceSend);
+    if (to) g.connect(to);               // through the patch from that effect on
+    else { g.connect(this.glue); g.connect(room).connect(this.spaceSend); }   // after DRIFT, into glue + limiter → heard and in BOUNCE
     // record while MIC IN is on: your voice alone, and the whole mix (music + you), as WAV in the
     // audio thread — no browser codecs, so the takes are exact and play everywhere
     const voice = this.capture(g), mix = this.capture(this.out);
@@ -150,6 +159,7 @@ export class Engine {
     const an = c.createAnalyser(); an.fftSize = 512; hp.connect(an);
     const buf = new Float32Array(an.fftSize);
     const level = () => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); return m; };
+    this.micInfo = { line, label: (stream.getAudioTracks()[0] || {}).label || 'default input' };
     this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, room, an], clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
     this.setMicRadio(radio);
   }
