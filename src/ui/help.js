@@ -8,7 +8,7 @@ export function welcome({ onPlay, onTour, onEnter }) {
   const box = h('div', { class: 'overlay welcome', role: 'dialog', 'aria-label': 'Welcome to NOKT' },
     h('div', { class: 'card' },
       h('div', { class: 'brand big' }, document.querySelector('.top .brand .logo').cloneNode(true)),
-      h('p', { class: 'lead' }, 'An instrument for ambient, IDM, breakcore, glitch and vaporwave — built from environmental sound.'),
+      h('p', { class: 'lead' }, 'An instrument for ambient, IDM, jungle, drill’n’bass, breakcore, glitch and vaporwave — built from one sound.'),
       h('ol', { class: 'how3' },
         h('li', {}, h('b', {}, 'One sound'), ' — rain, surf, a forest, an old piano, or your own microphone — is the raw material.'),
         h('li', {}, h('b', {}, 'Four voices'), ' carve it into a kick, a hit, a melody and a texture. Chords float on top.'),

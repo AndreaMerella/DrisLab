@@ -141,3 +141,25 @@ html[data-theme] .knob.drag .k-track { stroke: var(--line); }
 html[data-theme] .knob { border-radius: calc(var(--r) * 2); } html[data-theme] .knob:hover { border-color: transparent; background: var(--dim-a); }
 .brand.big .logo { height: 34px; } @media (max-width: 640px) { .brand.big .logo { height: 26px; } .brand .logo { height: 17px; } }
 html[data-theme] .brand .logo path:last-child { filter: drop-shadow(0 0 3px var(--glow-c)); }
+
+/* ── phones and small tablets: nothing hides off the right edge ── */
+@media (max-width: 960px) {
+  html[data-theme] .soundbar { flex-wrap: wrap; overflow: visible; }
+  html[data-theme] .presets { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; gap: 6px; }
+  html[data-theme] .presets .btn { flex: 1 1 auto; }
+}
+@media (max-width: 640px) {
+  /* styles wrap into rows of equal-ish buttons instead of scrolling away */
+  html[data-theme] .genres { flex-wrap: wrap; overflow: hidden; width: 100%; max-width: 100%; }
+  html[data-theme] .genres .btn { flex: 1 1 auto; text-align: center; }
+  html[data-theme] .soundbar > .lbl { flex-basis: 100%; }
+  html[data-theme] .presets .btn.random { flex-basis: 100%; }
+  /* source row still scrolls (14 sounds) but fades at the edge so you can tell */
+  html[data-theme] .srcbar { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 40px; }
+  /* LIVE: scenes fill the first line, BREAK + CHAIN share the second, TAPES below */
+  html[data-theme] .liverow { flex-wrap: wrap; row-gap: 8px; }
+  html[data-theme] .liverow .scenes { flex: 1 1 calc(100% - 64px); display: grid; gap: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html[data-theme] .liverow .btn.scene { min-width: 0; max-width: none; }
+  html[data-theme] .liverow .btn.brk, html[data-theme] .liverow .btn.chain { flex: 1 1 calc(50% - 4px); }
+  html[data-theme] .liverow .tapes-lbl { flex-basis: 100%; margin: 2px 0 0; }
+}
