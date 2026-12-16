@@ -81,6 +81,7 @@
     <div class="seg" role="group" aria-label="Record">
       <button id="render-top" class="btn sig" title="render a seamless loop (length set in the SIMPLE panel) as a WAV">⤓ EXPORT LOOP</button>
       <button id="bounce" class="btn" title="record exactly what you hear to a WAV file — press again to stop">BOUNCE WAV</button>
+      <button id="video" class="btn" title="VIDEO: record a clip of the code lighting up with the music, ready to post. Choose vertical (9:16) or wide (16:9); press again to stop">VIDEO</button>
     </div>
     <div class="seg" role="group" aria-label="File">
       <button id="save" class="btn" title="save everything (sound, patch, code) to a .dris file · Ctrl/Cmd+S">SAVE</button>
@@ -88,7 +89,7 @@
     </div>
     <div class="seg" role="group" aria-label="App">
       <button id="install" class="btn" hidden title="install NOKT as an app on this device: its own icon, full screen, works offline">⤓ INSTALL</button>
-      <button id="getapp" class="btn sig" title="NOKT as a plugin for Logic, Ableton… and a desktop app — free download">GET THE APP</button>
+      <button id="getapp" class="btn sig" title="NOKT as a plugin for your DAW (VST3 · AU) and a desktop app — free download">GET THE APP</button>
       <button id="theme" class="btn icon" aria-label="colour scheme" title="switch the colour scheme: lab console · night receiver · tape room"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
       <button id="help" class="btn help" title="take the tour (key ?)">? HELP</button>
     </div>
@@ -125,8 +126,8 @@
 
   <section class="pane code">
     <div class="pane-head">
-      <span>CODE <i class="sub">the score</i> <button id="how" class="btn mini sig" title="plain-language guide + one-click recipes">HOW TO CODE</button><button id="reset-code" class="btn mini" title="load this instrument's default program">DEFAULT</button><button id="explain-btn" class="btn mini" title="show what the line under the cursor does">EXPLAIN</button></span>
-      <span class="hint">Change a line, then <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>: it plays from the next bar. <b>HOW TO CODE</b> has the pattern alphabet and one-click recipes; <b>EXPLAIN</b> spells out the line under the cursor.</span>
+      <span>CODE <i class="sub">the score</i> <button id="how" class="btn mini sig" title="plain-language guide + one-click recipes">HOW TO CODE</button><button id="back-code" class="btn mini" title="BACK: return to the code that played before your last change (Ctrl/Cmd+Shift+Backspace)">◂ BACK</button><button id="reset-code" class="btn mini" title="load this instrument's default program">DEFAULT</button><button id="explain-btn" class="btn mini" title="show what the line under the cursor does">EXPLAIN</button></span>
+      <span class="hint">Change a line, then <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>: it plays from the next bar. <b>HOW TO CODE</b> has the pattern alphabet and one-click recipes; <b>EXPLAIN</b> spells out the line under the cursor. Hold <kbd>Alt</kbd>/<kbd>⌥</kbd> and drag a number to turn it like a knob; <b>◂ BACK</b> undoes a change that went wrong.</span>
     </div>
     <div id="editor" class="editor">
       <pre class="gutter" aria-hidden="true"></pre>

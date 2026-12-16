@@ -12,6 +12,7 @@ import { createSimple } from './ui/simple.js';
 import { createLive } from './ui/live.js';
 import { foldHints } from './ui/tips.js';
 import { createGuide } from './ui/guide.js';
+import { createVideo } from './ui/video.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -85,6 +86,7 @@ const PAD_NODE = {
 
 // ───────── editor ─────────
 const editor = new Editor($('#editor'), { onEval: evaluate });
+editor.onBack = () => goBack();
 
 // ───────── instruments ─────────
 const tabs = $('#inst-tabs');
@@ -136,7 +138,30 @@ const env = (bar, dry, fresh) => ({
   log: dry ? () => {} : (m) => log('» ' + m),
 });
 
-function evaluate(code) {
+// which line an error points at: the stack for runtime errors, the pattern text for pattern errors,
+// and for syntax errors the first line after which the code stops being merely unfinished
+function errorLine(code, e) {
+  const lines = code.split('\n');
+  const st = /<anonymous>:(\d+):\d+/.exec(e.stack || '');
+  if (st && !(e instanceof SyntaxError)) return Math.max(0, Math.min(lines.length - 1, +st[1] - 4));   // new Function adds 2 lines + "use strict"
+  const pat = /in pattern '([^']*)'/.exec(e.message || '');
+  if (pat) { const i = lines.findIndex((l) => l.includes(pat[1])); if (i >= 0) return i; }
+  if (e instanceof SyntaxError) {
+    const unfinished = /end of input|missing \) after|Unterminated|unterminated/i;
+    let lastGood = 0;   // the longest prefix that compiles: the trouble starts right after it
+    for (let k = 1; k <= lines.length; k++) {
+      try { compile(lines.slice(0, k).join('\n')); lastGood = k; } catch (x) { if (!unfinished.test(x.message)) return k - 1; }
+    }
+    return Math.min(lastGood, lines.length - 1);
+  }
+  return -1;
+}
+
+// every program that played, newest last: BACK steps through them
+const history = [];
+function remember(code) { if (history[history.length - 1] !== code) { history.push(code); if (history.length > 40) history.shift(); } }
+
+function evaluate(code, { quiet = false } = {}) {
   engine.resume();
   S.warned.clear();
   let fn;
@@ -145,15 +170,28 @@ function evaluate(code) {
     const dry = runCycle(fn, env(Math.floor(clock.step / 16) + 1, true)); // dry run: catch runtime + pattern errors now
     prepVoices(dry.events);  // live voices start speaking their lines now, before the bar comes
   } catch (e) {
-    log('✗ ' + e.message, 'err'); editor.flash('err'); return;
+    const ln = errorLine(code, e);
+    editor.markError(ln);
+    if (!quiet) { log('✗ ' + (ln >= 0 ? `line ${ln + 1}: ` : '') + e.message, 'err'); editor.flash('err'); }
+    return;
   }
+  editor.markError(-1);
+  if (S.fn && S.code && S.code !== code) remember(S.code);
+  S.code = code;
   if (!clock.playing) {
     S.fn = fn; S.pending = null; S.cycle = null; S.fresh = true;
     startTransport();
-    editor.flash('ok'); log('▸ eval · running');
+    editor.flash('ok'); if (!quiet) log('▸ eval · running');
   } else {
-    S.pending = fn; editor.flash('queued'); log('▸ eval · swaps on next bar');
+    S.pending = fn; editor.flash('queued'); if (!quiet) log('▸ eval · swaps on next bar');
   }
+}
+function goBack() {
+  const prev = history.pop();
+  if (prev == null) return log('nothing to go back to yet: BACK returns to the code that played before your last change');
+  S.code = null;   // so this step back isn't itself remembered
+  editor.value = prev; evaluate(prev);
+  log('◂ back to the previous version' + (history.length ? ` (${history.length} more)` : ''), 'ok');
 }
 
 function newCycle(bar, step) {
@@ -176,6 +214,7 @@ function newCycle(bar, step) {
 }
 
 function dispatch(ev, t, dur) {
+  if (ev.hl && !S.brk) engine.at(t, () => editor.glow(ev.hl[0], ev.hl[1], ev.hl[2]));
   if (ev.kind === 'set') return engine.at(t, () => { try { params.set(ev.key, ev.val); } catch (e) { warnOnce(e.message); } });
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
   if (ev.kind === 'source') return engine.at(t, () => {
@@ -269,6 +308,7 @@ space.oninput = () => { engine.setSpace(space.value / 100); $('#space-v').textCo
 const auto = $('#auto');
 const setAuto = (on) => { S.auto = on; auto.classList.toggle('on', on); auto.textContent = on ? 'AUTO-MUTATE ●' : 'AUTO-MUTATE ○'; };
 auto.onclick = () => setAuto(!S.auto);
+$('#back-code').onclick = () => goBack();
 $('#reset-code').onclick = () => { editor.value = inst.code; if (clock.playing) evaluate(inst.code); };
 $('#mutate-now').onclick = () => { engine.resume(); mutator.apply(DEFAULT_RULES[Math.floor(Math.random() * 3)]); };
 
@@ -343,6 +383,85 @@ micBtn.onclick = async () => {
 };
 micRadio.onclick = () => { engine.setMicRadio(!engine.micRadio); showRadio(); log(engine.micRadio ? 'RADIO VOICE on — you are the intercepted transmission' : 'RADIO VOICE off — clean mic', 'ok'); };
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+// ───────── ● VIDEO: a clip of the code playing, with the sound ─────────
+const video = createVideo({
+  engine, editor,
+  info: () => ({ name: $('#now-playing').textContent || 'NOKT', bpm: Math.round(clock.bpm), bar: Math.floor(clock.step / 16) + 1, step: clock.step,
+    url: location.protocol === 'https:' ? (location.host + location.pathname).replace(/\/(index\.html)?$/, '') : '' }),
+});
+const videoBtn = $('#video');
+if (!video.supported) videoBtn.hidden = true;
+let vidTimer = 0;
+function closeVidMenu() { document.querySelector('.vid-menu')?.remove(); }
+async function stopVideo() {
+  const r = video.active; if (!r) return;
+  clearInterval(vidTimer); videoBtn.classList.remove('rec'); videoBtn.textContent = 'VIDEO'; document.body.classList.remove('recording');
+  const { blob, ext, secs } = await r.stop();
+  if (secs < 1 || !blob.size) { vidPreview.close(); return log('✗ the clip is empty — try again', 'err'); }
+  const name = `${(($('#now-playing').textContent || 'nokt').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-${r.shape === '9:16' ? 'vertical' : 'wide'}-${stamp().slice(8)}.${ext}`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  vidPreview.result(blob, name, r.shape);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  log(`● video saved: ${name} (${Math.round(secs)} s, ${(blob.size / 1048576).toFixed(1)} MB)`, 'ok');
+}
+// the preview: what the camera sees while it records, then the finished clip to watch back
+const vidPreview = (() => {
+  let box = null, url = '';
+  const close = () => { if (url) URL.revokeObjectURL(url); url = ''; box?.remove(); box = null; };
+  const frame = (shape) => {
+    close();
+    box = document.createElement('div'); box.className = `vid-preview ${shape === '9:16' ? 'tall' : 'wide'}`;
+    box.innerHTML = '<div class="vp-head"><span class="vp-title"></span><span class="spacer"></span><button class="btn mini vp-x" title="close the preview">✕</button></div><div class="vp-view"></div><div class="vp-foot"></div>';
+    box.querySelector('.vp-x').onclick = () => (video.active ? box.classList.toggle('min') : close());
+    document.body.append(box);
+    return box;
+  };
+  return {
+    live(r) {
+      const b = frame(r.shape);
+      b.querySelector('.vp-title').textContent = '● REC';
+      b.querySelector('.vp-x').title = 'hide the preview (it keeps recording)';
+      b.querySelector('.vp-view').append(r.canvas);
+      const stop = document.createElement('button'); stop.className = 'btn mini rec-stop'; stop.textContent = '■ STOP AND SAVE'; stop.onclick = () => stopVideo();
+      b.querySelector('.vp-foot').append(stop);
+    },
+    result(blob, name, shape) {
+      const b = frame(shape);
+      url = URL.createObjectURL(blob);
+      b.querySelector('.vp-title').textContent = 'YOUR CLIP';
+      const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true; v.autoplay = true; v.loop = true; v.muted = true;  // the music is still playing: unmute to hear the clip
+      b.querySelector('.vp-view').append(v);
+      const save = document.createElement('a'); save.className = 'btn mini sig'; save.href = url; save.download = name; save.textContent = '⤓ SAVE AGAIN';
+      const note = document.createElement('span'); note.className = 'dim'; note.textContent = 'saved to your downloads';
+      b.querySelector('.vp-foot').append(note, save);
+    },
+    close,
+  };
+})();
+function startVideo(shape) {
+  closeVidMenu(); engine.resume();
+  if (!clock.playing) startTransport();
+  const r = video.start(shape);
+  videoBtn.classList.add('rec'); document.body.classList.add('recording');
+  vidPreview.live(r);
+  const tick = () => { const t = Math.floor(r.secs()); videoBtn.textContent = `VIDEO ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · STOP`; };
+  tick(); vidTimer = setInterval(() => { if (!video.active) return stopVideo(); tick(); }, 250);
+  r.done.then(() => { if (videoBtn.classList.contains('rec')) stopVideo(); });
+  log(`● recording a ${shape === '9:16' ? 'vertical' : 'wide'} video — open FULL to play with the code while it records. Press VIDEO again to stop (max 3 min).`, 'ok');
+}
+videoBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (video.active) return stopVideo();
+  if (document.querySelector('.vid-menu')) return closeVidMenu();
+  const r = videoBtn.getBoundingClientRect();
+  const menu = document.createElement('div'); menu.className = 'vid-menu';
+  const opt = (shape, label, sub) => { const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = `${label}<small>${sub}</small>`; b.onclick = () => startVideo(shape); return b; };
+  menu.append(opt('9:16', 'VERTICAL 9:16', 'reels · stories · shorts'), opt('16:9', 'WIDE 16:9', 'YouTube · desktop'));
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - 240, r.left + scrollX))}px`; menu.style.top = `${r.bottom + scrollY + 6}px`;
+  document.body.append(menu);
+  setTimeout(() => addEventListener('click', closeVidMenu, { once: true }), 0);
+};
 
 // ───────── .DRIS patches ─────────
 function snapshot() {

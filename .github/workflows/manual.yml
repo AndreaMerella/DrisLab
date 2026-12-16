@@ -1,0 +1,54 @@
+# The manual keeps itself up to date: whenever the app changes on main, this retakes the
+# pictures from the real app, commits them, and publishes NOKT-Manual.pdf next to the downloads.
+# The manual's reference tables read the app's own code at load time, so they need no step here.
+name: manual
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'src/**', 'css/**', 'brand/**', 'manual/*.html', 'manual/*.css', 'manual/*.js', 'tools/manual-shots.mjs', '.github/workflows/manual.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manual
+  cancel-in-progress: true
+
+jobs:
+  manual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Playwright
+        run: |
+          npm i --prefix "$RUNNER_TEMP/pw" playwright@1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Pictures and PDF
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          python3 -m http.server 8765 >/dev/null 2>&1 &
+          sleep 2
+          node tools/manual-shots.mjs http://localhost:8765/ --pdf "$RUNNER_TEMP/NOKT-Manual.pdf"
+      - name: Commit the new pictures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manual/shots
+          if git diff --cached --quiet; then echo "pictures unchanged"; exit 0; fi
+          git commit -m "Manual: pictures from the current app [skip ci]"
+          git pull --rebase origin main && git push origin HEAD:main
+      - name: Publish the PDF
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view app-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload app-latest "$RUNNER_TEMP/NOKT-Manual.pdf" -R "$GITHUB_REPOSITORY" --clobber
+          else
+            echo "no app-latest release yet: the PDF is published once the app builds"
+          fi

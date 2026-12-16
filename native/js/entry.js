@@ -16,7 +16,7 @@ const env = (bar, bpm, density, rot, dry, isFresh) => ({
   setBpm: dry || !isFresh ? () => {} : (n) => H().setBpm(+n),
   log: dry ? () => {} : (m) => H().log(String(m)),
 });
-const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'function' ? undefined : v)));
+const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'function' || k === 'hl' ? undefined : v)));
 
 globalThis.DRIS = {
   // compile + dry run; '' on success, else the error message. now=true replaces the program at once.

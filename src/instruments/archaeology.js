@@ -308,8 +308,8 @@ const SOURCES = {
 };
 
 // source picker groups (UI)
-const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'glitch', 'metal']]];
-const SRC_TIPS = {
+export const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'glitch', 'metal']]];
+export const SRC_TIPS = {
   rain: 'rain on leaves and glass', forest: 'wind in trees + birdsong', waves: 'surf breaking on a shore', fan: 'an old desk fan', hum: 'mains hum + relay clicks', radio: 'intercepted radio: squelch, static, garbled voices, morse',
   chord: 'a dark minor-9 synth chord', rhodes: 'two electric-piano chords', choir: 'a small vowel choir', glass: 'music-box bells',
   break: 'a swung breakbeat', jungle: 'a syncopated jungle break: ghost snares, rolls, ride (synthesised, amen-style)', glitch: 'digital failure, clicks, chirps', metal: 'FM clangs and bells',

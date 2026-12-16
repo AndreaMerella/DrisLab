@@ -12,7 +12,7 @@ const MAP = {
   SPACE: [['VERB.mix', 'lin', 0.45, 0, 0.8], ['VERB.size', 'log', 2.2], ['DLY.wet', 'lin', 0.35, 0, 0.6], ['DLY.fb', 'lin', 0.3, 0, 0.72], ['PAD.release', 'log', 2.5]],
   CHAOS: [['CHOP.depth', 'lin', 0.9], ['CHOP.drop', 'lin', 0.45, 0, 0.55], ['FOLD.amt', 'lin', 0.35, 0, 0.45], ['CRUSH.mix', 'lin', 0.25, 0, 0.45], ['STUT.len', 'log', -2.5]],
 };
-const KNOBS = [
+export const KNOBS = [
   ['MOOD', 'dark ↔ bright', 'how bright the chords, filters and hits are'],
   ['DENSITY', 'sparse ↔ busy', 'how many notes play — low thins the pattern, high adds ghost notes'],
   ['SPACE', 'dry ↔ huge', 'reverb, echoes and how long chords ring'],
