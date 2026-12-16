@@ -176,6 +176,7 @@ function newCycle(bar, step) {
 }
 
 function dispatch(ev, t, dur) {
+  if (ev.hl && !S.brk) engine.at(t, () => editor.glow(ev.hl[0], ev.hl[1], ev.hl[2]));
   if (ev.kind === 'set') return engine.at(t, () => { try { params.set(ev.key, ev.val); } catch (e) { warnOnce(e.message); } });
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
   if (ev.kind === 'source') return engine.at(t, () => {

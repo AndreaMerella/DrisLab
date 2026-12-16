@@ -63,6 +63,7 @@ export function parsePattern(src) {
   if (Array.isArray(src)) src = src.map((v) => (v ? 'x' : '.')).join(' ');   // euclidean() arrays
   src = String(src);
   if (patCache.has(src)) return patCache.get(src);
+  const spans = [...src.matchAll(/[^\s|]+/g)].map((m) => [m.index, m[0].length]);   // where each token sits (the editor lights it up)
   const steps = src.replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean).map((t) => {
     const m = TOKEN.exec(t);
     if (!m) throw new Error(`bad pattern token "${t}" in '${src}'`);
@@ -76,6 +77,7 @@ export function parsePattern(src) {
       prob: t.includes('?') ? (m[3] != null ? +m[3] : 0.5) : 1,
     };
   });
+  steps.spans = spans; steps.src = src;
   patCache.set(src, steps);
   return steps;
 }
@@ -99,10 +101,11 @@ export function runCycle(fn, env) {
     // is a 16th slice of the sample, played on that step (re-pitched to the tempo unless fit: false)
     slices(pattern, opts = {}) { const { voice = 'HIT', ...o } = opts; seqs.push({ target: up(voice), steps: parsePattern(pattern), opts: { ...o, sliced: true } }); },
     chords(prog, opts = {}) {
-      const list = [];
-      for (const t of String(prog).replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean)) {
+      const list = [], psrc = String(prog);
+      for (const m of psrc.matchAll(/[^\s|]+/g)) {
+        const t = m[0];
         if ('-_~'.includes(t)) { if (list.length) list[list.length - 1].n++; }
-        else { if (env.checkChord) env.checkChord(t); list.push({ name: t, n: 1 }); }
+        else { if (env.checkChord) env.checkChord(t); list.push({ name: t, n: 1, hl: [psrc, m.index, t.length] }); }
       }
       const per = Math.max(0.25, opts.bars || 1), rhythm = opts.rhythm ? parsePattern(opts.rhythm) : null;
       const { rhythm: _r, bars: _b, gate = rhythm ? 0.8 : 1, ...rest } = opts;
@@ -113,9 +116,9 @@ export function runCycle(fn, env) {
           const len = 16 / rhythm.length;
           for (let b = 0; b < span; b += 16) rhythm.forEach((tok, i) => {
             if (!tok || b + i * len >= span || Math.random() >= tok.prob) return;
-            events.push({ pos: pos + b + i * len, target: 'PAD', opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1) } });
+            events.push({ pos: pos + b + i * len, target: 'PAD', hl: c.hl, opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1) } });
           });
-        } else events.push({ pos, target: 'PAD', opts: { vel: 0.8, ...rest, chord: c.name, steps: span * gate } });
+        } else events.push({ pos, target: 'PAD', hl: c.hl, opts: { vel: 0.8, ...rest, chord: c.name, steps: span * gate } });
         pos += span;
       }
       chordEnd = Math.max(chordEnd, pos);
@@ -193,11 +196,12 @@ export function runCycle(fn, env) {
         }
         if (Math.random() >= tok.prob) continue;
         if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) continue;
+        const sp = s.steps.spans && s.steps.spans[(i + rot) % n], hl = sp ? [s.steps.src, sp[0], sp[1]] : undefined;
         for (let r = 0; r < tok.ratchet; r++) {
           const sl = s.opts.sliced;
           events.push({
             pos: b * 16 + i * len + (r * len) / tok.ratchet,
-            target: s.target,
+            target: s.target, hl,
             opts: sl
               ? { ...s.opts, slice: tok.pitch, vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: len / tok.ratchet }
               : { ...s.opts, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: len / tok.ratchet },

@@ -244,3 +244,11 @@ html[data-theme] .btn.nudge:not(#bounce):not(#mic) { animation: nudge-btn 2.8s e
 html[data-theme] .knob.nudge .k-tick { animation: nudge-tick 2.8s ease-in-out infinite; }
 html[data-theme] #bounce.nudge::before, html[data-theme] #mic.nudge::before { animation: nudge-dot 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { html[data-theme] .nudge, html[data-theme] .nudge::before, html[data-theme] .nudge .k-tick { animation: none !important; } }
+
+/* the playhead in the code: each pattern step glows softly behind its character as it sounds */
+.glow-layer { position: absolute; inset: 0; padding: 10px 12px; overflow: hidden; pointer-events: none; font: inherit; }
+.glow-layer > div { position: relative; font: 12px/1.6 var(--mono); }
+.glow-layer i { position: absolute; border-radius: 3px; background: var(--glow-c); animation: codeglow 0.42s ease-out forwards; }
+@keyframes codeglow { from { opacity: 0.9; } to { opacity: 0; } }
+@media (max-width: 760px) { .glow-layer > div { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .glow-layer i { animation-duration: 0.2s; } }

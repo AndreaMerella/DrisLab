@@ -27,6 +27,10 @@ export class Editor {
     this.gutter = root.querySelector('.gutter');
     this.hl = root.querySelector('.hl');
     this.ta = root.querySelector('textarea');
+    // the playhead in the code: a soft light behind each pattern step as it sounds
+    this.glowLayer = document.createElement('div'); this.glowLayer.className = 'glow-layer'; this.glowLayer.setAttribute('aria-hidden', 'true');
+    this.glowIn = document.createElement('div'); this.glowLayer.append(this.glowIn);
+    this.hl.before(this.glowLayer);
     this.onEval = onEval;
     this.ta.addEventListener('input', () => this.refresh());
     this.ta.addEventListener('scroll', () => this._sync());
@@ -37,11 +41,43 @@ export class Editor {
   set value(v) { this.ta.value = v; this.refresh(); }
   refresh() {
     this.hl.innerHTML = highlight(this.ta.value);
+    this._lits = null; this._lh = 0;
     const n = this.ta.value.split('\n').length;
     if (n !== this._n) { this._n = n; this.gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
     this._sync();
   }
-  _sync() { this.hl.scrollTop = this.ta.scrollTop; this.hl.scrollLeft = this.ta.scrollLeft; this.gutter.scrollTop = this.ta.scrollTop; }
+  _sync() {
+    this.hl.scrollTop = this.ta.scrollTop; this.hl.scrollLeft = this.ta.scrollLeft; this.gutter.scrollTop = this.ta.scrollTop;
+    this.glowIn.style.transform = `translate(${-this.ta.scrollLeft}px, ${-this.ta.scrollTop}px)`;
+  }
+  // string literals in the code → where their content starts (rebuilt when the text changes)
+  _literals() {
+    if (this._lits) return this._lits;
+    const v = this.ta.value, lits = new Map(), lineStarts = [0];
+    for (let i = 0; i < v.length; i++) if (v[i] === '\n') lineStarts.push(i + 1);
+    for (const m of v.matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
+      const at = m.index + 1;
+      if (!lits.has(m[2])) lits.set(m[2], []);
+      lits.get(m[2]).push(at);
+    }
+    return (this._lits = { lits, lineStarts });
+  }
+  // light up characters [start, start+len) of every literal whose content is `src`
+  glow(src, start, len) {
+    if (!this.root.offsetParent) return;   // code view hidden: nothing to light
+    const { lits, lineStarts } = this._literals(), at = lits.get(src);
+    if (!at) return;
+    const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
+    for (const p of at) {
+      const abs = p + start;
+      let ln = 0, lo = 0, hi = lineStarts.length - 1;
+      while (lo <= hi) { const mid = (lo + hi) >> 1; if (lineStarts[mid] <= abs) { ln = mid; lo = mid + 1; } else hi = mid - 1; }
+      const g = document.createElement('i');
+      g.style.cssText = `left:${abs - lineStarts[ln]}ch;top:${ln * lh}px;width:${len}ch;height:${lh}px`;
+      this.glowIn.append(g);
+      setTimeout(() => g.remove(), 420);
+    }
+  }
   flash(cls) {
     this.root.classList.remove('ok', 'err', 'queued'); void this.root.offsetWidth;
     this.root.classList.add(cls);
