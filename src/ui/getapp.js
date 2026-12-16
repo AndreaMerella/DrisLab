@@ -1,61 +1,78 @@
-// GET THE APP (plugin + desktop app downloads) and ⤓ INSTALL (this site as an installable app).
+// INSTALL: one place for every way to keep NOKT.
+//   · on this device: add it to the home screen / dock (the site as an app: own icon, full screen, offline)
+//   · for the studio: the plugin (VST3 · AU) and the desktop app, as installers
 import { h } from './drag.js';
 
 const REL = 'https://github.com/AndreaMerella/NOKT/releases';
 const FILE = (os) => `${REL}/download/app-latest/NOKT-${os}.zip`;
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);   // iPadOS says "Macintosh"
+const ANDROID = /Android/i.test(UA);
+const PHONE = IOS || ANDROID;
+const SAFARI_MAC = !IOS && /Macintosh/.test(UA) && /Safari/.test(UA) && !/Chrome|Chromium|Edg|Firefox/.test(UA);
+let prompt = null, log = () => {};
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 function guessOS() {
-  const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent;
-  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) return 'phone';
-  if (/Mac/i.test(p)) return 'macOS';
+  const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || UA;
   if (/Win/i.test(p)) return 'Windows';
-  if (/Linux/i.test(p)) return 'Linux';
+  if (/Linux/i.test(p) && !ANDROID) return 'Linux';
   return 'macOS';
 }
 
+// how to put the web version on this device, in this browser
+function homeScreen(close) {
+  const box = h('div', { class: 'dl mine' }, h('div', { class: 'dl-top' }, h('b', {}, PHONE ? 'ON THIS PHONE' : 'ON THIS COMPUTER')));
+  if (installed()) { box.append(h('p', {}, 'NOKT is installed here: open it from its icon.')); return box; }
+  box.append(h('p', {}, 'Keep NOKT as an app: its own icon, full screen, no browser bars, and it works offline. Free, nothing to sign up for.'));
+  if (prompt) {
+    box.append(h('button', { class: 'btn big sig', onclick: async () => { prompt.prompt(); const r = await prompt.userChoice; prompt = null; if (r.outcome === 'accepted') close(); } }, '⤓ INSTALL NOKT'));
+  } else if (IOS) {
+    box.append(h('ol', { class: 'how-install' }, h('li', {}, 'Tap ', h('b', {}, 'Share'), ' (the square with the arrow) in Safari.'), h('li', {}, 'Choose ', h('b', {}, 'Add to Home Screen'), '.'), h('li', {}, 'Open NOKT from its new icon.')));
+    if (!/Safari/.test(UA) || /CriOS|FxiOS|EdgiOS/.test(UA)) box.append(h('p', { class: 'fine' }, 'In Chrome or another browser on iPhone, look for the same Share button, or open this page in Safari.'));
+  } else if (ANDROID) {
+    box.append(h('ol', { class: 'how-install' }, h('li', {}, 'Open the browser menu ', h('b', {}, '⋮'), '.'), h('li', {}, 'Choose ', h('b', {}, 'Install app'), ' or ', h('b', {}, 'Add to Home screen'), '.')));
+  } else if (SAFARI_MAC) {
+    box.append(h('ol', { class: 'how-install' }, h('li', {}, 'In Safari, choose ', h('b', {}, 'File › Add to Dock'), '.')));
+  } else {
+    box.append(h('p', { class: 'fine' }, 'In Chrome or Edge, click the install icon at the right of the address bar. Firefox can’t install web apps; use the download below instead.'));
+  }
+  return box;
+}
+
+const STEPS = {
+  macOS: 'Unzip and open “Install NOKT.pkg”. If macOS can’t verify the developer: System Settings › Privacy & Security › Open Anyway.',
+  Windows: 'Unzip and open “NOKT Setup.exe”. If SmartScreen appears: More info › Run anyway.',
+  Linux: 'Unzip and run ./install.sh. VST3 and the app (x86-64).',
+};
+
 export function showGetApp() {
   const os = guessOS();
-  const card = (name, what, steps) => h('div', { class: 'dl' + (os === name ? ' mine' : '') },
-    h('div', { class: 'dl-top' }, h('b', {}, name), os === name ? h('span', { class: 'fine' }, 'your computer') : null),
-    h('p', {}, what),
-    h('a', { class: 'btn big' + (os === name ? ' sig' : ''), href: FILE(name), download: '' }, `⤓ DOWNLOAD FOR ${name.toUpperCase()}`),
-    h('p', { class: 'fine' }, steps));
-  const close = () => box.remove();
-  const box = h('div', { class: 'overlay getapp', role: 'dialog', 'aria-label': 'Get the app', onclick: (e) => e.target === box && close() },
+  const close = () => { box.remove(); removeEventListener('keydown', esc, true); };
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  const dl = (name) => h('a', { class: 'btn' + (!PHONE && os === name ? ' big sig' : ''), href: FILE(name), download: '' }, `⤓ ${name.toUpperCase()}`);
+  const studio = h('div', { class: 'dl' },
+    h('div', { class: 'dl-top' }, h('b', {}, 'PLUGIN + DESKTOP APP'), h('span', { class: 'fine' }, 'for computers')),
+    h('p', {}, 'The same instrument inside your DAW (VST3, and AU on macOS): it follows the song’s tempo, its knobs can be automated, MIDI plays it. Plus a desktop app for your audio interface.'),
+    h('div', { class: 'dl-btns' }, ...(PHONE ? ['macOS', 'Windows', 'Linux'] : [os, ...['macOS', 'Windows', 'Linux'].filter((x) => x !== os)]).map(dl)),
+    h('p', { class: 'fine' }, PHONE ? 'Open this page on your computer to download the plugin.' : STEPS[os]));
+  const box = h('div', { class: 'overlay getapp', role: 'dialog', 'aria-label': 'Install NOKT', onclick: (e) => e.target === box && close() },
     h('div', { class: 'card wide' },
       h('div', { class: 'brand big' }, document.querySelector('.top .brand .logo').cloneNode(true)),
-      h('p', { class: 'lead' }, 'The browser is the quickest way to play. The download is for the studio: the same instrument as a plugin inside your DAW, and a desktop app.'),
-      h('div', { class: 'dl-why' },
-        h('div', {}, h('b', {}, 'PLUGIN'), ' AU + VST3 for Logic, Ableton, Bitwig, Reaper, FL Studio… It follows the song’s tempo, its knobs can be automated, MIDI plays it.'),
-        h('div', {}, h('b', {}, 'APP'), ' your audio interface, mic in, the MIXER console, renders straight to a folder, no browser, works offline.'),
-        h('div', {}, h('b', {}, 'SAME CODE'), ' presets, scenes and .dris files move between the browser, the app and the plugin.')),
-      h('div', { class: 'dl-grid' },
-        card('macOS', 'Apple Silicon + Intel. AU (Logic, GarageBand), VST3 and the app.',
-          'Not notarised yet: after unzipping, run once in Terminal  xattr -dr com.apple.quarantine "NOKT.app" (same for the .vst3 / .component). Plugins go in ~/Library/Audio/Plug-Ins/.'),
-        card('Windows', 'VST3 and the app (64-bit).',
-          'Copy NOKT.vst3 to C:\\Program Files\\Common Files\\VST3. SmartScreen: More info → Run anyway (not code-signed yet).'),
-        card('Linux', 'VST3 and the app (x86-64).', 'Copy NOKT.vst3 to ~/.vst3. INSTALL.txt in the zip has the details.')),
-      os === 'phone' ? h('p', { class: 'fine' }, 'On a phone? Use ⤓ INSTALL (or Share → Add to Home Screen) to keep NOKT as an app. The plugin is for computers.') : null,
-      h('div', { class: 'row' }, h('a', { class: 'btn', href: REL, target: '_blank', rel: 'noopener' }, 'ALL RELEASES ↗'), h('a', { class: 'btn', href: 'manual/', target: '_blank', rel: 'noopener' }, 'MANUAL'), h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: close }, 'CLOSE'))));
+      h('div', { class: 'dl-grid' }, homeScreen(close), studio),
+      h('p', { class: 'fine' }, 'Presets, scenes and .dris files move freely between the browser, the app and the plugin.'),
+      h('div', { class: 'row' }, h('a', { class: 'btn', href: 'manual/', target: '_blank', rel: 'noopener' }, 'MANUAL'), h('a', { class: 'btn', href: REL, target: '_blank', rel: 'noopener' }, 'ALL RELEASES ↗'), h('span', { class: 'spacer' }), h('button', { class: 'btn ghost', onclick: close }, '✕'))));
   document.body.append(box);
-  const esc = (e) => { if (e.key === 'Escape') { close(); removeEventListener('keydown', esc, true); } };
   addEventListener('keydown', esc, true);
 }
 
-// ⤓ INSTALL: Chrome/Edge/Android give us a prompt to show; iOS Safari only has Share → Add to Home Screen
-export function setupInstall(btn, log) {
-  let prompt = null;
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (standalone) return;
-  if (ios) btn.hidden = false;
-  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; btn.hidden = false; });
-  addEventListener('appinstalled', () => { btn.hidden = true; log('NOKT is installed — open it from its icon', 'ok'); });
-  btn.onclick = async () => {
-    if (prompt) { prompt.prompt(); await prompt.userChoice; prompt = null; return; }
-    if (ios) log('on iPhone / iPad: tap Share, then "Add to Home Screen"', 'warn');
-  };
+// the browser's own install prompt (Chrome, Edge, Android), kept for the INSTALL window; offline mode via the service worker
+export function setupInstall(_btn, logFn) {
+  log = logFn || log;
+  if (_btn) _btn.hidden = true;   // one INSTALL button now: #getapp
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; });
+  addEventListener('appinstalled', () => { prompt = null; log('NOKT is installed — open it from its icon', 'ok'); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[dris] offline mode unavailable', e));
+    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[nokt] offline mode unavailable', e));
   }
 }
