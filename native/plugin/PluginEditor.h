@@ -28,6 +28,13 @@ struct Look : juce::LookAndFeel_V4 {
   void drawLinearSlider(juce::Graphics&, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider&) override;
 };
 
+// NOKT's code colouring (same as the web editor): comments, strings (patterns), verbs, numbers
+struct NoktTokeniser : juce::CodeTokeniser {
+  enum { Comment, String, Verb, Number, Other };
+  int readNextToken(juce::CodeDocument::Iterator& it) override;
+  juce::CodeEditorComponent::ColourScheme getDefaultColourScheme() override { return {}; }
+};
+
 struct SceneButton : juce::TextButton {
   int index = 0;
   std::function<void(int, bool shift)> onPress;
@@ -107,7 +114,7 @@ class DrisEditor : public juce::AudioProcessorEditor, private juce::Timer, priva
   juce::OwnedArray<juce::AudioProcessorValueTreeState::SliderAttachment> knobAtt;
   std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> brkAtt;
   juce::CodeDocument doc;
-  juce::CPlusPlusCodeTokeniser tok;
+  drisui::NoktTokeniser tok;
   std::unique_ptr<juce::CodeEditorComponent> code;
   juce::TextEditor log;
   juce::ComboBox renderBars;

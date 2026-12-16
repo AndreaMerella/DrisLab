@@ -365,10 +365,9 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   code->setFont(look.mono(14.f));
   code->setTabSize(2, true);
   code->setLineNumbersShown(true);
-  juce::CodeEditorComponent::ColourScheme cs;
+  juce::CodeEditorComponent::ColourScheme cs;   // order = NoktTokeniser's token types
   for (auto [name, col] : std::initializer_list<std::pair<const char*, juce::Colour>>{
-           {"Error", ACC}, {"Comment", DIM}, {"Keyword", ACC}, {"Operator", FG}, {"Identifier", FG}, {"Integer", juce::Colour(0xff2d5bd0)},
-           {"Float", juce::Colour(0xff2d5bd0)}, {"String", juce::Colour(0xff8a5d00)}, {"Bracket", FG}, {"Punctuation", FG}, {"Preprocessor Text", FG}})
+           {"Comment", DIM}, {"String", juce::Colour(0xff4a5157)}, {"Verb", FG}, {"Number", juce::Colour(0xff4a5157)}, {"Other", juce::Colour(0xff30353a)}})
     cs.set(name, col);
   code->setColourScheme(cs);
   addChildComponent(*code);
@@ -487,6 +486,39 @@ void LearnLayer::mouseDown(const juce::MouseEvent& e) {
   if (t < 0) return;
   if (e.mods.isPopupMenu()) { if (onForget) onForget(t); } else if (onArm) onArm(t);
   repaint();
+}
+}  // namespace drisui
+
+namespace drisui {
+// the verbs of src/lang.js (VERBS)
+static bool isVerb(const juce::String& w) {
+  static const juce::StringArray v{"seq", "p", "hit", "chords", "slices", "set", "mix", "source", "rule", "mutate", "every", "bar",
+                                   "noise", "play", "synth", "tone", "radio", "say", "bpm", "tempo", "beat", "wait", "loop",
+                                   "rand", "choose", "prob", "euclidean", "sine", "log"};
+  return v.contains(w);
+}
+int NoktTokeniser::readNextToken(juce::CodeDocument::Iterator& it) {
+  it.skipWhitespace();
+  const auto c = it.peekNextChar();
+  if (c == 0) return Other;
+  if (c == '/') {
+    it.skip();
+    if (it.peekNextChar() == '/') { it.skipToEndOfLine(); return Comment; }
+    return Other;
+  }
+  if (c == '\'' || c == '"' || c == '`') {
+    it.skip();
+    for (juce::juce_wchar d; (d = it.peekNextChar()) != 0;) { it.skip(); if (d == '\\') { it.skip(); continue; } if (d == c || d == '\n') break; }
+    return String;
+  }
+  if (juce::CharacterFunctions::isDigit(c)) { while (juce::CharacterFunctions::isDigit(it.peekNextChar()) || it.peekNextChar() == '.') it.skip(); return Number; }
+  if (juce::CharacterFunctions::isLetter(c) || c == '_') {
+    juce::String w;
+    while (juce::CharacterFunctions::isLetterOrDigit(it.peekNextChar()) || it.peekNextChar() == '_') w += juce::String::charToString(it.nextChar());
+    return isVerb(w) ? Verb : Other;
+  }
+  it.skip();
+  return Other;
 }
 }  // namespace drisui
 
