@@ -31,7 +31,7 @@ export function createVideo({ engine, editor, info }) {
 
     // code layout: soft-wrap long lines, pick the biggest font that fits the code area
     let layout = null, laidFor = '';
-    const codeBox = tall ? { x: 72, y: 250, w: W - 144, h: 1180 } : { x: 90, y: 110, w: 1180, h: 860 };
+    const codeBox = tall ? { x: 72, y: 290, w: W - 144, h: 1140 } : { x: 90, y: 110, w: 1180, h: 860 };
     // where each line breaks into rows: at the last space that fits, so words stay whole
     const breaksOf = (text, cols) => {
       const b = [0];
@@ -66,8 +66,8 @@ export function createVideo({ engine, editor, info }) {
       if (logo.complete && logo.naturalWidth) { const lw = tall ? 300 : 260; g.drawImage(logo, tall ? 72 : W - 90 - lw, tall ? 90 : 110, lw, lw * 116 / 507); }
       g.fillStyle = PAL.fg; g.font = `600 ${tall ? 40 : 34}px ${mono}`;
       g.textBaseline = 'alphabetic';
-      if (tall) { g.fillText(head.name, 72, 205); g.fillStyle = PAL.dim; g.font = `${32}px ${mono}`; g.textAlign = 'right'; g.fillText(`${head.bpm} BPM`, W - 72, 205); g.textAlign = 'left'; }
-      else { g.fillText(head.name, 1350, 250); g.fillStyle = PAL.dim; g.font = `30px ${mono}`; g.fillText(`${head.bpm} BPM · BAR ${head.bar}`, 1350, 300); }
+      if (tall) { g.fillText(head.name, 72, 205); g.fillStyle = PAL.dim; g.font = `${32}px ${mono}`; g.textAlign = 'right'; g.fillText(`${head.bpm} BPM`, W - 72, 205); g.textAlign = 'left'; if (head.by) g.fillText(head.by, 72, 248); }
+      else { g.fillText(head.name, 1350, 250); g.fillStyle = PAL.dim; g.font = `30px ${mono}`; g.fillText(`${head.bpm} BPM · BAR ${head.bar}`, 1350, 300); if (head.by) g.fillText(head.by, 1350, 345); }
       // code, with the glows behind it
       g.save(); g.beginPath(); g.rect(codeBox.x - 12, codeBox.y - 8, codeBox.w + 24, codeBox.h + 16); g.clip();
       g.font = `${L.fs}px ${mono}`; g.textBaseline = 'top';

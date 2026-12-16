@@ -385,9 +385,11 @@ micRadio.onclick = () => { engine.setMicRadio(!engine.micRadio); showRadio(); lo
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
 
 // ───────── ● VIDEO: a clip of the code playing, with the sound ─────────
+// your own title and credit line on the clip (blank title = the preset's name), kept between sessions
+const vidText = () => { try { return JSON.parse(localStorage.getItem('dris:vid') || '{}'); } catch (_) { return {}; } };
 const video = createVideo({
   engine, editor,
-  info: () => ({ name: $('#now-playing').textContent || 'NOKT', bpm: Math.round(clock.bpm), bar: Math.floor(clock.step / 16) + 1, step: clock.step,
+  info: () => ({ name: (vidText().title || $('#now-playing').textContent || 'NOKT').toUpperCase(), by: vidText().by, bpm: Math.round(clock.bpm), bar: Math.floor(clock.step / 16) + 1, step: clock.step,
     url: location.protocol === 'https:' ? (location.host + location.pathname).replace(/\/(index\.html)?$/, '') : '' }),
 });
 const videoBtn = $('#video');
@@ -399,7 +401,7 @@ async function stopVideo() {
   clearInterval(vidTimer); videoBtn.classList.remove('rec'); videoBtn.textContent = 'VIDEO'; document.body.classList.remove('recording');
   const { blob, ext, secs } = await r.stop();
   if (secs < 1 || !blob.size) { vidPreview.close(); return log('✗ the clip is empty — try again', 'err'); }
-  const name = `${(($('#now-playing').textContent || 'nokt').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-${r.shape === '9:16' ? 'vertical' : 'wide'}-${stamp().slice(8)}.${ext}`;
+  const name = `${((vidText().title || $('#now-playing').textContent || 'nokt').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-${r.shape === '9:16' ? 'vertical' : 'wide'}-${stamp().slice(8)}.${ext}`;
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
   vidPreview.result(blob, name, r.shape);
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -457,7 +459,15 @@ videoBtn.onclick = (e) => {
   const r = videoBtn.getBoundingClientRect();
   const menu = document.createElement('div'); menu.className = 'vid-menu';
   const opt = (shape, label, sub) => { const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = `${label}<small>${sub}</small>`; b.onclick = () => startVideo(shape); return b; };
-  menu.append(opt('9:16', 'VERTICAL 9:16', 'reels · stories · shorts'), opt('16:9', 'WIDE 16:9', 'YouTube · desktop'));
+  const field = (key, label, ph) => {
+    const l = document.createElement('label'); l.className = 'vid-field'; l.textContent = label;
+    const i = document.createElement('input'); i.type = 'text'; i.maxLength = 40; i.placeholder = ph; i.value = vidText()[key] || ''; i.spellcheck = false;
+    i.oninput = () => { const v = vidText(); v[key] = i.value.trim(); localStorage.setItem('dris:vid', JSON.stringify(v)); };
+    l.append(i); return l;
+  };
+  menu.onclick = (ev) => ev.stopPropagation();   // typing in the fields keeps the menu open
+  menu.append(field('title', 'TITLE', $('#now-playing').textContent || 'the preset name'), field('by', 'CREDIT', 'your name or @handle'),
+    opt('9:16', 'VERTICAL 9:16', 'reels · stories · shorts'), opt('16:9', 'WIDE 16:9', 'YouTube · desktop'));
   menu.style.left = `${Math.max(8, Math.min(innerWidth - 240, r.left + scrollX))}px`; menu.style.top = `${r.bottom + scrollY + 6}px`;
   document.body.append(menu);
   setTimeout(() => addEventListener('click', closeVidMenu, { once: true }), 0);
