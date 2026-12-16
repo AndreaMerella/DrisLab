@@ -116,7 +116,7 @@ a mapped control while learning to forget it. Mappings are kept in the browser.
 ### Native edition (optional): plugin + app
 
 The browser version needs no install. If you want more, [`native/`](native/README.md) has
-the same instrument as a **VST3 / AU plugin** (Ableton, Logic, Bitwig, Reaper …), a
+the same instrument as a **VST3 / AU plugin** for any DAW, a
 **standalone app** and a **command-line renderer**. It follows your DAW's tempo, its knobs
 can be automated, MIDI plays it, and RENDER drops WAVs straight into your project.
 The plugin runs this repo's own `lang.js` and `presets.js`, so code and presets work the same
