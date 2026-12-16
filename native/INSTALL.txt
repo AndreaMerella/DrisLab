@@ -56,6 +56,11 @@ FILES
   there too (midi.json).
 
 
+MANUAL
+  The illustrated manual, always matching the latest version:
+  andreamerella.github.io/NOKT/manual  (also as a PDF next to the downloads)
+
+
 VISUALS
   For visuals to go with your sets, try VNGRD, a live visual instrument.
   Load a NOKT recording and the picture follows its beat.

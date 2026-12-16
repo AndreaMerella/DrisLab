@@ -12,3 +12,4 @@ NOKT for Windows: how to install
 4. Rescan plug-ins in your DAW. NOKT appears as an instrument.
 
 The full guide (MIDI, shortcuts, files) is in "NOKT guide.txt".
+The illustrated manual: andreamerella.github.io/NOKT/manual

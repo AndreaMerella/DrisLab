@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOKT Manual</title>
+<meta name="description" content="The NOKT manual: every control, the code, MIDI, recording and the plugin.">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="manual.css">
+<script type="module" src="manual.js"></script>
+</head>
+<body>
+
+<nav class="toc" aria-label="Contents">
+  <a class="toc-logo" href="#top"><img src="../brand/nokt-logo-dark.svg" alt="NOKT"></a>
+  <ol id="toc"></ol>
+  <p class="toc-foot"><a href="../">Open NOKT</a><a href="#" id="print">Save as PDF</a></p>
+</nav>
+
+<main id="top">
+
+<header class="cover">
+  <img class="cover-logo" src="../brand/nokt-logo-dark.svg" alt="NOKT">
+  <h1>Manual</h1>
+  <p class="lede">NOKT turns one sound into a band. A rain recording, a chord, a breakbeat or your own voice becomes a kick, a drum hit, a melody and a texture, played by a short score you can rewrite while it plays.</p>
+  <p class="build" id="build">The pictures in this manual are taken from the current version of NOKT.</p>
+  <figure class="shot wide" data-shot="main" data-legend="window"><img src="shots/main.png" alt="The NOKT window in the SIMPLE view, playing the preset NIGHT BUS 170"></figure>
+</header>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="start">
+<h2>Getting started</h2>
+
+<p>NOKT runs in three places. They share the same sound engine and the same files, so a piece started in one opens in the others.</p>
+
+<dl class="defs">
+  <dt>In the browser</dt>
+  <dd>Open the NOKT page in Chrome, Edge, Safari or Firefox. Nothing to install. On a phone or tablet, <span class="ui">⤓ INSTALL</span> (shown when your browser supports it) adds NOKT to the home screen; it then works offline.</dd>
+  <dt>As a desktop app</dt>
+  <dd>The standalone app plays through your audio interface with lower latency than a browser and saves to your Music folder.</dd>
+  <dt>As a plugin</dt>
+  <dd>VST3 on macOS and Windows, AU on macOS. NOKT plays in time with your DAW's transport and tempo, and every macro and scene can be automated or played from MIDI.</dd>
+</dl>
+
+<h3>Installing the app and the plugin</h3>
+<ol class="steps">
+  <li>In NOKT, press <span class="ui">GET THE APP</span> and download the file for your system.</li>
+  <li>Unzip it and open <b>START HERE</b>.</li>
+  <li>On macOS, open <b>Install NOKT.pkg</b>. On Windows, open <b>NOKT Setup.exe</b>. On Linux, run <code>install.sh</code>.</li>
+  <li>Rescan plugins in your DAW. NOKT appears under instruments.</li>
+</ol>
+<p class="note">Current builds are not yet signed with an Apple or Microsoft certificate. On macOS, if the system refuses to open the installer, right-click it and choose <b>Open</b>. On Windows, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+
+<h3>The first minute</h3>
+<ol class="steps">
+  <li>Pick a <span class="ui">STYLE</span>, then a preset next to it.</li>
+  <li>Press <span class="ui">▶ PLAY</span> or the space bar.</li>
+  <li>Turn the four knobs. Nothing you do can break the piece: double-click a knob to return it to the preset.</li>
+  <li>Press <span class="ui">BOUNCE WAV</span> to record what you hear. Press it again to stop. The recording lands in <span class="ui">TAPES</span>.</li>
+</ol>
+<p>While you work, one control at a time breathes slowly. It is the next useful step; ignore it if you already know where you are going.</p>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="window">
+<h2>The window</h2>
+<p>NOKT has two views. <span class="ui">SIMPLE</span> shows what you need to play: styles, sources, four knobs, live scenes and recording. <span class="ui">FULL</span> adds the sample editor, the four voices and the code. Press <kbd>V</kbd> to switch.</p>
+
+<ol class="legend" data-for="main">
+  <li data-mark="view"><span class="ui">SIMPLE</span> <span class="ui">FULL</span> switch views.</li>
+  <li data-mark="transport"><span class="ui">▶ PLAY</span> and <span class="ui">■ STOP</span>.</li>
+  <li data-mark="bpm">Tempo. Type a value or use the three quick tempos next to it.</li>
+  <li data-mark="drift"><span class="ui">DRIFT</span> adds tape wobble: pitch wow, loose timing, a wandering top end. <span class="ui">SPACE</span> sets how much goes into the master room.</li>
+  <li data-mark="auto"><span class="ui">AUTO-MUTATE</span> lets the piece change its own patch slowly as it plays. <span class="ui">⟁</span> mutates once, now.</li>
+  <li data-mark="sync"><span class="ui">SYNC</span> shares the tempo with other open NOKT tabs and MIDI clock. See <a href="#sync">Sync</a>.</li>
+  <li data-mark="mic"><span class="ui">MIC IN</span> plays your microphone live over the music and records it.</li>
+  <li data-mark="midi"><span class="ui">MIDI</span> maps a controller to any knob or button.</li>
+  <li data-mark="bounce"><span class="ui">BOUNCE WAV</span> records exactly what you hear.</li>
+  <li data-mark="video"><span class="ui">VIDEO</span> records a clip of the code playing, with the sound.</li>
+  <li data-mark="save"><span class="ui">SAVE</span> and <span class="ui">OPEN</span> a <code>.dris</code> file: sound, patch and code together.</li>
+  <li data-mark="getapp"><span class="ui">GET THE APP</span>: the desktop app and the plugin.</li>
+  <li data-mark="theme">Colour scheme: lab console, night receiver, tape room.</li>
+  <li data-mark="help"><span class="ui">? HELP</span> starts a short tour of the window.</li>
+  <li data-mark="scope">The output scope.</li>
+  <li data-mark="genres"><span class="ui">STYLE</span>: the seven styles.</li>
+  <li data-mark="presets">The presets of the chosen style, and <span class="ui">⚄ RANDOM</span>, which writes a new piece in that style.</li>
+  <li data-mark="source"><span class="ui">SOURCE</span>: the sound everything is made from.</li>
+  <li data-mark="knobs">The four macro knobs.</li>
+  <li data-mark="export"><span class="ui">EXPORT LOOP</span>: a seamless loop of 4 to 32 bars as a WAV.</li>
+  <li data-mark="scenes"><span class="ui">LIVE</span>: scenes, <span class="ui">BREAK</span> and <span class="ui">CHAIN</span>.</li>
+  <li data-mark="tapes"><span class="ui">TAPES</span>: everything you record.</li>
+</ol>
+
+<h3>The FULL view</h3>
+<figure class="shot wide" data-shot="full"><img src="shots/full.png" alt="The FULL view: sample editor, voices, patch and code"></figure>
+<ol class="legend" data-for="full">
+  <li data-mark="edit"><span class="ui">EDIT SAMPLE</span>: tools that reshape the source. They never destroy it; <span class="ui">RESET</span> returns to the original.</li>
+  <li data-mark="wave">The source as a waveform, with each voice's slice marked, and its spectrum on the right. Drag on the waveform to move the selected voice; click a peak in the spectrum to tune <span class="ui">BAND</span> to it.</li>
+  <li data-mark="voices">The four voices. Drag any number up or down; hold <kbd>Shift</kbd> for fine steps; double-click to reset.</li>
+  <li data-mark="patch"><span class="ui">PATCH</span>: how the voices run through the effects.</li>
+  <li data-mark="code"><span class="ui">CODE</span>: the score. It lights up as it plays.</li>
+  <li data-mark="how"><span class="ui">HOW TO CODE</span>: a plain-language guide and one-click recipes.</li>
+  <li data-mark="back"><span class="ui">◂ BACK</span> returns to the last code that played.</li>
+  <li data-mark="explain">This line: what the line under the cursor does.</li>
+  <li data-mark="steps">The bar counter and the 16 steps of the bar.</li>
+</ol>
+
+<h3>Colour schemes</h3>
+<div class="looks">
+  <figure class="shot" data-shot="look-console"><img src="shots/look-console.png" alt="Lab console"><figcaption>Lab console</figcaption></figure>
+  <figure class="shot" data-shot="look-receiver"><img src="shots/look-receiver.png" alt="Night receiver"><figcaption>Night receiver</figcaption></figure>
+  <figure class="shot" data-shot="look-tape"><img src="shots/look-tape.png" alt="Tape room"><figcaption>Tape room</figcaption></figure>
+</div>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="sound">
+<h2>Making sound</h2>
+
+<h3>Styles and presets</h3>
+<p>Each style is a family of presets with its own tempo range, sources and habits. A preset sets everything: source, voices, patch and code. <span class="ui">⚄ RANDOM</span> (key <kbd>R</kbd>) writes a new piece in the chosen style, so it never plays the same thing twice.</p>
+<div id="gen-styles" class="gen"></div>
+
+<h3 id="sources">Sources</h3>
+<p>Everything in NOKT comes from one sound. The four voices cut it into a kick, a hit, a melody and a texture; the chords and the drum kit play over it. Change the source and the whole piece changes colour while the score stays the same.</p>
+<div id="gen-sources" class="gen"></div>
+<p><span class="ui">↻ VARIATION</span> makes a new take of the same kind of sound. <span class="ui">⇪ FILE</span> loads your own audio: a field recording, a loop, a voice note. <span class="ui">● TAKE</span> records up to 30 seconds from your microphone and uses that.</p>
+
+<h3>Sample tools</h3>
+<p>In the FULL view, <span class="ui">EDIT SAMPLE</span> reshapes the source. Tools stack, and they are re-applied to the original each time, so nothing is lost.</p>
+<div id="gen-tools" class="gen"></div>
+
+<h3 id="knobs">The four knobs</h3>
+<p>Each knob moves many settings at once. 50 is the preset as designed; turning away from 50 bends it. Double-click a knob to return to 50.</p>
+<div id="gen-knobs" class="gen"></div>
+
+<h3>Instruments</h3>
+<p>The <span class="ui">INSTRUMENT</span> row in the FULL view chooses how the source is played. <b>Spectral Archaeology</b> is the default and is used by every preset. <b>Noise</b> plays four coloured-noise voices through resonant filters, with an XY pad. <b>Bytes</b> reads the raw data of any file as sound. Keys <kbd>Shift</kbd>+<kbd>A</kbd>, <kbd>B</kbd>, <kbd>C</kbd> switch between them.</p>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="live">
+<h2>Playing live</h2>
+<p>NOKT is made to be played for an hour without stopping. Every change lands on the next bar line, so it is always in time.</p>
+
+<dl class="defs">
+  <dt><span class="ui">+ A</span> to <span class="ui">+ D</span></dt>
+  <dd>Scenes. Click an empty slot to save the moment: sound, knobs, patch and code. Click a saved scene to switch to it on the next bar. <kbd>Shift</kbd>-click saves over it; right-click clears it.</dd>
+  <dt><span class="ui">BREAK</span></dt>
+  <dd>Drops the drums on the next bar. Chords and textures keep going and the room opens up. Press again, or <kbd>B</kbd>, to bring the beat back.</dd>
+  <dt><span class="ui">CHAIN</span></dt>
+  <dd>Walks through your saved scenes by itself, every 8 or 16 bars, with a break now and then. The set keeps going while you play over it.</dd>
+  <dt><span class="ui">AUTO-MUTATE</span></dt>
+  <dd>Lets the rules in the code slowly change the patch. Turn it off when you want the piece to hold still.</dd>
+  <dt>Keys <kbd>1</kbd> to <kbd>9</kbd></dt>
+  <dd>Play a voice by hand, on top of the score.</dd>
+</dl>
+
+<h3 id="sync">Sync</h3>
+<p><span class="ui">SYNC</span> keeps NOKT in time with other things. <span class="ui">MASTER</span> sends the tempo and start/stop to other open NOKT tabs and out as MIDI clock. <span class="ui">FOLLOWER</span> takes the tempo from them, or from incoming MIDI clock. In the plugin, NOKT always follows the DAW.</p>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="record">
+<h2>Recording</h2>
+<p>The three record buttons carry a red dot. While one records, it turns solid red and shows the level.</p>
+
+<dl class="defs">
+  <dt><span class="ui">BOUNCE WAV</span></dt>
+  <dd>Records exactly what you hear, including the microphone, until you press it again.</dd>
+  <dt><span class="ui">EXPORT LOOP</span></dt>
+  <dd>Waits for the next bar line, records exactly 4, 8, 16 or 32 bars and saves a WAV that loops without a click. Effect tails from the end are already in the start of the loop.</dd>
+  <dt><span class="ui">MIC IN</span></dt>
+  <dd>Plays your microphone live over the music, and records it. Press again to stop; the take lands in <span class="ui">TAPES</span>. <span class="ui">RADIO VOICE</span>, next to it, sends your voice out like an intercepted transmission.</dd>
+  <dt><span class="ui">VIDEO</span></dt>
+  <dd>Records a clip of the code lighting up in time with the music, with the sound, ready to post.</dd>
+</dl>
+
+<figure class="shot" data-shot="video-menu"><img src="shots/video-menu.png" alt="The VIDEO menu: vertical 9:16 or wide 16:9"><figcaption>Choose <b>VERTICAL 9:16</b> for reels, stories and shorts, or <b>WIDE 16:9</b> for YouTube and desktop. Press <span class="ui">VIDEO</span> again to stop. A clip can be up to three minutes long and is saved as MP4 where the browser supports it, otherwise WebM.</figcaption></figure>
+
+<h3>Tapes</h3>
+<p>Every recording is kept in <span class="ui">TAPES</span>, in this browser or app, until you delete it. On each tape: <span class="ui">▶</span> listens, <span class="ui">⤓ WAV</span> saves the file, and <span class="ui">⟲ SOURCE</span> loads it back as the source, so a bounce of one piece becomes the raw material of the next.</p>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="patch">
+<h2>Patch</h2>
+<p>The patch shows how the voices (left) run through the effects (middle) to the output (right). Click an output dot, then an input dot, to connect them. Click a cable to cut it. Drag any number to change it. The patch can also be written in code with <code>set()</code>, and changed by rules while it plays.</p>
+<dl class="defs compact">
+  <dt>FOLD</dt><dd>wave folding, a bright, hollow distortion</dd>
+  <dt>CRUSH</dt><dd>fewer bits and a lower sample rate</dd>
+  <dt>STUT</dt><dd>stutter: catches a moment and repeats it</dd>
+  <dt>CHOP</dt><dd>a rhythmic gate in time with the beat</dd>
+  <dt>FILT</dt><dd>a resonant filter with its own slow sweep</dd>
+  <dt>DLY</dt><dd>tempo-synced echo</dd>
+  <dt>VERB</dt><dd>reverb</dd>
+</dl>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="code">
+<h2>The code</h2>
+<p>The code is a score for one bar, or a few. NOKT plays it in a loop. Change anything and press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>: the new version starts on the next bar and the music never stops.</p>
+
+<figure class="shot" data-shot="code"><img src="shots/code.png" alt="The code pane while playing: the steps that sound light up"><figcaption>As the piece plays, each step lights up in the code the moment it sounds.</figcaption></figure>
+
+<h3>Reading a pattern</h3>
+<p>A pattern is a row of steps. Four groups of four, divided by <code>|</code>, make a bar of 16th notes. Any other number of steps divides the bar evenly: twelve steps make triplets.</p>
+<pre class="code">seq('SUB', 'X . . . | . . . . | X . . . | . . . .')
+            1         2         3         4</pre>
+
+<table class="ref">
+  <thead><tr><th>Write</th><th>Means</th></tr></thead>
+  <tbody>
+    <tr><td><code>x</code></td><td>a hit</td></tr>
+    <tr><td><code>X</code></td><td>an accented hit</td></tr>
+    <tr><td><code>.</code></td><td>a rest</td></tr>
+    <tr><td><code>x*3</code></td><td>a roll: three hits inside one step</td></tr>
+    <tr><td><code>x?0.5</code></td><td>plays half the time</td></tr>
+    <tr><td><code>7</code></td><td>a note, in semitones (for <span class="ui">BAND</span> and <span class="ui">SUB</span>)</td></tr>
+    <tr><td><code>x(3,8)</code></td><td>three hits spread as evenly as possible over eight steps</td></tr>
+    <tr><td><code>x(5,16,2)</code></td><td>the same, rotated by two steps</td></tr>
+    <tr><td><code>[x x]</code></td><td>two hits squeezed into one step</td></tr>
+    <tr><td><code>&lt;0 7 -5&gt;</code></td><td>a different value each bar, in turn</td></tr>
+    <tr><td><code>// …</code></td><td>a note for humans; NOKT ignores it</td></tr>
+  </tbody>
+</table>
+
+<h3>Who plays</h3>
+<dl class="defs compact">
+  <dt>SUB</dt><dd>the kick and bass, cut from the source</dd>
+  <dt>HIT</dt><dd>the drum hit</dd>
+  <dt>BAND</dt><dd>a melody that sings a pitch found inside the source</dd>
+  <dt>GRAIN</dt><dd>a texture of tiny pieces; also the hats</dd>
+  <dt>STUT</dt><dd>stutter fills</dd>
+  <dt>PAD, KIT</dt><dd>the chords and the drum kit, played by <code>chords()</code> and the preset</dd>
+</dl>
+
+<h3>Commands</h3>
+<p>While the cursor is inside a command, a line above the code shows what goes in it.</p>
+<div id="gen-sigs" class="gen"></div>
+
+<h3>Recipes</h3>
+<p>Each of these also sits in <span class="ui">HOW TO CODE</span>, one click away. Here, <span class="ui">COPY</span> puts it on your clipboard.</p>
+<div id="gen-recipes" class="gen"></div>
+
+<h3>Mixing in code</h3>
+<p><code>mix()</code> sets the level, pan and sends of any voice, and can glide over bars:</p>
+<pre class="code">mix('BAND', { echo: [0, 0.7] }, { over: 4 })   // the melody slowly melts into echoes
+every(8, () => mix('HIT', { mute: true }))      // the drums drop out every 8th bar</pre>
+
+<h3>Mistakes</h3>
+<p>A mistake never stops the music. The last good version keeps playing, the line with the problem is marked, and the console under the code says what went wrong. <span class="ui">◂ BACK</span> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd>) returns to the code that last played, and again to the one before.</p>
+<p>To change a number by feel, hold <kbd>Alt</kbd> and drag it up or down. The piece follows as you drag.</p>
+
+<figure class="shot" data-shot="how"><img src="shots/how.png" alt="HOW TO CODE: the guide and recipes"><figcaption><span class="ui">HOW TO CODE</span> opens a guide and the recipes next to your code.</figcaption></figure>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="midi">
+<h2>MIDI</h2>
+
+<h3>In the browser and the app</h3>
+<ol class="steps">
+  <li>Connect a controller and press <span class="ui">MIDI</span>.</li>
+  <li>Click any knob, slider or button in NOKT.</li>
+  <li>Move a control on your controller. They are now linked.</li>
+</ol>
+<p>Mapped controls show a small mark. Mappings are remembered between sessions.</p>
+
+<h3>In the plugin</h3>
+<p>The plugin answers MIDI straight away, with no setup:</p>
+<table class="ref">
+  <thead><tr><th>Send</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td>CC 21, 22, 23, 24</td><td>MOOD, DENSITY, SPACE, CHAOS</td></tr>
+    <tr><td>CC 70, 71, 72, 73</td><td>the same four knobs, for controllers that send these</td></tr>
+    <tr><td>C0, C♯0, D0, D♯0</td><td>scenes A to D (an empty scene saves the current sound)</td></tr>
+    <tr><td>E0</td><td>BREAK</td></tr>
+    <tr><td>F0</td><td>CHAIN</td></tr>
+    <tr><td>C1, D1, E1, F♯1, A♯1</td><td>play SUB, HIT, BAND, GRAIN, STUT by hand</td></tr>
+    <tr><td>C3 and up</td><td>the chord, transposed</td></tr>
+    <tr><td>Program change</td><td>loads a preset</td></tr>
+  </tbody>
+</table>
+<p>To change a mapping, press <span class="ui">MIDI</span> in the plugin window, click a control and move a knob or press a pad. Right-click a control to forget its mapping. Mappings are saved with your DAW project and for every new instance.</p>
+<p class="note">Note names follow the convention where middle C (MIDI note 60) is C3. If your DAW calls middle C “C4”, every note here is one octave higher on its keyboard.</p>
+<p>Every macro, <span class="ui">BREAK</span>, <span class="ui">SCENE</span> and <span class="ui">CHAIN</span> is also a plugin parameter, so it can be automated in the DAW.</p>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="plugin">
+<h2>The plugin and the app</h2>
+<p>The plugin and the standalone app hold the same instrument as the browser version: presets, sources, knobs, scenes and code. In a DAW:</p>
+<ul class="plain">
+  <li>NOKT follows the DAW's tempo and transport, and starts on the bar.</li>
+  <li>The plugin window has the same SIMPLE and FULL views; the code editor uses the same colours as the browser.</li>
+  <li>Everything is saved with the DAW project.</li>
+  <li>The standalone app chooses its audio interface and MIDI input under <span class="ui">AUDIO</span>. Its <span class="ui">REC</span> button records to <b>Music/NOKT</b> as a 24-bit WAV. Use headphones with <span class="ui">MIC IN</span>.</li>
+  <li>In the app, keys <kbd>1</kbd> to <kbd>4</kbd> recall scenes and <kbd>M</kbd> opens the mixer.</li>
+</ul>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="files">
+<h2>Saving and files</h2>
+<dl class="defs">
+  <dt>Autosave</dt>
+  <dd>NOKT keeps your last session, including code, patch and settings, and restores it when you come back. A loaded audio file is too big to autosave; save a <code>.dris</code> file to keep it.</dd>
+  <dt><code>.dris</code> files</dt>
+  <dd><span class="ui">SAVE</span> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>S</kbd>) writes everything to one file, which opens in the browser, the app and the plugin.</dd>
+  <dt>The app and the plugin</dt>
+  <dd>Save recordings, takes, loops and MIDI mappings in <b>Music/NOKT</b>.</dd>
+  <dt>Tapes</dt>
+  <dd>Stay in the browser or app until you delete them. Save the ones you want to keep with <span class="ui">⤓ WAV</span>.</dd>
+</dl>
+<p>There is no account. Nothing you make leaves your computer unless you save or share it.</p>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="phone">
+<h2>On a phone</h2>
+<figure class="shot phone-shot" data-shot="phone"><img src="shots/phone.png" alt="NOKT on a phone, held upright"><figcaption>On a phone, the controls stack in one column. <span class="ui">☰ MORE</span> holds the record, save and sync buttons. Hold the phone sideways for the FULL view.</figcaption></figure>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="keys">
+<h2>Keyboard shortcuts</h2>
+<table class="ref keys">
+  <tbody>
+    <tr><td><kbd>Space</kbd></td><td>play / stop</td></tr>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>.</kbd></td><td>stop</td></tr>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd></td><td>run the code from the next bar</td></tr>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd></td><td>back to the code that last played</td></tr>
+    <tr><td><kbd>Alt</kbd> + drag a number</td><td>change it by feel</td></tr>
+    <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>S</kbd></td><td>save a <code>.dris</code> file</td></tr>
+    <tr><td><kbd>1</kbd> – <kbd>9</kbd></td><td>play a voice by hand</td></tr>
+    <tr><td><kbd>B</kbd></td><td>BREAK</td></tr>
+    <tr><td><kbd>M</kbd></td><td>mutate once</td></tr>
+    <tr><td><kbd>R</kbd></td><td>a new random piece in this style</td></tr>
+    <tr><td><kbd>V</kbd></td><td>SIMPLE / FULL</td></tr>
+    <tr><td><kbd>Shift</kbd>+<kbd>A</kbd>, <kbd>B</kbd>, <kbd>C</kbd></td><td>choose the instrument</td></tr>
+    <tr><td><kbd>?</kbd></td><td>the tour</td></tr>
+  </tbody>
+</table>
+<p>Shortcuts that use letters are off while you type in the code.</p>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="trouble">
+<h2>Troubleshooting</h2>
+<dl class="defs">
+  <dt>No sound</dt>
+  <dd>Browsers start audio only after a click: press <span class="ui">▶ PLAY</span> once. Check the output device and that the tab is not muted.</dd>
+  <dt>The microphone does not record</dt>
+  <dd>Allow microphone access when the browser asks. If you refused before, allow it in the site settings (the icon left of the address) and reload.</dd>
+  <dt>Clicks or dropouts</dt>
+  <dd>Close other heavy tabs, or use the desktop app, which has more headroom. In the app, a larger buffer size in the audio settings helps.</dd>
+  <dt>The plugin does not appear in the DAW</dt>
+  <dd>Rescan plugins. On macOS, AU plugins appear after the DAW restarts; some DAWs need the AU to pass validation first.</dd>
+  <dt>VIDEO saves WebM, not MP4</dt>
+  <dd>The browser cannot write MP4. Chrome and Safari can; or convert the file afterwards.</dd>
+</dl>
+</section>
+
+<footer class="end">
+  <img src="../brand/nokt-logo-dark.svg" alt="NOKT">
+  <p id="build-end"></p>
+</footer>
+</main>
+
+<div class="lightbox" id="lightbox" hidden><img alt=""></div>
+</body>
+</html>

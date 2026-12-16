@@ -7,3 +7,4 @@ It puts the VST3 plugin in ~/.vst3 and the app in ~/.local/bin.
 Rescan plug-ins in your DAW, or run the app with: NOKT
 
 The full guide (MIDI, shortcuts, files) is in "NOKT guide.txt".
+The illustrated manual: andreamerella.github.io/NOKT/manual

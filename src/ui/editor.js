@@ -36,7 +36,7 @@ function highlight(src) {
 }
 
 // what goes inside each call: shown above the line while the cursor is in its brackets
-const SIGS = {
+export const SIGS = {
   seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b>",
   p: "p('WHO', 'pattern') · short for seq",
   slices: "slices('0 1 2 3 …', { bars, of, fit, voice }) · numbers are 16th slices of the break; 12*4 rolls one",

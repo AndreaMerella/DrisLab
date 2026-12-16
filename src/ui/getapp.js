@@ -36,7 +36,7 @@ export function showGetApp() {
           'Copy NOKT.vst3 to C:\\Program Files\\Common Files\\VST3. SmartScreen: More info → Run anyway (not code-signed yet).'),
         card('Linux', 'VST3 and the app (x86-64).', 'Copy NOKT.vst3 to ~/.vst3. INSTALL.txt in the zip has the details.')),
       os === 'phone' ? h('p', { class: 'fine' }, 'On a phone? Use ⤓ INSTALL (or Share → Add to Home Screen) to keep NOKT as an app. The plugin is for computers.') : null,
-      h('div', { class: 'row' }, h('a', { class: 'btn', href: REL, target: '_blank', rel: 'noopener' }, 'ALL RELEASES ↗'), h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: close }, 'CLOSE'))));
+      h('div', { class: 'row' }, h('a', { class: 'btn', href: REL, target: '_blank', rel: 'noopener' }, 'ALL RELEASES ↗'), h('a', { class: 'btn', href: 'manual/', target: '_blank', rel: 'noopener' }, 'MANUAL'), h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: close }, 'CLOSE'))));
   document.body.append(box);
   const esc = (e) => { if (e.key === 'Escape') { close(); removeEventListener('keydown', esc, true); } };
   addEventListener('keydown', esc, true);

@@ -76,7 +76,7 @@ export function tour(start = 0) {
 }
 
 // ───────────── HOW TO CODE drawer ─────────────
-const RECIPES = [
+export const RECIPES = [
   ['A heartbeat kick on every beat', `seq('SUB', 'X . . . | X . . . | X . . . | X . . .')`],
   ['Triplet hats (12 steps = triplets)', `seq('GRAIN', 'x x x | x x x | x x x | x x*3 x')`],
   ['A jungle break, slice by slice (source: jungle, break, or your own 2-bar loop)', `source('jungle', 3)
@@ -299,6 +299,7 @@ export function helpCard({ onTour, onCode }) {
       h('div', { class: 'row' }, h('div', { class: 'brand' }, 'HOW TO USE NOKT'), h('span', { class: 'spacer' }),
         h('button', { class: 'btn sig', onclick: () => { close(); onTour(); } }, 'TAKE THE TOUR'),
         h('button', { class: 'btn', onclick: () => { close(); onCode(); } }, 'HOW TO CODE'),
+        h('a', { class: 'btn', href: 'manual/', target: '_blank', rel: 'noopener', title: 'the full manual: every control, the code, MIDI, the plugin' }, 'MANUAL'),
         h('button', { class: 'btn ghost', onclick: close }, '✕')),
       h('p', { class: 'lead' }, 'A live instrument: it never stops, and every change lands on the next bar. Four ways to use it:'),
       h('div', { class: 'flows' }, ...flows)));

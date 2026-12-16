@@ -1,7 +1,7 @@
 // NOKT service worker: the app works offline once it has been opened.
 // Strategy: precache the app shell, then stale-while-revalidate — you get the cached
 // copy instantly and the newest one next time. Bump VERSION to drop old caches.
-const VERSION = 'nokt-v16';
+const VERSION = 'nokt-v17';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/dris.css', 'css/themes.css',
   'src/main.js', 'src/engine.js', 'src/params.js', 'src/clock.js', 'src/graph.js', 'src/fx.js', 'src/presets.js',
@@ -20,6 +20,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;  // downloads, fonts… go straight to the network
+  if (new URL(req.url).pathname.includes('/manual/')) return;                       // the manual is always the latest
   e.respondWith(caches.open(VERSION).then(async (c) => {
     const hit = await c.match(req, { ignoreSearch: true });
     const net = fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => hit);
