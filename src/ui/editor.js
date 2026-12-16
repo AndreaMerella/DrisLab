@@ -71,7 +71,7 @@ export class Editor {
     this.hl.before(this.glowLayer);
     this.onEval = onEval;
     this.errLine = document.createElement('div'); this.errLine.className = 'err-line'; this.errLine.hidden = true; this.glowIn.append(this.errLine);
-    this.ta.addEventListener('input', () => { this.markError(-1); this.refresh(); });
+    this.ta.addEventListener('input', () => { this.markError(-1); this.refresh(); root.classList.add('typed'); });   // the 'click and type' hint has done its job
     this._dragNumbers();
     this.ta.addEventListener('scroll', () => { this._sync(); this._hint(); });
     this.sig = document.createElement('div'); this.sig.className = 'sig-hint'; this.sig.hidden = true; this.sig.setAttribute('aria-hidden', 'true');
