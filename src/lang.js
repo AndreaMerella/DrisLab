@@ -40,13 +40,27 @@
 //   Each number is a held note whose filter wobbles that many times per bar (t = triplets: 4t, 8t, 16t);
 //   every note restarts its wobble on the grid.  .  is silence,  -  holds the note before (and its wobble).
 //   notes: semitones, one per note, in turn.  cut (Hz, closed) · res · depth 0..1 (how far it opens) · grit 0..1 (drive).
+//   0 = a plain held note (no wobble: deep sub).  shape: sine (wub) · down (opens hard, closes slowly) · up (yoy) · square (gated).
+//   glide: seconds to slide from the note before.  key: 'F' (else the song's key(), else the source's own low note).
+// key('E') — SUB, BAND and wob() are tuned to this key from here on, so they sit with chords().
 
 export const VERBS = [
   'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
   'noise', 'play', 'synth', 'tone', 'radio', 'say',
-  'bpm', 'tempo', 'beat', 'wait', 'loop',
+  'bpm', 'tempo', 'key', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
 ];
+
+// key('F') · key('C#') · key('Bb') · key('E2'): the root in Hz at octave 1 (F1 = 43.65 Hz) unless an octave is given
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+export function keyHz(name) {
+  const m = /^\s*([A-Ga-g])([#b]?)(-?\d)?\s*$/.exec(String(name));
+  if (!m) throw new Error(`key: can't read "${name}" — use a note like 'F', 'C#', 'Bb' or 'E2'`);
+  const semi = NOTE[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0), oct = m[3] != null ? +m[3] : 1;
+  return 440 * Math.pow(2, (semi + (oct + 1) * 12 - 69) / 12);
+}
+const TUNED = new Set(['SUB', 'BAND']);
+export const WOB_SHAPES = ['sine', 'down', 'up', 'square'];
 
 export function compile(code) {
   // SyntaxError surfaces here, before anything is swapped in
@@ -129,10 +143,12 @@ function euclidean(steps, pulses) {
 // returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
 export function runCycle(fn, env) {
   const events = [], seqs = [], rules = [];
-  let cur = 0, chordEnd = 0, rampEnd = 0;
+  let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0;
   const up = (s) => String(s).toUpperCase();
   const api = {
-    seq(target, pattern, opts = {}) { seqs.push({ target: up(target), steps: parsePattern(pattern), src: String(pattern), opts }); },
+    seq(target, pattern, opts = {}) { const t = up(target), o = { ...opts }; if (o.key != null) { o.hz = keyHz(o.key); delete o.key; } else if (songHz && TUNED.has(t)) o.hz = songHz; seqs.push({ target: t, steps: parsePattern(pattern), src: String(pattern), opts: o }); },
+    // key('E'): SUB, BAND and wob() play in this key from here on (as the chords do), instead of the source's own pitch
+    key(name) { songHz = name == null || name === false ? 0 : keyHz(name); },
     // slices('0 1 2 3 …', { bars, of, fit, voice }) — play the source as a chopped break: each number
     // is a 16th slice of the sample, played on that step (re-pitched to the tempo unless fit: false)
     slices(pattern, opts = {}) { const { voice = 'HIT', ...o } = opts; seqs.push({ target: up(voice), steps: parsePattern(pattern), src: String(pattern), opts: { ...o, sliced: true } }); },
@@ -168,18 +184,25 @@ export function runCycle(fn, env) {
         else if (t === '-') toks.push({ hold: true });
         else {
           const r = /^(\d+)(t?)$/i.exec(t);
-          if (!r || ![1, 2, 4, 8, 16, 32].includes(+r[1])) throw new Error(`wob: can't read "${t}" — use 1 2 4 8 16 32 (wobbles per bar), add t for triplets (8t), . for silence, - to hold`);
+          if (!r || ![0, 1, 2, 4, 8, 16, 32].includes(+r[1])) throw new Error(`wob: can't read "${t}" — use 1 2 4 8 16 32 (wobbles per bar), add t for triplets (8t), 0 for a plain held note, . for silence, - to hold`);
           toks.push({ cpb: +r[1] * (r[2] ? 1.5 : 1), hl });
         }
       }
       if (!toks.length) return;
       const bars = Math.max(0.25, opts.bars || 1), len = (bars * 16) / toks.length;
-      const { notes: _n, bars: _b, ...rest } = opts;
+      const { notes: _n, bars: _b, key: kk, glide = 0, shape = 'sine', ...rest } = opts;
+      const hz = kk != null ? keyHz(kk) : songHz;
+      const sh = WOB_SHAPES.indexOf(String(shape).toLowerCase());
+      if (sh < 0) throw new Error(`wob: shape is one of ${WOB_SHAPES.join(' ')}`);
       let k = 0, last = null;
       toks.forEach((tk, i) => {
         if (tk.hold) { if (last) last.opts.steps += len; return; }
         if (tk.rest) { last = null; return; }
-        last = { pos: cur + i * len, target: 'SUB', hl: tk.hl, opts: { vel: 0.85, ...rest, wob: tk.cpb, pitch: notes[k++ % notes.length] + (rest.pitch || 0), steps: len } };
+        const pitch = notes[k++ % notes.length] + (rest.pitch || 0);
+        const o = { vel: 0.85, ...rest, wob: tk.cpb, shape: sh, pitch, steps: len };
+        if (hz) o.hz = hz;
+        if (glide > 0 && last && last.opts.pitch !== pitch) { o.from = last.opts.pitch; o.glide = Math.min(1, +glide); }   // slide in from the note before
+        last = { pos: cur + i * len, target: 'SUB', hl: tk.hl, opts: o };
         events.push(last);
       });
       chordEnd = Math.max(chordEnd, cur + bars * 16);

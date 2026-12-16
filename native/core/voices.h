@@ -19,8 +19,10 @@ struct TrigOpts {
   int of = 0;          // slices(): how many slices the sample holds (0 = from the source)
   bool fit = true;     // slices(): re-pitch so a sample 16th lasts a song 16th
   double step16 = 0;   // seconds per 16th at the current tempo
-  double wob = 0;      // wob(): filter wobbles per bar (0 = a normal note)
-  float wcut = 160, wres = 6, wdepth = 0.75f, wgrit = 0.5f;
+  bool wobNote = false; double wob = 0;   // wob(): a held note whose filter wobbles `wob` times per bar (0 = no wobble)
+  float wcut = 160, wres = 6, wdepth = 0.75f, wgrit = 0.5f; int wshape = 0;
+  double hz = 0;       // key(): the root at octave 1 (0 = the source's own low note)
+  bool slide = false; float from = 0; double glide = 0;   // wob(glide): slide in from this pitch
 };
 
 struct Drift {  // tape wow shared by all voices (engine owns it)
@@ -55,7 +57,7 @@ class Archaeology {
     SampleRef smp; bool rev = false; double pos = 0, step = 1; bool loop = false; double ls = 0, le = 0;
     int nf = 0; Biquad f[2]; bool shaper = false;
     Auto gain;
-    bool wob = false; double wT0 = 0, wCps = 0, wCut = 160, wRes = 6, wDepth = 0.75, wPre = 1, wGain = 1; int wk = 0;
+    bool wob = false; double wT0 = 0, wCps = 0, wCut = 160, wRes = 6, wDepth = 0.75, wPre = 1, wGain = 1; int wk = 0, wShape = 0;
   };
   Voice* alloc();
   std::array<Voice, 320> pool_;
