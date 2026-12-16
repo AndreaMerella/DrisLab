@@ -48,6 +48,8 @@ struct Mixer {
   std::vector<float> aL_, aR_, bL_, bR_, rL_, rR_;
   Reverb room_;
   Biquad roomHp_[2], echoHp_, echoLp_[2];
+  Biquad cleanHp_[5][2];   // the mix by role: see kClean in mixer.cpp
+  float cleanTrim_[5] = {1, 1, 1, 1, 1};
   DelayLine dL_, dR_;
   Smooth roomS_, echoS_, masterS_, timeS_;
 };

@@ -6,6 +6,10 @@
 import { makeIR } from './dsp.js';
 
 const db = (d) => (d <= -59.5 ? 0 : Math.pow(10, d / 20));
+// The mix by role, before any fader: only SUB owns the low end, so the others are high-passed
+// below what they need (no mud, more headroom), and SUB sits 3 dB back so the rest can be heard.
+// Mirrored in native/core/mixer.cpp (kClean) so the plugin sounds the same.
+export const CLEAN = { HIT: { hp: 90 }, SUB: { trim: -3 }, BAND: { hp: 150 }, GRAIN: { hp: 220 }, PAD: { hp: 35 } };
 
 export class Mixer {
   constructor(engine, params) {
@@ -60,7 +64,11 @@ export class Mixer {
     const c = this.c, s = { level: 0, pan: defPan, mute: 0, solo: 0, room: 0, echo: 0 };
     s.gain = c.createGain(); s.pan_ = c.createStereoPanner(); s.a = c.createGain(); s.b = c.createGain();
     s.a.gain.value = 0; s.b.gain.value = 0;
-    input.connect(s.gain).connect(s.pan_);
+    const cl = CLEAN[id] || {};
+    let head = input;
+    if (cl.hp) { s.hp = c.createBiquadFilter(); s.hp.type = 'highpass'; s.hp.frequency.value = cl.hp; s.hp.Q.value = 0; head = head.connect(s.hp); }
+    if (cl.trim) { s.trim = c.createGain(); s.trim.gain.value = db(cl.trim); head = head.connect(s.trim); }
+    head.connect(s.gain).connect(s.pan_);
     s.pan_.connect(s.a).connect(this.roomIn);
     s.pan_.connect(s.b).connect(this.echoIn);
     s.input = input;
@@ -73,8 +81,8 @@ export class Mixer {
   }
   remove(id) {
     const s = this.strips.get(id); if (!s) return;
-    try { s.input.disconnect(s.gain); } catch (_) {}
-    for (const n of [s.gain, s.pan_, s.a, s.b]) n.disconnect();
+    try { s.input.disconnect(s.hp || s.trim || s.gain); } catch (_) {}
+    for (const n of [s.hp, s.trim, s.gain, s.pan_, s.a, s.b]) if (n) n.disconnect();
     this.params.undefine(`MIX.${id}.`);
     this.strips.delete(id);
     this._apply();
