@@ -298,6 +298,8 @@ slices(choose([straight, straight, edit]), { bars: 2 })
 · `[x x]` several steps in one · `<0 7 -5>` one per bar, in turn. Groups nest: `[x <x [x x]>]`. A pattern spans one bar, or `{ bars: n }` bars.
 `euclidean(16, 5)` arrays work as patterns too.
 
+The notation follows conventions shared by live-coding tools since TidalCycles (steps, `[ ]` groups, `< >` alternation) and Euclidean rhythms after Toussaint (2005).
+
 **Original verbs still work** (they play on `KIT`): `play('kick'|'snare'|'hihat'|'perc'|'clap'|'rim')`,
 `synth('bass'|'lead'|'pad'|'pluck'|'stab', note)`, `tone(freq, dur)`,
 `noise(type, { cutoff, res, drive, motion, attack, release })`, `beat(n)`, `wait(s)`, `loop(n, fn)`,

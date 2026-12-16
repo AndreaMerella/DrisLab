@@ -49,7 +49,7 @@
   <li>On macOS, open <b>Install NOKT.pkg</b>. On Windows, open <b>NOKT Setup.exe</b>. On Linux, run <code>install.sh</code>.</li>
   <li>Rescan plugins in your DAW. NOKT appears under instruments.</li>
 </ol>
-<p class="note">Current builds are not yet signed with an Apple or Microsoft certificate. On macOS, if the system refuses to open the installer, right-click it and choose <b>Open</b>. On Windows, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+<p class="note">Current builds are not yet signed with an Apple or Microsoft certificate. On macOS, if the system says it can't verify the developer, open <b>System Settings › Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b> next to the installer. On Windows, choose <b>More info</b>, then <b>Run anyway</b>.</p>
 
 <h3>The first minute</h3>
 <ol class="steps">
@@ -169,9 +169,9 @@
   <dt><span class="ui">BOUNCE WAV</span></dt>
   <dd>Records exactly what you hear, including the microphone, until you press it again.</dd>
   <dt><span class="ui">EXPORT LOOP</span></dt>
-  <dd>Waits for the next bar line, records exactly 4, 8, 16 or 32 bars and saves a WAV that loops without a click. Effect tails from the end are already in the start of the loop.</dd>
+  <dd>Waits for the next bar line, records exactly 4, 8, 16 or 32 bars and saves a WAV that loops without a click. If NOKT was stopped, it plays one bar first, so the reverb and echoes are already sounding when the loop starts.</dd>
   <dt><span class="ui">MIC IN</span></dt>
-  <dd>Plays your microphone live over the music, and records it. Press again to stop; the take lands in <span class="ui">TAPES</span>. <span class="ui">RADIO VOICE</span>, next to it, sends your voice out like an intercepted transmission.</dd>
+  <dd>Plays your microphone live over the music, and records it. Press again to stop; the take lands in <span class="ui">TAPES</span>. While the mic is on, <span class="ui">RADIO VOICE</span> appears next to it: it sends your voice out like an intercepted transmission.</dd>
   <dt><span class="ui">VIDEO</span></dt>
   <dd>Records a clip of the code lighting up in time with the music, with the sound, ready to post.</dd>
 </dl>
@@ -189,8 +189,8 @@
 <dl class="defs compact">
   <dt>FOLD</dt><dd>wave folding, a bright, hollow distortion</dd>
   <dt>CRUSH</dt><dd>fewer bits and a lower sample rate</dd>
-  <dt>STUT</dt><dd>stutter: catches a moment and repeats it</dd>
-  <dt>CHOP</dt><dd>a rhythmic gate in time with the beat</dd>
+  <dt>STUT</dt><dd>stutter: catches a moment and repeats or freezes it</dd>
+  <dt>CHOP</dt><dd>slices the sound in time with the beat, with random drops</dd>
   <dt>FILT</dt><dd>a resonant filter with its own slow sweep</dd>
   <dt>DLY</dt><dd>tempo-synced echo</dd>
   <dt>VERB</dt><dd>reverb</dd>
@@ -205,6 +205,7 @@
 <figure class="shot" data-shot="code"><img src="shots/code.png" alt="The code pane while playing: the steps that sound light up"><figcaption>As the piece plays, each step lights up in the code the moment it sounds.</figcaption></figure>
 
 <h3>Reading a pattern</h3>
+<p class="note">The pattern notation follows conventions shared by many live-coding tools, from TidalCycles onwards: steps, rests, <code>[ ]</code> groups, <code>&lt; &gt;</code> alternation and Euclidean rhythms (after Godfried Toussaint's 2005 paper). If you know one of them, you can read NOKT.</p>
 <p>A pattern is a row of steps. Four groups of four, divided by <code>|</code>, make a bar of 16th notes. Any other number of steps divides the bar evenly: twelve steps make triplets.</p>
 <pre class="code">seq('SUB', 'X . . . | . . . . | X . . . | . . . .')
             1         2         3         4</pre>
@@ -293,8 +294,8 @@ every(8, () => mix('HIT', { mute: true }))      // the drums drop out every 8th 
 <h2>The plugin and the app</h2>
 <p>The plugin and the standalone app hold the same instrument as the browser version: presets, sources, knobs, scenes and code. In a DAW:</p>
 <ul class="plain">
-  <li>NOKT follows the DAW's tempo and transport, and starts on the bar.</li>
-  <li>The plugin window has the same SIMPLE and FULL views; the code editor uses the same colours as the browser.</li>
+  <li>NOKT follows the DAW's tempo and position.</li>
+  <li>The plugin window has a SIMPLE and a FULL view, and a code editor that runs the same code as the browser.</li>
   <li>Everything is saved with the DAW project.</li>
   <li>The standalone app chooses its audio interface and MIDI input under <span class="ui">AUDIO</span>. Its <span class="ui">REC</span> button records to <b>Music/NOKT</b> as a 24-bit WAV. Use headphones with <span class="ui">MIC IN</span>.</li>
   <li>In the app, keys <kbd>1</kbd> to <kbd>4</kbd> recall scenes and <kbd>M</kbd> opens the mixer.</li>
@@ -320,7 +321,7 @@ every(8, () => mix('HIT', { mute: true }))      // the drums drop out every 8th 
 <!-- ─────────────────────────────────────────── -->
 <section id="phone">
 <h2>On a phone</h2>
-<figure class="shot phone-shot" data-shot="phone"><img src="shots/phone.png" alt="NOKT on a phone, held upright"><figcaption>On a phone, the controls stack in one column. <span class="ui">☰ MORE</span> holds the record, save and sync buttons. Hold the phone sideways for the FULL view.</figcaption></figure>
+<figure class="shot phone-shot" data-shot="phone"><img src="shots/phone.png" alt="NOKT on a phone, held upright"><figcaption>On a phone, the controls stack in one column. <span class="ui">☰ MORE</span> holds the record, save and sync buttons. The FULL view works on a phone too; it is easier to use with the phone held sideways.</figcaption></figure>
 </section>
 
 <!-- ─────────────────────────────────────────── -->
