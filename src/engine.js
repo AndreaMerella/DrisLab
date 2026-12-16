@@ -27,7 +27,9 @@ export class Engine {
     this.out = c.createGain(); this.out.gain.value = 0.9;
     this.analyser = c.createAnalyser(); this.analyser.fftSize = 1024;
 
-    this.bus.connect(this.hp).connect(this.tone).connect(this.shelf).connect(this.air).connect(this.glue);
+    // scene: the preset-change fader (dip out, swap, come back in on the downbeat)
+    this.scene = c.createGain();
+    this.bus.connect(this.scene).connect(this.hp); this.hp.connect(this.tone).connect(this.shelf).connect(this.air).connect(this.glue);
     this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.revLP).connect(this.glue);
     this.glue.connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);
@@ -108,6 +110,10 @@ export class Engine {
       numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], parameterData: params,
     });
   }
+
+  // preset changes: fade the music (not the live input) out quickly, then back in at `time`
+  sceneDip(tau = 0.025) { const g = this.scene.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(0, t, tau); }
+  sceneRise(time, dur = 0.03) { const g = this.scene.gain, t = Math.max(time, this.ctx.currentTime); g.cancelScheduledValues(this.ctx.currentTime); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + dur); }
 
   // --- MIC IN: your voice / instrument live in the mix (so BOUNCE records it over the music) ---
   // MIC IN. Echo cancellation stays ON: without it the mic hears the speakers

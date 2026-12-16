@@ -508,6 +508,25 @@ rule('nudge', { every: 4, target: 'PAD.cut', range: [1400, 3200] })
   }),
 ];
 
+// level matching: the louder presets are trimmed on the master fader so switching between them
+// doesn't jump (measured with dris-render, RMS over 16 bars; the quiet ambient ones are left as they are)
+const TRIM = {
+  'INTERCEPT': 2,   // the one quiet preset with headroom to spare (peak 0.72)
+  'BIRD MACHINE': -0.3,
+  'TRIPLET MACHINE': -0.7,
+  'ROTOR': -0.5,
+  'NIGHT BUS 170': -2.6,
+  'DUB SIREN': -3.0,
+  'SUB PRESSURE': -0.5,
+  'SUGAR DRILL': -1.5,
+  'BEDROOM MACHINE': -1.6,
+  'LULLABY CORE': -0.3,
+  'BREAK SURGERY': -0.5,
+  'HYMN SHREDDER': -1.9,
+  'MALL AT 3AM': -0.6,
+};
+for (const p of PRESETS) if (TRIM[p.name] != null && p.params['MIX.MASTER'] == null) p.params['MIX.MASTER'] = TRIM[p.name];
+
 // ───────── randomizer ─────────
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const r = (a, b) => +(a + Math.random() * (b - a)).toFixed(2);

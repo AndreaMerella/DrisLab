@@ -260,6 +260,7 @@ clock.onStep = (step, time, dur) => {
   const s16 = step % 16;
   if (s16 === 0) {
     const bar = step / 16;
+    if (S.riseAtBar) { S.riseAtBar = false; engine.sceneRise(time - 0.004); }
     liveBar(bar, time);
     if (S.pending || !S.cycle || step - S.cycle.start >= S.cycle.steps) newCycle(bar, step);
     if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules, S.chaos));
@@ -298,6 +299,7 @@ function startTransport() {
 }
 function stopTransport() {
   clock.stop(); S.cycle = null;
+  S.riseAtBar = false; engine.sceneRise(engine.now, 0.01);   // never left faded out by a preset change
   stepCells.forEach((c) => c.classList.remove('on'));
   fx.STUT.gate(engine.now, 0);
   fx.CHOP.reset();
@@ -591,8 +593,14 @@ addEventListener('beforeunload', () => {
 // ───────── styles · presets · randomizer ─────────
 const presetBar = $('#presets'), genreBar = $('#genres');
 let genre = localStorage.getItem('dris:genre') || 'AMBIENT';
+// While it plays, a preset change never cuts: the music dips out in ~0.1 s (old notes and pad tails are
+// hushed under it), the new preset is loaded, and it comes back in on its own downbeat. With the internal
+// clock the bar restarts right away; synced to a master, it waits for the master's next bar.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function applyPreset(p, btn) {
   engine.resume();
+  const live = clock.playing;
+  if (live) { engine.sceneDip(); await sleep(130); pad.hush(); radio.stop(); fx.STUT.gate(engine.now, 0); fx.CHOP.reset(); }
   try {
     await restore(p);
     if (p.random) inst.voices.forEach((v) => Math.random() < 0.5 && inst.dig(v)); // dig somewhere new in the source
@@ -601,6 +609,10 @@ async function applyPreset(p, btn) {
     log(`▸ ${p.name}${p.genre ? ' · ' + p.genre : ''}`, 'ok');
     if (!clock.playing) startTransport();
   } catch (e) { log('✗ ' + e.message, 'err'); }
+  if (live) {
+    if (clock.mode === 'OFF' && clock.playing) clock.step = Math.ceil(clock.step / 16) * 16;   // the next step is a downbeat
+    S.riseAtBar = true;
+  }
 }
 const randomBtn = document.createElement('button');
 randomBtn.className = 'btn random';
@@ -783,7 +795,7 @@ function liveBar(bar, time) {
       if (S.chainBars % S.chain === 0) { const nx = f[(f.indexOf(S.scene) + 1) % f.length]; S.sceneQ = { sc: live.scenes[nx], i: nx }; if (S.brk) S.brkNext = true; }
     }
   }
-  if (S.sceneQ) { const q = S.sceneQ; S.sceneQ = null; applyScene(q.sc, q.i); }
+  if (S.sceneQ) { const q = S.sceneQ; S.sceneQ = null; applyScene(q.sc, q.i, time); }
   if (S.brkNext) {
     S.brkNext = false; S.brk = !S.brk;
     if (S.brk) { S.brkSpace = engine.space; space.value = Math.min(100, Math.round((engine.space + 0.15) * 100)); space.oninput(); log('▸ BREAK — drums out', 'mut'); }
@@ -792,10 +804,13 @@ function liveBar(bar, time) {
   }
 }
 // switch to a scene in place: no instrument rebuild when it's the same instrument
-function applyScene(sc, i) {
+// the patch changes a little before the bar is heard, so the music ducks for that moment and is back on the downbeat
+function applyScene(sc, i, time) {
+  engine.sceneDip(0.008);
   if (sc.instrument !== instDef.id) {
-    restore(sc).then(() => { $('#now-playing').textContent = sc.name; S.cycle = null; });
+    restore(sc).then(() => { $('#now-playing').textContent = sc.name; S.cycle = null; S.riseAtBar = true; });
   } else {
+    if (time != null) engine.sceneRise(time - 0.004, 0.02); else S.riseAtBar = true;
     const so = sc.inst && sc.inst.source;
     if (so && so.kind !== 'file') { try { inst.setSource(so.kind, so.seed || 1, so.fx || []); } catch (_) {} }
     else if (so && so.kind === 'file' && sc.inst.sample && so.name !== inst.source.name) inst.setState(sc.inst);
