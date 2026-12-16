@@ -154,8 +154,13 @@ html[data-theme] .brand .logo path:last-child { filter: drop-shadow(0 0 3px var(
   html[data-theme] .genres .btn { flex: 1 1 auto; text-align: center; }
   html[data-theme] .soundbar > .lbl { flex-basis: 100%; }
   html[data-theme] .presets .btn.random { flex-basis: 100%; }
-  /* source row still scrolls (14 sounds) but fades at the edge so you can tell */
-  html[data-theme] .srcbar { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 40px; }
+  /* sources wrap into rows, one per group (PLACES · MUSIC · RHYTHM), so every sound is in view */
+  html[data-theme] .srcbar.main { flex-wrap: wrap; overflow: visible; row-gap: 8px; }
+  html[data-theme] .srcbar.main > .lbl { flex-basis: 100%; }
+  html[data-theme] .srcbar.main .sgrp { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-right: 0; padding-right: 0; margin-right: 0; }
+  html[data-theme] .srcbar.main .sgrp > i { flex-basis: 100%; margin: 2px 0 -2px; }
+  html[data-theme] .srcbar.main .sgrp .btn, html[data-theme] .srcbar.main > .btn { flex: 1 1 auto; text-align: center; }
+  html[data-theme] .srcbar.tools { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 40px; }
   /* LIVE: scenes fill the first line, BREAK + CHAIN share the second, TAPES below */
   html[data-theme] .liverow { flex-wrap: wrap; row-gap: 8px; }
   html[data-theme] .liverow .scenes { flex: 1 1 calc(100% - 64px); display: grid; gap: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
