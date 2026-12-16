@@ -136,6 +136,8 @@ void Engine::start() {
 }
 void Engine::halt() {
   running_ = false; playing = false; cycle_.reset();
+  if (heldPatch_.type == Json::OBJ) { Json p = std::move(heldPatch_); heldPatch_ = Json(); SampleRef s = heldSmp_; heldSmp_ = nullptr; applyPatchNow(p, s); }
+  sceneState_ = 0;   // stopped mid-change: the new preset is loaded and the level comes back
   stut_.gate(now_, now_); chop_.reset(); pad_.hush(now_); radio_.reset();
   audioJs_->stop();
 }
@@ -188,6 +190,7 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
     radio_.render(t0, m, busL_[N_OUT].data(), busR_[N_OUT].data());
     std::memcpy(L + done, busL_[N_OUT].data(), m * 4);
     std::memcpy(R + done, busR_[N_OUT].data(), m * 4);
+    if (sceneState_ || sceneG_ < 1) sceneFade(L + done, R + done, m, t0);
     master_.process(L + done, R + done, m);
     mix_.masterFader(L + done, R + done, m);
     { int w = scopeW.load(std::memory_order_relaxed);
@@ -199,10 +202,29 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
   if (snapReq_.exchange(false)) { const std::string s = snapshot().dump(); std::lock_guard<std::mutex> l(infoMu_); state_ = s; }
 }
 
+// preset change while playing: ~0.1 s out, swap at silence, back in on the new downbeat (engine.js scene)
+void Engine::sceneFade(float* L, float* R, int n, int64_t t0) {
+  const double kOut = 1 - std::exp(-1.0 / (0.025 * sr_)), kIn = 1.0 / (0.03 * sr_);
+  for (int i = 0; i < n; i++) {
+    if (sceneState_ == 1) { sceneG_ -= sceneG_ * kOut; if (sceneG_ < 1e-3) { sceneG_ = 0; sceneState_ = 2; } }
+    else if (sceneState_ == 2) sceneG_ = 0;
+    else if (sceneState_ == 3) { if (t0 + i >= riseAt_) { sceneG_ = std::min(1.0, sceneG_ + kIn); if (sceneG_ >= 1) sceneState_ = 0; } }
+    else sceneG_ = std::min(1.0, sceneG_ + kIn);
+    L[i] *= float(sceneG_); R[i] *= float(sceneG_);
+  }
+  if (sceneState_ == 2 && heldPatch_.type == Json::OBJ) {   // silent now: swap, and start the new preset on a downbeat
+    Json p = std::move(heldPatch_); heldPatch_ = Json(); SampleRef s = heldSmp_; heldSmp_ = nullptr;
+    pad_.hush(now_); radio_.reset(); arch_.hush();
+    applyPatchNow(p, s);
+    if (!hostSync) stepPos_ = std::ceil(stepPos_ / 16 - 1e-9) * 16;
+  }
+}
+
 // ───────── sequencer (as clock.onStep in main.js) ─────────
 void Engine::onStep(int64_t step, int64_t at, double dur) {
   const int s16 = int(((step % 16) + 16) % 16);
   step16 = s16;
+  if (s16 == 0 && sceneState_ == 2 && heldPatch_.type != Json::OBJ) { sceneState_ = 3; riseAt_ = at; }
   if (s16 == 0) {
     const int b = int(step / 16);
     bar = b;
@@ -523,9 +545,11 @@ static void sourceOf(const Json& p, std::string& kind, int& seed, std::vector<st
 
 void Engine::loadPatch(const Json& p) {
   std::string kind; int seed; std::vector<std::string> fx; sourceOf(p, kind, seed, fx);
-  if (!async_ || !isSource(kind)) { post([p](Engine& e) { e.applyPatchNow(p); }); return; }
-  SampleRef s = makeSource(kind, seed, fx);  // build here (UI thread), swap on the audio thread
-  post([p, s](Engine& e) { e.applyPatchNow(p, s); });
+  SampleRef s = async_ && isSource(kind) ? makeSource(kind, seed, fx) : nullptr;  // build here (UI thread), swap on the audio thread
+  post([p, s](Engine& e) {
+    if (!e.running_) { e.applyPatchNow(p, s); return; }
+    e.heldPatch_ = p; e.heldSmp_ = s; e.sceneState_ = 1;   // fade out first; process() swaps it in at silence
+  });
 }
 
 void Engine::applyPatchNow(const Json& p, SampleRef prebuilt) {

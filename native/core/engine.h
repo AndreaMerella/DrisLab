@@ -76,6 +76,7 @@ class Engine {
   // ── audio-thread API (also safe from the offline renderer) ──
   void start();
   void halt();
+  void sceneFade(float* L, float* R, int n, int64_t t0);
   void applyPatchNow(const Json& patch, SampleRef prebuilt = nullptr);
   void applyMacro(int m, float v);
   void captureMacros();
@@ -157,6 +158,9 @@ class Engine {
   double sr_ = 44100; int maxBlock_ = 512;
   int64_t now_ = 0;  // samples since prepare
   double stepPos_ = 0; double lastHostPos_ = -1;
+  // preset change while playing (as engine.js sceneDip/sceneRise): 1 = fading out, 2 = loaded, waiting
+  // for the downbeat, 3 = fading back in from riseAt_
+  int sceneState_ = 0; double sceneG_ = 1; int64_t riseAt_ = 0; Json heldPatch_; SampleRef heldSmp_;
   bool running_ = false, pending_ = false, brk_ = false, brkOn_ = false;
   std::unique_ptr<Cycle> cycle_;
   std::vector<Rule> rules_;
