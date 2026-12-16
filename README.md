@@ -17,6 +17,8 @@
   <a href="https://github.com/AndreaMerella/NOKT/releases/download/app-latest/NOKT-Linux.zip">Linux</a>
 </p>
 
+<p align="center"><sub>Built automatically from <code>main</code>. Not code-signed yet: macOS and Windows will warn the first time — <code>INSTALL.txt</code> in the zip shows how to open it.</sub></p>
+
 ---
 
 NOKT takes one sound (rain, surf, a forest, an electric piano, a choir, a breakbeat, a radio, your own
